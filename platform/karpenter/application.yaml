@@ -1,0 +1,41 @@
+# Karpenter — app 노드 (D15). 차트(wave 0, 컨트롤러 + CRD) + 매니페스트(wave 1): EC2NodeClass · NodePool app
+# 바탕(IAM · 중단 알림 큐 · 노드 역할 · Access entry · discovery 태그)은 30-eks · 10-network
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: karpenter
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: default
+  sources:
+    - repoURL: public.ecr.aws/karpenter # OCI — argocd values 의 repositories.karpenter
+      chart: karpenter
+      targetRevision: 1.14.1 # EKS 1.36 은 1.13 이상 필요
+      helm:
+        releaseName: karpenter
+        valueFiles:
+          - $values/platform/karpenter/values.yaml
+    - repoURL: http://gitlab.tetra/tetra/infra/infra-k8s.git
+      targetRevision: main
+      ref: values
+    - repoURL: http://gitlab.tetra/tetra/infra/infra-k8s.git
+      targetRevision: main
+      path: platform/karpenter/manifests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+      - SkipDryRunOnMissingResource=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

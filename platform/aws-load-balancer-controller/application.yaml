@@ -1,0 +1,31 @@
+# AWS Load Balancer Controller — Ingress 를 보고 발급 ALB · 규칙 · 대상 그룹을 만든다 (플랜 4-3절)
+# IAM 권한은 30-eks Pod Identity(kube-system/aws-load-balancer-controller, 정책 v3.5.0) — 차트 버전과 맞춘다
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: aws-load-balancer-controller
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: default
+  sources:
+    - repoURL: https://aws.github.io/eks-charts
+      chart: aws-load-balancer-controller
+      targetRevision: 3.5.0
+      helm:
+        releaseName: aws-load-balancer-controller
+        valueFiles:
+          - $values/platform/aws-load-balancer-controller/values.yaml
+    - repoURL: http://gitlab.tetra/tetra/infra/infra-k8s.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true

@@ -1,0 +1,51 @@
+# kube-prometheus-stack 차트 91.9.0 values
+crds:
+  enabled: true
+
+# EKS 가 관리하는 컨트롤 플레인 구성 요소는 긁을 수 없다 → 꺼서 쓸모없는 경보를 막는다
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeEtcd:
+  enabled: false
+kubeProxy:
+  enabled: false
+
+prometheusOperator:
+  nodeSelector:
+    tetra.io/pool: system
+
+prometheus:
+  prometheusSpec:
+    nodeSelector:
+      tetra.io/pool: system
+    retention: 7d
+    # event 차트의 ServiceMonitor 를 라벨 조건 없이 모두 읽는다 (KEDA 가 쓰는 발급 API 지표)
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: gp3
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 20Gi
+
+alertmanager:
+  alertmanagerSpec:
+    nodeSelector:
+      tetra.io/pool: system
+
+grafana:
+  serviceAccount:
+    create: true
+    name: grafana # 30-eks Pod Identity 연결(monitoring/grafana) — 차트 기본값은 <릴리스>-grafana 라 꼭 지정
+  nodeSelector:
+    tetra.io/pool: system
+  # 접속은 SSM + kubectl port-forward. 관리자 비밀번호는 차트가 만든 Secret(kube-prometheus-stack-grafana)에 있다
+
+kube-state-metrics:
+  nodeSelector:
+    tetra.io/pool: system

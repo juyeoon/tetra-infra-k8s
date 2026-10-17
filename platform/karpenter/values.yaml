@@ -1,0 +1,22 @@
+# karpenter 차트 1.14.1 values
+settings:
+  clusterName: tetra-dev
+  interruptionQueue: tetra-dev-karpenter # 30-eks output karpenter_queue_name
+
+serviceAccount:
+  create: true
+  name: karpenter # 30-eks Pod Identity 연결 이름과 같아야 한다
+
+# 자기가 만든 노드 위에서 돌면 안 된다 → 관리형 system 노드에만
+nodeSelector:
+  tetra.io/pool: system
+
+replicas: 2
+
+controller:
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 512Mi

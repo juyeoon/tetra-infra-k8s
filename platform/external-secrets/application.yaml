@@ -1,0 +1,43 @@
+# External Secrets — Secrets Manager → 쿠버네티스 Secret (플랜 5-3절 ④)
+# 차트(wave 0) + 매니페스트(wave 1): ClusterSecretStore · ArgoCD 의 GitLab 읽기 자격 증명
+# IAM 권한은 30-eks Pod Identity(external-secrets/external-secrets) — tetra/dev/db/app · events/ · argocd/ 읽기
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: external-secrets
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: default
+  sources:
+    - repoURL: https://charts.external-secrets.io
+      chart: external-secrets
+      targetRevision: 2.12.0
+      helm:
+        releaseName: external-secrets
+        valueFiles:
+          - $values/platform/external-secrets/values.yaml
+    - repoURL: http://gitlab.tetra/tetra/infra/infra-k8s.git
+      targetRevision: main
+      ref: values
+    - repoURL: http://gitlab.tetra/tetra/infra/infra-k8s.git
+      targetRevision: main
+      path: platform/external-secrets/manifests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: external-secrets
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+      - SkipDryRunOnMissingResource=true # CRD 가 같은 sync 에서 생긴다
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

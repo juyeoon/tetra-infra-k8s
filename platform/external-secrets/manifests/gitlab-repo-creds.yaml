@@ -1,0 +1,30 @@
+# ArgoCD 의 GitLab 읽기 자격 증명 — http://gitlab.tetra/tetra/ 아래 저장소 전부(infra-k8s · ops-values)
+# 원본: Secrets Manager tetra/dev/argocd/gitlab-deploy-token  {"username": "...", "password": "..."} (GitLab 그룹 Deploy Token, read_repository)
+# 첫 설치 때는 같은 값을 작업 PC가 gitlab-repo-creds-bootstrap 으로 넣는다 → 이 Secret 이 생기면 bootstrap 은 지운다 (런북 7-A)
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: gitlab-repo-creds
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: aws-secrets-manager
+  target:
+    name: gitlab-repo-creds
+    creationPolicy: Owner
+    template:
+      metadata:
+        labels:
+          argocd.argoproj.io/secret-type: repo-creds
+      data:
+        type: git
+        url: http://gitlab.tetra/tetra/
+        username: "{{ .username }}"
+        password: "{{ .password }}"
+  dataFrom:
+    - extract:
+        key: tetra/dev/argocd/gitlab-deploy-token

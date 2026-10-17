@@ -1,0 +1,15 @@
+# external-secrets 차트 2.12.0 values
+installCRDs: true
+
+serviceAccount:
+  create: true
+  name: external-secrets # 30-eks Pod Identity 연결 이름과 같아야 한다
+
+nodeSelector:
+  tetra.io/pool: system
+webhook:
+  nodeSelector:
+    tetra.io/pool: system
+certController:
+  nodeSelector:
+    tetra.io/pool: system

@@ -1,0 +1,3 @@
+# keda 차트 2.21.0 values — AWS 권한 없음(클러스터 안 Prometheus 만 읽는다)
+nodeSelector:
+  tetra.io/pool: system

@@ -1,0 +1,29 @@
+# IngressGroup tetra-issuance 의 "그룹 설정"은 이 Ingress 가 맡는다 — ALB 이름 · scheme · SG · 속성 · 리스너.
+# event 차트의 Ingress 는 group.name · target-type · 호스트 규칙만 적고 그룹 설정은 적지 않는다(값이 다르면 LBC 가 거부).
+# 기본 동작: 맞는 호스트가 없으면 404. 발급 ALB SG(30-eks)를 쓰고, 백엔드 SG 규칙(노드 8080 ← ALB)도 30-eks 가 이미 만들었다.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: keeper
+  namespace: platform
+  annotations:
+    alb.ingress.kubernetes.io/group.name: tetra-issuance
+    alb.ingress.kubernetes.io/group.order: "1000"
+    alb.ingress.kubernetes.io/load-balancer-name: tetra-dev-issuance-alb
+    alb.ingress.kubernetes.io/scheme: internal
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}]'
+    alb.ingress.kubernetes.io/security-groups: sg-0b333b36eb36c3ee8
+    alb.ingress.kubernetes.io/manage-backend-security-group-rules: "false"
+    alb.ingress.kubernetes.io/load-balancer-attributes: >-
+      deletion_protection.enabled=true,idle_timeout.timeout_seconds=60,access_logs.s3.enabled=true,access_logs.s3.bucket=tetra-dev-logs-261806339876,access_logs.s3.prefix=alb
+    alb.ingress.kubernetes.io/tags: Project=tetra,Env=dev,ManagedBy=lb-controller
+    alb.ingress.kubernetes.io/actions.default-404: >-
+      {"type":"fixed-response","fixedResponseConfig":{"contentType":"text/plain","statusCode":"404","messageBody":"not found"}}
+spec:
+  ingressClassName: alb
+  defaultBackend:
+    service:
+      name: default-404
+      port:
+        name: use-annotation
