@@ -1,0 +1,22 @@
+# 운영 자동화(ops-workflows, JYP) Lambda 가 ArgoCD 앱을 읽고 새로고침할 수 있는 쿠버네티스 권한
+# 신원 연결(Access entry: Lambda IAM 역할 → 그룹 tetra-workflow)은 ops-workflows Terraform 이 만든다
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: workflow-access
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+  source:
+    repoURL: http://gitlab.tetra/tetra/infra/infra-k8s.git
+    targetRevision: main
+    path: platform/workflow-access/manifests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

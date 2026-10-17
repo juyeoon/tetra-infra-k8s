@@ -1,0 +1,29 @@
+# 그룹 tetra-workflow(= 워크플로우 Lambda) 권한 — argocd 네임스페이스의 Application · ApplicationSet 만
+#   get · list · watch : 반영 완료 판정 (Synced + Healthy + status.sync.revision == 커밋 SHA)
+#   patch              : 커밋 직후 refresh 어노테이션으로 즉시 반영
+#                        Application: argocd.argoproj.io/refresh=normal
+#                        ApplicationSet: argocd.argoproj.io/application-set-refresh="true" (새 파일 → 새 앱)
+# create · delete · update 는 주지 않는다 — 배포 내용은 Git(ops-values) 커밋으로만 바꾼다
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: tetra-workflow
+  namespace: argocd
+rules:
+  - apiGroups: ["argoproj.io"]
+    resources: ["applications", "applicationsets"]
+    verbs: ["get", "list", "watch", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: tetra-workflow
+  namespace: argocd
+subjects:
+  - kind: Group
+    name: tetra-workflow
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: Role
+  name: tetra-workflow
+  apiGroup: rbac.authorization.k8s.io
