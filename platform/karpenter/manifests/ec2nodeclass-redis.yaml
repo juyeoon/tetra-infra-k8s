@@ -1,0 +1,34 @@
+# redis 노드의 AWS 쪽 설정 — app 과 같은 서브넷 · SG · AMI, 디스크만 작게 (Redis 는 메모리만 쓴다)
+apiVersion: karpenter.k8s.aws/v1
+kind: EC2NodeClass
+metadata:
+  name: redis
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  role: tetra-dev-karpenter-node
+  amiSelectorTerms:
+    - alias: al2023@v20261012 # app 과 같은 버전
+  subnetSelectorTerms:
+    - tags:
+        karpenter.sh/discovery: tetra-dev
+  securityGroupSelectorTerms:
+    - tags:
+        karpenter.sh/discovery: tetra-dev # 노드 SG tetra-dev-eks-node
+    - id: sg-0b15633e1a15c3771 # EKS 클러스터 SG
+  metadataOptions:
+    httpEndpoint: enabled
+    httpTokens: required
+    httpPutResponseHopLimit: 2
+  blockDeviceMappings:
+    - deviceName: /dev/xvda
+      ebs:
+        volumeSize: 30Gi
+        volumeType: gp3
+        encrypted: true
+        deleteOnTermination: true
+  tags:
+    Name: tetra-dev-eks-redis
+    Project: tetra
+    Env: dev
+    ManagedBy: karpenter
