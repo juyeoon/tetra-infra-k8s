@@ -1,0 +1,42 @@
+# argo-cd 차트 10.10.1 values — 첫 설치(helm install -f 이 파일)와 자기 관리 Application 이 같은 파일을 쓴다
+global:
+  nodeSelector:
+    tetra.io/pool: system
+
+# 사람의 UI 접속은 SSM + kubectl port-forward 뿐 — TLS 는 터널이 맡는다 (플랜 10-1절)
+configs:
+  params:
+    server.insecure: true
+  cm:
+    # Git 반영 확인 주기 60초 — 웹훅 없이 운영 자동화가 기다리는 시간을 줄인다 (D21)
+    timeout.reconciliation: 60s
+    # App of Apps 에서 자식 Application 의 Healthy 를 기다리도록 (sync wave 순서가 의미 있게)
+    resource.customizations.health.argoproj.io_Application: |
+      hs = {}
+      hs.status = "Progressing"
+      hs.message = ""
+      if obj.status ~= nil then
+        if obj.status.health ~= nil then
+          hs.status = obj.status.health.status
+          if obj.status.health.message ~= nil then
+            hs.message = obj.status.health.message
+          end
+        end
+      end
+      return hs
+  # 공개 OCI Helm 저장소 (Karpenter 차트)
+  repositories:
+    karpenter:
+      name: karpenter
+      type: helm
+      url: public.ecr.aws/karpenter
+      enableOCI: "true"
+
+dex:
+  enabled: false
+
+notifications:
+  enabled: false
+
+applicationSet:
+  replicas: 1

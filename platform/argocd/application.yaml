@@ -1,0 +1,31 @@
+# ArgoCD 자기 관리 — 첫 설치(작업 PC helm)와 같은 차트 · 버전 · values. 버전을 올릴 때는 이 파일과 values 만 바꾼다.
+# finalizer 를 달지 않는다: 이 Application 이 지워져도 ArgoCD 자체는 지워지지 않게.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argocd
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: default
+  sources:
+    - repoURL: https://argoproj.github.io/argo-helm
+      chart: argo-cd
+      targetRevision: 10.10.1 # Argo CD v3.5.4
+      helm:
+        releaseName: argocd
+        valueFiles:
+          - $values/platform/argocd/values.yaml
+    - repoURL: http://gitlab.tetra/tetra/infra/infra-k8s.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true

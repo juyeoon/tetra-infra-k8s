@@ -1,0 +1,30 @@
+# keeper Ingress — 발급 ALB tetra-dev-issuance-alb 를 만들고, 이벤트 Ingress 가 하나도 없어도 ALB 를 유지한다 (플랜 4-3절)
+# LB Controller(wave 0)가 먼저 떠야 하므로 wave 2
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ingress-keeper
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  project: default
+  source:
+    repoURL: http://gitlab.tetra/tetra/infra/infra-k8s.git
+    targetRevision: main
+    path: platform/ingress-keeper/manifests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: platform
+  syncPolicy:
+    automated:
+      prune: false # keeper 가 지워지면 ALB 가 지워지고 VPC Origin 이 끊긴다
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 3m

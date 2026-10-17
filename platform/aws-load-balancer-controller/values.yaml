@@ -1,0 +1,16 @@
+# aws-load-balancer-controller 차트 3.5.0 values
+clusterName: tetra-dev
+region: ap-northeast-2
+vpcId: vpc-03b28bcc75e823136 # 10-network — IMDS 조회 대신 직접 지정
+
+replicaCount: 2
+
+serviceAccount:
+  create: true
+  name: aws-load-balancer-controller # 30-eks Pod Identity 연결 이름과 같아야 한다
+
+nodeSelector:
+  tetra.io/pool: system
+
+# Service type LoadBalancer 를 NLB 로 바꾸는 웹훅은 쓰지 않는다 (진입은 Ingress 만)
+enableServiceMutatorWebhook: false
