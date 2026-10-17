@@ -10,6 +10,9 @@ configs:
   cm:
     # Git 반영 확인 주기 60초 — 웹훅 없이 운영 자동화가 기다리는 시간을 줄인다 (D21)
     timeout.reconciliation: 60s
+    # 차트 기본 지터(60초)를 끈다 → 최대 60초. 평소에는 워크플로우 Lambda 가 커밋 직후 refresh 어노테이션으로
+    # 즉시 반영시킨다(webhook 대신 — GitLab 이 클러스터에 닿을 새 LB 를 만들지 않음, D21 · 2026-10-17)
+    timeout.reconciliation.jitter: 0s
     # App of Apps 에서 자식 Application 의 Healthy 를 기다리도록 (sync wave 순서가 의미 있게)
     resource.customizations.health.argoproj.io_Application: |
       hs = {}
