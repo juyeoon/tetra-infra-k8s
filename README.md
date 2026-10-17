@@ -9,14 +9,18 @@ infra-k8s/
 ├─ platform/                      애드온마다 폴더: application.yaml(공개 차트 · 버전 고정 · sync wave) + values.yaml (+ manifests/)
 │  ├─ argocd/                     wave 0 — 자기 관리(첫 helm 설치와 같은 차트 · values)
 │  ├─ aws-load-balancer-controller/  wave 0
-│  ├─ external-secrets/           wave 0 + manifests(wave 1): ClusterSecretStore · GitLab 읽기 자격 증명
+│  ├─ external-secrets/           wave 0 + manifests(wave 1): ClusterSecretStore · GitLab 읽기 자격 증명 · ECR 차트 자격 증명
 │  ├─ karpenter/                  wave 0 + manifests(wave 1): EC2NodeClass · NodePool app · redis(이벤트마다 노드 1대)
 │  ├─ keda/                       wave 0
 │  ├─ kube-prometheus-stack/      wave 0 + manifests(wave -1): gp3 StorageClass
-│  └─ ingress-keeper/             wave 2 — keeper Ingress → 발급 ALB tetra-dev-issuance-alb
-├─ charts/  tenant/  event/        (7-B) 테넌트 · 이벤트 차트 → ECR(OCI) 게시
-├─ envs/dev/versions.yaml         (7-B) 차트 버전 · issuance-api 이미지 태그
-└─ argocd/  projects/  appsets/   (7-B) AppProject 2 · ApplicationSet 2
+│  ├─ ingress-keeper/             wave 2 — keeper Ingress → 발급 ALB tetra-dev-issuance-alb
+│  ├─ workflow-access/            Role argocd/tetra-workflow (워크플로우 refresh 용)
+│  └─ tetra-apps/                 wave 2 — argocd/ 폴더(AppProject · ApplicationSet)를 올린다
+├─ charts/  tenant/  event/       테넌트 · 이벤트 차트 → CI 가 ECR(OCI) 게시. 약속은 charts/README.md
+├─ envs/dev/plans.yaml            플랜 표(S/M/L/XL → API Pod · 최대 Pod · Redis)
+├─ envs/dev/versions.yaml         차트 버전 · issuance-api 이미지 태그
+├─ argocd/  projects/  appsets/   AppProject tenants · events / ApplicationSet tenants · events (← ops-values)
+└─ .gitlab-ci.yml                 MR: helm lint · template / main: 차트 게시
 ```
 
 ## 규칙
@@ -25,7 +29,7 @@ infra-k8s/
 - 차트 버전은 고정한다(`targetRevision`). 올릴 때는 MR에 `helm template` 결과 차이를 적는다.
 - 모든 시스템 구성 요소는 `nodeSelector: tetra.io/pool: system` — app 노드(Karpenter)와 redis 노드에는 올라가지 않는다.
 - ServiceAccount 이름은 30-eks의 Pod Identity 연결과 같아야 한다: `kube-system/aws-load-balancer-controller` · `kube-system/karpenter` · `external-secrets/external-secrets` · `monitoring/grafana`.
-- 발급 ALB의 그룹 설정(이름 · scheme · SG · 속성 · 리스너)은 `ingress-keeper`만 적는다. 이벤트 Ingress는 `group.name: tetra-issuance` · `target-type: ip` · 호스트 규칙만.
+- 발급 ALB의 그룹 설정(이름 · scheme · SG · 속성 · 리스너)은 `ingress-keeper`만 적는다. 이벤트 Ingress는 `group.name: tetra-issuance` · `target-type: ip` · 헤더 `x-tetra-event-id` 규칙만(CloudFront `/api/*`는 Host를 넘기지 않는다).
 - 비밀값은 Git에 넣지 않는다 — Secrets Manager → External Secrets.
 
 ## 첫 설치 (bootstrap) — 런북 7-A

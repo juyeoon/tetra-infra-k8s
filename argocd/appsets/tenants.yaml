@@ -1,0 +1,54 @@
+# ApplicationSet tenants — ops-values/tenants/dev/<tenant_id>.yaml 한 개 = 앱 tenant-<tenant_id> (플랜 5-3 ③)
+# 파일이 지워져도 앱 · Namespace 를 지우지 않는다(create-update) — 테넌트 탈퇴는 사람이
+# 워크플로우(WF5)는 커밋 직후 이 ApplicationSet 에 argocd.argoproj.io/application-set-refresh: "true" 를 붙여 바로 반영시킨다
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: tenants
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - matrix:
+        generators:
+          - git:
+              repoURL: http://gitlab.tetra/tetra/ops/ops-values.git
+              revision: main
+              files:
+                - path: "tenants/dev/*.yaml"
+          - git:
+              repoURL: http://gitlab.tetra/tetra/infra/infra-k8s.git
+              revision: main
+              files:
+                - path: envs/dev/versions.yaml
+  syncPolicy:
+    applicationsSync: create-update
+  template:
+    metadata:
+      name: "tenant-{{ .tenantId }}"
+      labels:
+        tetra.io/tenant-id: "{{ .tenantId }}"
+    spec:
+      project: tenants
+      source:
+        repoURL: 261806339876.dkr.ecr.ap-northeast-2.amazonaws.com
+        chart: tetra/charts/tenant
+        targetRevision: "{{ .tenantChart }}"
+        helm:
+          releaseName: "tenant-{{ .tenantId }}"
+          valuesObject:
+            tenantId: "{{ .tenantId }}"
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: "tenant-{{ .tenantId }}"
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        retry:
+          limit: 5
+          backoff:
+            duration: 10s
+            factor: 2
+            maxDuration: 2m

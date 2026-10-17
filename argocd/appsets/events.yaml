@@ -1,0 +1,98 @@
+# ApplicationSet events — ops-values/events/dev/<event_id>.yaml 한 개 = 앱 event-<event_id> (플랜 5-3 ③ · ③-1)
+#   값 = event 차트 기본값 + envs/dev/plans.yaml(플랜 표) + versions.yaml(이미지 태그) + 이벤트 파일
+#   frozen: true  → 그 이벤트 앱의 자동 sync 를 끈다(이벤트 중 배포 동결). 파일 변경 · 삭제는 이 ApplicationSet 이 계속 반영한다
+#   파일 삭제     → 앱 삭제 → finalizer 로 이벤트 리소스 정리(applicationsSync: sync)
+# 워크플로우는 커밋 직후 앱(새 파일이면 이 ApplicationSet)에 refresh 어노테이션을 붙여 바로 반영시킨다
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: events
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=default"] # stockLoadRun 처럼 빠질 수 있는 필드는 dig 로 기본값
+  generators:
+    - matrix:
+        generators:
+          - git:
+              repoURL: http://gitlab.tetra/tetra/ops/ops-values.git
+              revision: main
+              files:
+                - path: "events/dev/*.yaml"
+          - git:
+              repoURL: http://gitlab.tetra/tetra/infra/infra-k8s.git
+              revision: main
+              files:
+                - path: envs/dev/versions.yaml
+  syncPolicy:
+    applicationsSync: sync
+  template:
+    metadata:
+      name: "event-{{ .eventId }}"
+      labels:
+        tetra.io/event-id: "{{ .eventId }}"
+        tetra.io/tenant-id: "{{ .tenantId }}"
+      finalizers:
+        - resources-finalizer.argocd.argoproj.io
+    spec:
+      project: events
+      sources:
+        - repoURL: 261806339876.dkr.ecr.ap-northeast-2.amazonaws.com
+          chart: tetra/charts/event
+          targetRevision: "{{ .eventChart }}"
+          helm:
+            releaseName: "event-{{ .eventId }}"
+            valueFiles:
+              - $infra/envs/dev/plans.yaml
+        - repoURL: http://gitlab.tetra/tetra/infra/infra-k8s.git
+          targetRevision: main
+          ref: infra
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: "tenant-{{ .tenantId }}"
+      # KEDA(HPA)가 바꾸는 replicas 는 Git 과 비교하지도, 다시 쓰지도 않는다(RespectIgnoreDifferences)
+      ignoreDifferences:
+        - group: apps
+          kind: Deployment
+          jsonPointers: ["/spec/replicas"]
+  # 값과 동결은 문자열 템플릿으로 — 불리언 · 숫자를 그대로 넣고, frozen 이면 automated 를 뺀다
+  templatePatch: |
+    spec:
+      sources:
+        - repoURL: 261806339876.dkr.ecr.ap-northeast-2.amazonaws.com
+          chart: tetra/charts/event
+          targetRevision: {{ .eventChart | quote }}
+          helm:
+            releaseName: "event-{{ .eventId }}"
+            valueFiles:
+              - $infra/envs/dev/plans.yaml
+            valuesObject:
+              eventId: {{ .eventId | toString | quote }}
+              tenantId: {{ .tenantId | quote }}
+              slug: {{ .slug | quote }}
+              trafficPlan: {{ .trafficPlan | quote }}
+              scaledUp: {{ dig "scaledUp" false . }}
+              stockLoad: {{ dig "stockLoad" false . }}
+              stockLoadRun: {{ dig "stockLoadRun" 1 . }}
+              aggregate: {{ dig "aggregate" false . }}
+              aggregateRun: {{ dig "aggregateRun" 1 . }}
+              image:
+                tag: {{ .issuanceApiImageTag | quote }}
+        - repoURL: http://gitlab.tetra/tetra/infra/infra-k8s.git
+          targetRevision: main
+          ref: infra
+      syncPolicy:
+        {{- if not (dig "frozen" false .) }}
+        automated:
+          prune: true
+          selfHeal: true
+        {{- end }}
+        syncOptions:
+          - ServerSideApply=true
+          - RespectIgnoreDifferences=true # sync 때도 replicas 를 다시 쓰지 않는다 — 이벤트 중 KEDA 와 싸우지 않게
+        retry:
+          limit: 10
+          backoff:
+            duration: 10s
+            factor: 2
+            maxDuration: 3m

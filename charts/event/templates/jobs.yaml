@@ -1,0 +1,62 @@
+{{- /*
+재고 적재 Job (T-90, stockLoad) · 집계 Job (종료 직전, aggregate) — 발급 API 와 같은 이미지, TETRA_MODE 만 다르다 (issuance A3)
+- Job 은 고칠 수 없어 이름에 실행 번호를 붙인다: 다시 돌리려면 이벤트 파일의 stockLoadRun / aggregateRun 을 올린다
+- 끝난 Job 은 이벤트 파일을 지울 때까지 남긴다(TTL 없음) — 지워지면 ArgoCD 가 다시 만들어 또 돈다
+- sync wave 2: Redis(1)가 Ready 가 된 뒤, API(3) 보다 먼저. ArgoCD 는 Job 이 끝나야(Healthy) 다음 wave 로 간다
+*/ -}}
+{{- define "event.job" -}}
+{{- $root := .root -}}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .name }}-{{ include "event.id" $root }}-r{{ .run }}
+  labels:
+    {{- include "event.labels" $root | nindent 4 }}
+    tetra.io/component: job
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  backoffLimit: {{ $root.Values.jobs.backoffLimit }}
+  activeDeadlineSeconds: {{ $root.Values.jobs.activeDeadlineSeconds }}
+  template:
+    metadata:
+      labels:
+        {{- include "event.labels" $root | nindent 8 }}
+        tetra.io/component: job
+    spec:
+      restartPolicy: Never
+      nodeSelector:
+        tetra.io/pool: app
+      initContainers:
+        - name: wait-redis # Redis 가 응답할 때까지 기다린다 (sync wave 위에 한 번 더)
+          image: {{ $root.Values.redis.image }}
+          command: ["sh", "-c", "until valkey-cli -h {{ include "event.redis" $root }} ping | grep -q PONG; do echo waiting redis; sleep 2; done"]
+          resources:
+            requests: { cpu: 50m, memory: 32Mi }
+            limits: { cpu: 50m, memory: 32Mi }
+      containers:
+        - name: {{ .name }}
+          image: {{ include "event.image" $root }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "event.config" $root }}
+          env:
+            - name: TETRA_MODE
+              value: {{ .mode }}
+            {{- include "event.appEnv" $root | nindent 12 }}
+          resources:
+            requests:
+              cpu: {{ $root.Values.jobs.resources.cpu | quote }}
+              memory: {{ $root.Values.jobs.resources.memory }}
+            limits:
+              cpu: {{ $root.Values.jobs.resources.cpu | quote }}
+              memory: {{ $root.Values.jobs.resources.memory }}
+{{- end -}}
+
+{{- if .Values.stockLoad }}
+{{ include "event.job" (dict "root" . "name" "stock-load" "mode" "stock-load" "run" (.Values.stockLoadRun | int)) }}
+{{- end }}
+{{- if .Values.aggregate }}
+---
+{{ include "event.job" (dict "root" . "name" "aggregate" "mode" "aggregate" "run" (.Values.aggregateRun | int)) }}
+{{- end }}

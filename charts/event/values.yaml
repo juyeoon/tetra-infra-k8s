@@ -1,0 +1,77 @@
+# event 차트 기본값.
+# 값이 들어오는 곳 (ApplicationSet events 가 합친다):
+#   1) 이 파일                         — 공통 기본값 (인프라)
+#   2) envs/dev/plans.yaml             — 플랜 → Pod 수 표 (인프라, PoC 값)
+#   3) envs/dev/versions.yaml          — API 이미지 태그 (CI/CD)
+#   4) ops-values/events/dev/<id>.yaml — 이벤트 값 (워크플로우)
+
+# ---- 4) 이벤트 파일 (워크플로우가 씀 — 플랜 5-3 ③-1) ----
+eventId: ""
+tenantId: ""
+slug: ""
+trafficPlan: "" # S / M / L / XL
+scaledUp: false # true → 플랜 표대로 API · Redis 를 올림, false → 0
+stockLoad: false # true → 재고 적재 Job
+stockLoadRun: 1 # 다시 돌릴 때 올림 (Job 이름 stock-load-<id>-r<번호>)
+aggregate: false # true → 집계 Job
+aggregateRun: 1
+frozen: false # ApplicationSet 이 읽는다(자동 sync 끔). 차트는 쓰지 않음
+
+# ---- 2) 플랜 표 — envs/dev/plans.yaml 이 덮어쓴다 ----
+plans: {}
+
+# ---- 3) 이미지 ----
+image:
+  repository: 261806339876.dkr.ecr.ap-northeast-2.amazonaws.com/tetra/issuance-api
+  tag: "" # envs/dev/versions.yaml issuanceApiImageTag (커밋 SHA)
+
+# ---- 1) 공통 ----
+env: dev # TETRA_ENV → 이미지 안 values/values-dev.yml
+
+api:
+  port: 8080 # 요청
+  managementPort: 8081 # 헬스체크 · 지표 (요청 스레드와 분리 — issuance B6)
+  # PoC 확정 스펙: requests = limits(Guaranteed)
+  resources:
+    cpu: "1"
+    memory: 1536Mi
+  javaToolOptions: "-XX:MaxRAMPercentage=65"
+  terminationGracePeriodSeconds: 45 # preStop 15 + graceful 20 < 45
+  preStopSeconds: 15
+  # KEDA — 예상보다 몰릴 때 Pod 를 더 늘린다. 기준: 이벤트별 Pod 당 RPS (PoC 운영 처리량 1,980의 여유)
+  scaling:
+    targetRpsPerPod: "1500"
+    prometheusAddress: http://kube-prometheus-stack-prometheus.monitoring.svc:9090
+    scaleDownStabilizationSeconds: 600
+    pollingInterval: 15
+
+redis:
+  image: public.ecr.aws/valkey/valkey:7.2.12-alpine # PoC 와 같은 7.2 (ECR Public — Docker Hub 제한 회피)
+  resources: # Guaranteed — 1 코어(나눌 수 없음, N2)
+    cpu: "1"
+    memory: 2Gi
+  maxmemory: 1536mb
+  exporter:
+    image: oliver006/redis_exporter:v1.93.0 # PoC 와 같은 버전
+    resources:
+      cpu: 50m
+      memory: 64Mi
+
+jobs:
+  resources:
+    cpu: 500m
+    memory: 1Gi
+  backoffLimit: 2
+  activeDeadlineSeconds: 900
+
+ingress:
+  groupName: tetra-issuance # 발급 ALB — 그룹 설정은 platform/ingress-keeper 만 적는다
+  # CloudFront /api/* 는 Host 를 넘기지 않는다(오리진 요청 정책 AllViewerExceptHostHeader) →
+  # CloudFront Function api-gate 가 KVS 의 eventId 를 이 헤더로 붙이고, ALB 규칙은 이 헤더로 이벤트를 고른다 (2026-10-17)
+  eventHeader: x-tetra-event-id
+  path: /api
+
+network:
+  # 발급 ALB 가 Pod IP 로 직접 보낸다 → ALB 가 있는 app 서브넷에서 들어오는 것만 허용
+  albSourceCidrs: ["10.20.16.0/20", "10.20.32.0/20"]
+  monitoringNamespace: monitoring

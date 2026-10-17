@@ -1,0 +1,14 @@
+# 이벤트 설정 — 발급 API · Job 이 Pod 시작 때 환경변수로 읽는다 (D20). 스키마 이름은 앱이 t_<tenantId> 로 만든다
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "event.config" . }}
+  labels:
+    {{- include "event.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+data:
+  TETRA_ENV: {{ .Values.env | quote }}
+  VALUES_EVENT_ID: {{ include "event.id" . | quote }}
+  VALUES_TENANT_ID: {{ .Values.tenantId | quote }}
+  VALUES_REDIS_HOST: {{ include "event.redis" . | quote }}

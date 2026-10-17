@@ -1,0 +1,12 @@
+# 기본 차단 — 이 Namespace 의 Pod 로 들어오는 연결은 막고, 허용은 event 차트가 이벤트마다 연다
+# (발급 ALB → API, 같은 이벤트의 API · Job → Redis, Prometheus → 지표). 나가는 연결(DB · Redis · DNS)은 막지 않는다
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: {{ include "tenant.namespace" . }}
+  labels:
+    {{- include "tenant.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress"]

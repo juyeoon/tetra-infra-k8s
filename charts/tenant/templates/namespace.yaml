@@ -1,0 +1,13 @@
+# 테넌트 Namespace — 이벤트 앱(event 차트)이 여기에 설치된다.
+# 테넌트 파일이 실수로 지워져도 Namespace 와 그 안의 이벤트가 한꺼번에 지워지지 않게 Prune · Delete 를 막는다(탈퇴는 사람이)
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ include "tenant.namespace" . }}
+  labels:
+    {{- include "tenant.labels" . | nindent 4 }}
+    # 발급 ALB 가 대상(Pod)을 healthy 로 확인한 뒤에야 Pod 를 Ready 로 — 배포 · 축소 때 요청 유실 방지(LB Controller)
+    elbv2.k8s.aws/pod-readiness-gate-inject: enabled
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    argocd.argoproj.io/sync-wave: "-1"

@@ -1,0 +1,23 @@
+# AppProject tenants — 테넌트 앱이 만들 수 있는 것만 (플랜 5-3 ③): Namespace · 자원 한도 · NetworkPolicy · ExternalSecret
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: tenants
+  namespace: argocd
+spec:
+  description: 테넌트마다 한 번 — tenant 차트
+  sourceRepos:
+    - 261806339876.dkr.ecr.ap-northeast-2.amazonaws.com # 차트(OCI)
+    - http://gitlab.tetra/tetra/infra/infra-k8s.git
+    - http://gitlab.tetra/tetra/ops/ops-values.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: "tenant-*"
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceWhitelist:
+    - { group: "", kind: ResourceQuota }
+    - { group: "", kind: LimitRange }
+    - { group: networking.k8s.io, kind: NetworkPolicy }
+    - { group: external-secrets.io, kind: ExternalSecret }

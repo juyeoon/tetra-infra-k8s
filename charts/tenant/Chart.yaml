@@ -1,0 +1,5 @@
+apiVersion: v2
+name: tenant
+description: 테넌트마다 한 번 — Namespace · 자원 한도 · 네트워크 기본 차단 · DB 접속 비밀값 (플랜 5-3 ②)
+type: application
+version: 0.1.0 # 바꾸면 CI 가 ECR tetra/charts/tenant 에 게시 → envs/dev/versions.yaml 의 tenantChart 를 올린다
