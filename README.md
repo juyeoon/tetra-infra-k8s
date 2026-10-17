@@ -10,7 +10,7 @@ infra-k8s/
 │  ├─ argocd/                     wave 0 — 자기 관리(첫 helm 설치와 같은 차트 · values)
 │  ├─ aws-load-balancer-controller/  wave 0
 │  ├─ external-secrets/           wave 0 + manifests(wave 1): ClusterSecretStore · GitLab 읽기 자격 증명
-│  ├─ karpenter/                  wave 0 + manifests(wave 1): EC2NodeClass · NodePool app
+│  ├─ karpenter/                  wave 0 + manifests(wave 1): EC2NodeClass · NodePool app · redis(이벤트마다 노드 1대)
 │  ├─ keda/                       wave 0
 │  ├─ kube-prometheus-stack/      wave 0 + manifests(wave -1): gp3 StorageClass
 │  └─ ingress-keeper/             wave 2 — keeper Ingress → 발급 ALB tetra-dev-issuance-alb

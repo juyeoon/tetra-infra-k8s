@@ -1,0 +1,45 @@
+# redis 노드 풀 — 이벤트마다 노드 1대 (플랜 4-2절, 2026-10-17: 관리형 노드 그룹 + 워크플로우 desired 조정 → Karpenter)
+#
+# 동작: event 차트의 Redis Pod(nodeSelector tetra.io/pool=redis + toleration)가 자리를 못 찾으면 이 풀에서 노드 1대를 만든다.
+#       노드 1대에 Redis 1개는 Redis Pod 의 podAntiAffinity 가 보장한다(이 풀이 아니라 차트가).
+#       이벤트 파일이 지워져 Redis 가 사라지면 빈 노드만 정리한다 → 다른 이벤트의 노드를 끌 일이 없다.
+# 워크플로우는 노드를 모른다 — 이벤트 파일의 scaledUp 만 바꾼다.
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: redis
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  template:
+    metadata:
+      labels:
+        tetra.io/pool: redis
+    spec:
+      nodeClassRef:
+        group: karpenter.k8s.aws
+        kind: EC2NodeClass
+        name: redis
+      taints:
+        - key: dedicated
+          value: redis
+          effect: NoSchedule # Redis 외 Pod 는 올라오지 않는다(DaemonSet 은 기본 toleration 으로 올라옴)
+      requirements:
+        - key: node.kubernetes.io/instance-type
+          operator: In
+          values: ["c7i.large", "c6i.large", "m7i.large"] # 2 vCPU — Redis 1코어 + 여유. 재고 부족 대비 3종
+        - key: karpenter.sh/capacity-type
+          operator: In
+          values: ["on-demand"]
+        - key: kubernetes.io/arch
+          operator: In
+          values: ["amd64"]
+        - key: topology.kubernetes.io/zone
+          operator: In
+          values: ["ap-northeast-2a", "ap-northeast-2c"]
+      expireAfter: Never
+  disruption:
+    consolidationPolicy: WhenEmpty # 빈 노드만 정리 — 이벤트 중 Redis 를 옮기지 않는다(Pod 에도 karpenter.sh/do-not-disrupt)
+    consolidateAfter: 2m
+  limits:
+    cpu: "6" # 2 vCPU × 3대 = 동시 이벤트 상한 3 (D6). 넘으면 Redis Pod 가 Pending 으로 남는다 → 승인 단계에서 막아야 함
