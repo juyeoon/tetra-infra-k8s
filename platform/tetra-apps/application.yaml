@@ -1,0 +1,24 @@
+# 테넌트 · 이벤트 틀 — argocd/projects(AppProject 2) · argocd/appsets(ApplicationSet 2) (7-B)
+# ESO(wave 0)와 ECR 차트 자격 증명(wave 1) 뒤에 온다
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: tetra-apps
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  project: default
+  source:
+    repoURL: http://gitlab.tetra/tetra/infra/infra-k8s.git
+    targetRevision: main
+    path: argocd
+    directory:
+      recurse: true
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: false # ApplicationSet 이 지워지면 그 앱들도 지워진다 — 실수로 사라지지 않게
+      selfHeal: true

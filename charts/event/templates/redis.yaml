@@ -1,0 +1,144 @@
+# 이벤트 전용 Redis(Valkey) — 노드 1대에 1개 (플랜 4-2절)
+#   노드: Karpenter NodePool redis 가 Pending 을 보고 만든다 / podAntiAffinity 로 다른 이벤트 Redis 와 같은 노드 금지(모든 Namespace)
+#   비밀번호 없음(issuance B3) → NetworkPolicy 로 같은 이벤트의 API · Job 만 허용, protected-mode 는 꺼야 접속된다
+#   영속 볼륨 없음(PoC 와 같음) — 이벤트가 끝나면 지운다
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "event.redis" . }}
+  labels:
+    {{- include "event.labels" . | nindent 4 }}
+    tetra.io/component: redis
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  selector:
+    tetra.io/event-id: {{ include "event.id" . | quote }}
+    tetra.io/component: redis
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "event.redis" . }}
+  labels:
+    {{- include "event.labels" . | nindent 4 }}
+    tetra.io/component: redis
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  serviceName: {{ include "event.redis" . }}
+  replicas: {{ include "event.redisReplicas" . }}
+  selector:
+    matchLabels:
+      tetra.io/event-id: {{ include "event.id" . | quote }}
+      tetra.io/component: redis
+  template:
+    metadata:
+      labels:
+        {{- include "event.labels" . | nindent 8 }}
+        tetra.io/component: redis
+      annotations:
+        karpenter.sh/do-not-disrupt: "true" # 이벤트 중 노드 정리 · 교체로 옮겨지지 않게
+    spec:
+      nodeSelector:
+        tetra.io/pool: redis
+      tolerations:
+        - key: dedicated
+          operator: Equal
+          value: redis
+          effect: NoSchedule
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              namespaceSelector: {} # 다른 테넌트의 이벤트 Redis 와도 같은 노드 금지
+              labelSelector:
+                matchLabels:
+                  tetra.io/component: redis
+      terminationGracePeriodSeconds: 10
+      containers:
+        - name: redis
+          image: {{ .Values.redis.image }}
+          args:
+            - valkey-server
+            - --protected-mode
+            - "no" # 비밀번호가 없으면 기본값(yes)이 외부 접속을 거부한다
+            - --save
+            - "" # 스냅샷 끔 (fork 지연 없음)
+            - --appendonly
+            - "no"
+            - --maxmemory
+            - {{ .Values.redis.maxmemory | quote }}
+            - --maxmemory-policy
+            - noeviction # 메모리가 차도 세션 · 재고 키를 지우지 않음 (지우면 초과 발급 · 세션 유실)
+          ports:
+            - name: redis
+              containerPort: 6379
+          resources:
+            requests:
+              cpu: {{ .Values.redis.resources.cpu | quote }}
+              memory: {{ .Values.redis.resources.memory }}
+            limits:
+              cpu: {{ .Values.redis.resources.cpu | quote }}
+              memory: {{ .Values.redis.resources.memory }}
+          readinessProbe:
+            exec:
+              command: ["valkey-cli", "ping"]
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: redis
+            initialDelaySeconds: 10
+            periodSeconds: 10
+        - name: redis-exporter # 명령 수 · 메모리 · 연결 수 → Prometheus (PodMonitor)
+          image: {{ .Values.redis.exporter.image }}
+          env:
+            - name: REDIS_ADDR
+              value: redis://localhost:6379
+          ports:
+            - name: metrics
+              containerPort: 9121
+          resources:
+            requests:
+              cpu: {{ .Values.redis.exporter.resources.cpu }}
+              memory: {{ .Values.redis.exporter.resources.memory }}
+            limits:
+              cpu: {{ .Values.redis.exporter.resources.cpu }}
+              memory: {{ .Values.redis.exporter.resources.memory }}
+---
+# 이벤트 중 노드 정리(drain)로 쫓겨나지 않게 — 1개뿐이라 minAvailable 1 = 자발적 축출 금지
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "event.redis" . }}
+  labels:
+    {{- include "event.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      tetra.io/event-id: {{ include "event.id" . | quote }}
+      tetra.io/component: redis
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ include "event.redis" . }}
+  labels:
+    {{- include "event.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  selector:
+    matchLabels:
+      tetra.io/event-id: {{ include "event.id" . | quote }}
+      tetra.io/component: redis
+  podMetricsEndpoints:
+    - port: metrics
+      interval: 15s

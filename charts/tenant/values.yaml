@@ -1,0 +1,23 @@
+# tenant 차트 기본값. tenantId 는 ApplicationSet 이 ops-values/tenants/dev/<tenant_id>.yaml 에서 넣는다
+tenantId: ""
+
+# 테넌트 Namespace 자원 한도 (제안 — 동시 이벤트 3 · L 플랜 32 Pod 기준 여유)
+quota:
+  requestsCpu: "70"
+  limitsCpu: "70"
+  requestsMemory: 120Gi
+  limitsMemory: 120Gi
+  pods: "100"
+
+# 리소스를 적지 않은 컨테이너의 기본값 (차트의 컨테이너는 모두 직접 적는다)
+limitRange:
+  defaultRequestCpu: 100m
+  defaultRequestMemory: 128Mi
+  defaultLimitCpu: 500m
+  defaultLimitMemory: 512Mi
+
+# 발급 API 의 DB 비밀번호 — Secrets Manager → External Secrets → Secret issuance-db(key: password)
+db:
+  secretStore: aws-secrets-manager # platform/external-secrets 의 ClusterSecretStore
+  secretName: tetra/dev/db/app # 계정 tetra_app (t_* 스키마 DML)
+  refreshInterval: 1h

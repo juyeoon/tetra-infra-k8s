@@ -1,0 +1,72 @@
+# infra-k8s CI — 차트 검사 · 게시 (플랜 5-2 ⑥)
+#   MR   : charts:lint     helm lint + 대표 값으로 template (테넌트 1 · 이벤트: 승인 / T-90 / 종료)
+#   main : charts:publish  Chart.yaml version 이 ECR 에 없으면 helm package → push (있으면 건너뜀 — ECR IMMUTABLE)
+# 애드온(platform/)과 ArgoCD 설정(argocd/)은 CI 가 배포하지 않는다 — main 병합 후 ArgoCD 가 60초 안에 sync
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "web"
+
+stages: [lint, publish]
+
+variables:
+  HELM_VERSION: v3.22.0
+  HELM_SHA256: 1e4ab49e429626cf6c6958d914248b78c9730803c2751b87627e171dc800e7bb
+  ECR_REGISTRY: 261806339876.dkr.ecr.ap-northeast-2.amazonaws.com
+  AWS_REGION: ap-northeast-2
+
+.helm:
+  image:
+    name: amazon/aws-cli:2.37.13
+    entrypoint: [""]
+  tags: [general] # 일반 Runner — 읽기 + ECR push(tetra/*)
+  before_script:
+    - command -v tar >/dev/null && command -v gzip >/dev/null || yum install -y -q tar gzip
+    - curl -fsSL -o /tmp/helm.tgz "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz"
+    - echo "${HELM_SHA256}  /tmp/helm.tgz" | sha256sum -c -
+    - tar -xzf /tmp/helm.tgz -C /tmp && mv /tmp/linux-amd64/helm /usr/local/bin/helm && helm version --short
+
+charts:lint:
+  extends: .helm
+  stage: lint
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: [charts/**/*, envs/**/*, .gitlab-ci.yml]
+  script:
+    - helm lint charts/tenant --set tenantId=abcdef123456
+    - helm template t charts/tenant --set tenantId=abcdef123456 > /dev/null
+    - |
+      set -e
+      E="--set eventId=1024 --set tenantId=abcdef123456 --set slug=k7f2q9xa --set trafficPlan=L -f envs/dev/plans.yaml"
+      helm lint charts/event $E
+      helm template e charts/event $E > /dev/null                                                         # 승인 (0)
+      helm template e charts/event $E --set scaledUp=true --set stockLoad=true --set image.tag=ci > /dev/null # T-90
+      helm template e charts/event $E --set scaledUp=true --set aggregate=true --set image.tag=ci > /dev/null # 종료 직전
+      echo "lint OK"
+
+charts:publish:
+  extends: .helm
+  stage: publish
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: [charts/**/*, .gitlab-ci.yml]
+  script:
+    - aws ecr get-login-password --region "$AWS_REGION" | helm registry login --username AWS --password-stdin "$ECR_REGISTRY"
+    - |
+      set -e
+      for c in tenant event; do
+        v=$(helm show chart charts/$c | sed -n 's/^version: *//p' | tr -d '"')
+        if aws ecr describe-images --repository-name "tetra/charts/$c" --image-ids imageTag="$v" >/dev/null 2>&1; then
+          echo "== $c $v 이미 있음 — 건너뜀 (버전을 올려야 게시된다)"
+          continue
+        fi
+        helm package charts/$c -d /tmp/pkg
+        helm push "/tmp/pkg/$c-$v.tgz" "oci://$ECR_REGISTRY/tetra/charts"
+        echo "== $c $v 게시 → envs/dev/versions.yaml 의 ${c}Chart 를 MR 로 올린다"
+      done

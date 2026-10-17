@@ -1,0 +1,31 @@
+# 발급 ALB 규칙 — "x-tetra-event-id = 이 이벤트" 이면 이 이벤트 API 로 (2026-10-17)
+# CloudFront /api/* 는 Host 를 ALB 로 넘기지 않아 호스트 규칙을 쓸 수 없다. CloudFront Function api-gate 가
+# KVS 에서 찾은 eventId 를 이 헤더에 덮어써 넘기므로 사용자가 값을 위조할 수 없다(40-edge).
+# 그룹 설정(ALB 이름 · scheme · SG · 속성 · 리스너)은 platform/ingress-keeper 가 맡는다 — 여기에는 적지 않는다.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "event.api" . }}
+  labels:
+    {{- include "event.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+    alb.ingress.kubernetes.io/group.name: {{ .Values.ingress.groupName }}
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/healthcheck-port: {{ .Values.api.managementPort | quote }}
+    alb.ingress.kubernetes.io/healthcheck-path: /actuator/health/readiness
+    alb.ingress.kubernetes.io/target-group-attributes: deregistration_delay.timeout_seconds=30
+    alb.ingress.kubernetes.io/conditions.{{ include "event.api" . }}: >-
+      [{"field":"http-header","httpHeaderConfig":{"httpHeaderName":"{{ .Values.ingress.eventHeader }}","values":["{{ include "event.id" . }}"]}}]
+spec:
+  ingressClassName: alb
+  rules:
+    - http:
+        paths:
+          - path: {{ .Values.ingress.path }}
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "event.api" . }}
+                port:
+                  name: http

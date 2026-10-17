@@ -1,0 +1,192 @@
+# 발급 API — 이벤트마다 Deployment 하나 (D8). 포트 8080 요청 · 8081 헬스체크/지표 (issuance B6)
+# replicas 는 KEDA 만 정한다. 여기 0 은 처음 만들 때만 쓰인다 — 이후 ArgoCD 는 replicas 를 건드리지 않는다
+#   (ApplicationSet ignoreDifferences + RespectIgnoreDifferences). 0 으로 내리는 것은 ScaledObject paused-replicas
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "event.api" . }}
+  labels:
+    {{- include "event.labels" . | nindent 4 }}
+    tetra.io/component: api
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  replicas: 0
+  selector:
+    matchLabels:
+      tetra.io/event-id: {{ include "event.id" . | quote }}
+      tetra.io/component: api
+  strategy:
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        {{- include "event.labels" . | nindent 8 }}
+        tetra.io/component: api
+      annotations:
+        karpenter.sh/do-not-disrupt: "true" # 이벤트 중 노드 정리로 옮겨지지 않게
+    spec:
+      nodeSelector:
+        tetra.io/pool: app # Karpenter NodePool app
+      topologySpreadConstraints:
+        - maxSkew: 1 # AZ a · c 에 고르게 — Karpenter 가 양쪽에 노드를 만든다 (issuance B-6)
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              tetra.io/event-id: {{ include "event.id" . | quote }}
+              tetra.io/component: api
+          matchLabelKeys: [pod-template-hash]
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              tetra.io/event-id: {{ include "event.id" . | quote }}
+              tetra.io/component: api
+          matchLabelKeys: [pod-template-hash]
+      terminationGracePeriodSeconds: {{ .Values.api.terminationGracePeriodSeconds }}
+      containers:
+        - name: api
+          image: {{ include "event.image" . }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.api.port }}
+            - name: management
+              containerPort: {{ .Values.api.managementPort }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "event.config" . }}
+          env:
+            {{- include "event.appEnv" . | nindent 12 }}
+          resources: # requests = limits (Guaranteed, PoC 확정 스펙)
+            requests:
+              cpu: {{ .Values.api.resources.cpu | quote }}
+              memory: {{ .Values.api.resources.memory }}
+            limits:
+              cpu: {{ .Values.api.resources.cpu | quote }}
+              memory: {{ .Values.api.resources.memory }}
+          startupProbe: # 기동 · 웜업 최대 150초
+            httpGet:
+              path: /actuator/health/liveness
+              port: management
+            periodSeconds: 5
+            failureThreshold: 30
+          livenessProbe: # 프로세스가 살아 있나 — 실패하면 재시작. 외부(DB · Redis) 상태는 넣지 않는다 (C13 완화)
+            httpGet:
+              path: /actuator/health/liveness
+              port: management
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          readinessProbe: # 요청을 받아도 되나(웜업 완료 · DB · Redis) — 실패하면 트래픽에서만 빠짐
+            httpGet:
+              path: /actuator/health/readiness
+              port: management
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: {{ .Values.api.preStopSeconds }} # ALB 가 대상을 빼기 전에 Pod 가 먼저 꺼지지 않게
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "event.api" . }}
+  labels:
+    {{- include "event.labels" . | nindent 4 }}
+    tetra.io/component: api
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  selector:
+    tetra.io/event-id: {{ include "event.id" . | quote }}
+    tetra.io/component: api
+  ports:
+    - name: http
+      port: {{ .Values.api.port }}
+      targetPort: http
+    - name: management
+      port: {{ .Values.api.managementPort }}
+      targetPort: management
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "event.api" . }}
+  labels:
+    {{- include "event.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      tetra.io/event-id: {{ include "event.id" . | quote }}
+      tetra.io/component: api
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "event.api" . }}
+  labels:
+    {{- include "event.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  selector:
+    matchLabels:
+      tetra.io/event-id: {{ include "event.id" . | quote }}
+      tetra.io/component: api
+  endpoints:
+    - port: management
+      path: /actuator/prometheus
+      interval: 15s
+{{- $p := include "event.plan" . | fromJson }}
+{{- $keda := include "event.useKeda" . }}
+---
+# 예상보다 몰릴 때 늘린다 — 이벤트별 Pod 당 RPS 가 목표를 넘으면 (issuance B-5). min = 플랜의 사전 증설 수
+# 항상 둔다. scaledUp=false(또는 XL 처럼 플랜 Pod 0)면 paused-replicas "0" → KEDA 가 0 으로 내리고 멈춘다.
+#   ScaledObject 를 지우는 방식은 KEDA 가 마지막 Pod 수를 그대로 두고, ArgoCD 는 replicas 를 비교하지 않아 0 으로 내려가지 않는다
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ include "event.api" . }}
+  labels:
+    {{- include "event.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+    {{- if not $keda }}
+    autoscaling.keda.sh/paused-replicas: "0"
+    {{- end }}
+spec:
+  scaleTargetRef:
+    name: {{ include "event.api" . }}
+  minReplicaCount: {{ if $keda }}{{ $p.apiPods | int }}{{ else }}0{{ end }}
+  maxReplicaCount: {{ max ($p.apiMaxPods | int) ($p.apiPods | int) 1 }}
+  pollingInterval: {{ .Values.api.scaling.pollingInterval }}
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleUp: # 빠르게
+          stabilizationWindowSeconds: 0
+          selectPolicy: Max
+          policies:
+            - type: Percent
+              value: 100
+              periodSeconds: 15
+            - type: Pods
+              value: 4
+              periodSeconds: 15
+        scaleDown: # 천천히 — 이벤트 중 줄었다 늘었다 하지 않게
+          stabilizationWindowSeconds: {{ .Values.api.scaling.scaleDownStabilizationSeconds }}
+  triggers:
+    - type: prometheus
+      metadata:
+        serverAddress: {{ .Values.api.scaling.prometheusAddress }}
+        query: sum(rate(http_server_requests_seconds_count{event_id="{{ include "event.id" . }}",uri!~"/actuator.*"}[1m]))
+        threshold: {{ .Values.api.scaling.targetRpsPerPod | quote }}

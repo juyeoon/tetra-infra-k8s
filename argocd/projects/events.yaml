@@ -1,0 +1,29 @@
+# AppProject events — 이벤트 앱이 만들 수 있는 것만 (플랜 5-3 ③). Namespace · Role · Secret 은 만들 수 없다
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: events
+  namespace: argocd
+spec:
+  description: 이벤트마다 한 번 — event 차트
+  sourceRepos:
+    - 261806339876.dkr.ecr.ap-northeast-2.amazonaws.com
+    - http://gitlab.tetra/tetra/infra/infra-k8s.git
+    - http://gitlab.tetra/tetra/ops/ops-values.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: "tenant-*"
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - { group: "", kind: ConfigMap }
+    - { group: "", kind: Service }
+    - { group: apps, kind: Deployment }
+    - { group: apps, kind: StatefulSet }
+    - { group: batch, kind: Job }
+    - { group: networking.k8s.io, kind: Ingress }
+    - { group: networking.k8s.io, kind: NetworkPolicy }
+    - { group: policy, kind: PodDisruptionBudget }
+    - { group: keda.sh, kind: ScaledObject }
+    - { group: autoscaling, kind: HorizontalPodAutoscaler } # KEDA 가 만든다 — 앱 트리에 보이게
+    - { group: monitoring.coreos.com, kind: ServiceMonitor }
+    - { group: monitoring.coreos.com, kind: PodMonitor }

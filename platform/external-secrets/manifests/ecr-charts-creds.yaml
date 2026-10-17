@@ -1,0 +1,42 @@
+# ArgoCD 가 ECR(OCI)의 tenant · event 차트를 받을 자격 증명 (플랜 5-3 ④)
+# ECR 토큰은 12시간마다 만료 → ESO 생성기가 6시간마다 새로 받아 ArgoCD 저장소 Secret 을 갱신한다
+# 권한: ESO 의 Pod Identity(30-eks) — ecr:GetAuthorizationToken · tetra/* 읽기
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: ECRAuthorizationToken
+metadata:
+  name: ecr-token
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  region: ap-northeast-2
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: ecr-charts-creds
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  refreshInterval: 6h
+  target:
+    name: ecr-charts-creds
+    creationPolicy: Owner
+    template:
+      metadata:
+        labels:
+          argocd.argoproj.io/secret-type: repository
+      data:
+        name: ecr-charts
+        type: helm
+        url: 261806339876.dkr.ecr.ap-northeast-2.amazonaws.com
+        enableOCI: "true"
+        username: "{{ .username }}"
+        password: "{{ .password }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: ECRAuthorizationToken
+          name: ecr-token
