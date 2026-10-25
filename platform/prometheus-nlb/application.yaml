@@ -1,0 +1,28 @@
+# Terraform(36-monitoring)이 만든 NLB 대상 그룹에 Prometheus Pod IP 를 LBC 가 등록한다
+# TargetGroupBinding CRD 는 LB Controller(wave 0)가 설치하므로 wave 2
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: prometheus-nlb
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  project: default
+  source:
+    repoURL: http://gitlab.tetra/tetra/infra/infra-k8s.git
+    targetRevision: main
+    path: platform/prometheus-nlb/manifests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: false # 지워지면 대상 등록이 풀려 Console·Portal 조회가 끊긴다
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 3m
