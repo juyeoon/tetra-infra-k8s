@@ -1,0 +1,15 @@
+# Prometheus Service 의 Pod IP 를 36-monitoring NLB 대상 그룹에 등록한다 (Pod 가 바뀌면 LBC 가 따라간다)
+# 노드 SG 9090 ← NLB SG 규칙은 36-monitoring Terraform 이 만든다
+# (keeper 의 manage-backend-security-group-rules: false 와 같은 취지) — 그래서 spec.networking 은 적지 않는다
+apiVersion: elbv2.k8s.aws/v1beta1
+kind: TargetGroupBinding
+metadata:
+  name: prometheus-nlb
+  namespace: monitoring
+spec:
+  serviceRef:
+    name: kube-prometheus-stack-prometheus
+    port: 9090
+  # 36-monitoring output prometheus_target_group_arn (2026-10-26). TG 가 교체되면 ARN 이 바뀌므로 같이 고친다
+  targetGroupARN: arn:aws:elasticloadbalancing:ap-northeast-2:261806339876:targetgroup/tetra-dev-prometheus/7b2916d62d619aa9
+  targetType: ip

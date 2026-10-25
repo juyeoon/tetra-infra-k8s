@@ -14,6 +14,7 @@ infra-k8s/
 │  ├─ keda/                       wave 0
 │  ├─ kube-prometheus-stack/      wave 0 + manifests(wave -1): gp3 StorageClass
 │  ├─ ingress-keeper/             wave 2 — keeper Ingress → 발급 ALB tetra-dev-issuance-alb
+│  ├─ prometheus-nlb/             wave 2 — TargetGroupBinding → 36-monitoring NLB 대상 그룹
 │  ├─ workflow-access/            Role argocd/tetra-workflow (워크플로우 refresh 용)
 │  └─ tetra-apps/                 wave 2 — argocd/ 폴더(AppProject · ApplicationSet)를 올린다
 ├─ charts/  tenant/  event/       테넌트 · 이벤트 차트 → CI 가 ECR(OCI) 게시. 약속은 charts/README.md

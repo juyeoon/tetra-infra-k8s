@@ -24,6 +24,11 @@ prometheus:
     # event 차트의 ServiceMonitor 를 라벨 조건 없이 모두 읽는다 (KEDA 가 쓰는 발급 API 지표)
     serviceMonitorSelectorNilUsesHelmValues: false
     podMonitorSelectorNilUsesHelmValues: false
+    # Console·Portal 이 NLB 로 조회 — 무거운 쿼리로 Prometheus 가 죽으면 KEDA 확장 판단도 멈춘다 (2026-10-26)
+    enableAdminAPI: false
+    query:
+      timeout: 30s
+      maxSamples: 20000000
     storageSpec:
       volumeClaimTemplate:
         spec:
@@ -49,3 +54,7 @@ grafana:
 kube-state-metrics:
   nodeSelector:
     tetra.io/pool: system
+  # Console 홈 클러스터 카드(app·redis 노드·Pod 수). 지표에서는 label_tetra_io_pool 형태
+  metricLabelsAllowlist:
+    - nodes=[tetra.io/pool]
+    - pods=[tetra.io/component,tetra.io/tenant-id,tetra.io/event-id]
