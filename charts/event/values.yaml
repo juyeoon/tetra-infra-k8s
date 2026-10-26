@@ -52,7 +52,7 @@ redis:
     memory: 2Gi
   maxmemory: 1536mb
   exporter:
-    image: oliver006/redis_exporter:v1.93.0 # PoC 와 같은 버전
+    image: 261806339876.dkr.ecr.ap-northeast-2.amazonaws.com/tetra/mirror/redis-exporter:v1.93.0 # PoC 와 같은 버전 (oliver006/redis_exporter 를 ECR 로 복사 — Docker Hub 제한 회피)
     resources:
       cpu: 50m
       memory: 64Mi

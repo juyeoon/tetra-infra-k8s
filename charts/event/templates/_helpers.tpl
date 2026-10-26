@@ -1,6 +1,7 @@
 {{- define "event.id" -}}{{ .Values.eventId | toString }}{{- end -}}
 {{- define "event.api" -}}issuance-{{ include "event.id" . }}{{- end -}}
 {{- define "event.redis" -}}redis-{{ include "event.id" . }}{{- end -}}
+{{- define "event.redisExporter" -}}redis-exporter-{{ include "event.id" . }}{{- end -}}
 {{- define "event.config" -}}event-{{ include "event.id" . }}{{- end -}}
 
 {{/* 모든 리소스 공통 라벨 — Service selector · NetworkPolicy · 조회가 이 라벨로 이벤트를 구분한다 (차트 약속) */}}

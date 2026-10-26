@@ -1,6 +1,6 @@
 # 테넌트 Namespace 는 기본 차단(tenant 차트) — 이 이벤트에 필요한 것만 연다
 #   발급 ALB(app 서브넷) → API 8080 · 8081(헬스체크), Prometheus → API 8081
-#   같은 이벤트의 API · Job → Redis 6379, Prometheus → Redis 9121
+#   같은 이벤트의 API · Job · redis-exporter → Redis 6379, Prometheus → redis-exporter 9121
 # Redis 비밀번호가 없으므로(issuance B3) 이 정책이 Redis 의 유일한 문이다 — 적용 후 다른 Namespace 에서 막히는지 시험
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -55,9 +55,25 @@ spec:
                 values: [{{ include "event.id" . | quote }}]
               - key: tetra.io/component
                 operator: In
-                values: ["api", "job"]
+                values: ["api", "job", "redis-exporter"]
       ports:
         - port: 6379
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "event.redisExporter" . }}
+  labels:
+    {{- include "event.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  podSelector:
+    matchLabels:
+      tetra.io/event-id: {{ include "event.id" . | quote }}
+      tetra.io/component: redis-exporter
+  policyTypes: ["Ingress"]
+  ingress:
     - from:
         - namespaceSelector:
             matchLabels:
