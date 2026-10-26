@@ -94,21 +94,6 @@ spec:
               port: redis
             initialDelaySeconds: 10
             periodSeconds: 10
-        - name: redis-exporter # 명령 수 · 메모리 · 연결 수 → Prometheus (PodMonitor)
-          image: {{ .Values.redis.exporter.image }}
-          env:
-            - name: REDIS_ADDR
-              value: redis://localhost:6379
-          ports:
-            - name: metrics
-              containerPort: 9121
-          resources:
-            requests:
-              cpu: {{ .Values.redis.exporter.resources.cpu }}
-              memory: {{ .Values.redis.exporter.resources.memory }}
-            limits:
-              cpu: {{ .Values.redis.exporter.resources.cpu }}
-              memory: {{ .Values.redis.exporter.resources.memory }}
 ---
 # 이벤트 중 노드 정리(drain)로 쫓겨나지 않게 — 1개뿐이라 minAvailable 1 = 자발적 축출 금지
 apiVersion: policy/v1
@@ -126,6 +111,49 @@ spec:
       tetra.io/event-id: {{ include "event.id" . | quote }}
       tetra.io/component: redis
 ---
+# 명령 수 · 메모리 · 연결 수 → Prometheus (PodMonitor). Redis Pod 의 사이드카로 두면 exporter 가 죽을 때
+# Redis Pod 가 NotReady → Service endpoints 에서 빠져 발급이 멈춘다 → 따로 띄운다 (Redis 와 같은 wave — 안 뜨면 준비 단계에서 드러남)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "event.redisExporter" . }}
+  labels:
+    {{- include "event.labels" . | nindent 4 }}
+    tetra.io/component: redis-exporter
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  replicas: {{ include "event.redisReplicas" . }} # Redis 가 0 이면 같이 0
+  selector:
+    matchLabels:
+      tetra.io/event-id: {{ include "event.id" . | quote }}
+      tetra.io/component: redis-exporter
+  template:
+    metadata:
+      labels:
+        {{- include "event.labels" . | nindent 8 }}
+        tetra.io/component: redis-exporter
+    spec:
+      nodeSelector:
+        tetra.io/pool: app # 재고 Job 과 같은 풀 — Redis 노드(2 vCPU, 이벤트당 1대)에는 두지 않는다
+      terminationGracePeriodSeconds: 10
+      containers:
+        - name: redis-exporter
+          image: {{ .Values.redis.exporter.image }}
+          env:
+            - name: REDIS_ADDR
+              value: redis://{{ include "event.redis" . }}:6379
+          ports:
+            - name: metrics
+              containerPort: 9121
+          resources:
+            requests:
+              cpu: {{ .Values.redis.exporter.resources.cpu }}
+              memory: {{ .Values.redis.exporter.resources.memory }}
+            limits:
+              cpu: {{ .Values.redis.exporter.resources.cpu }}
+              memory: {{ .Values.redis.exporter.resources.memory }}
+---
 apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor
 metadata:
@@ -138,7 +166,12 @@ spec:
   selector:
     matchLabels:
       tetra.io/event-id: {{ include "event.id" . | quote }}
-      tetra.io/component: redis
+      tetra.io/component: redis-exporter
   podMetricsEndpoints:
     - port: metrics
       interval: 15s
+      relabelings: # 발급 API 지표(event_id 태그)와 같은 라벨로 이벤트를 구분 — Console OPS-05
+        - sourceLabels: [__meta_kubernetes_pod_label_tetra_io_event_id]
+          targetLabel: event_id
+        - sourceLabels: [__meta_kubernetes_pod_label_tetra_io_tenant_id]
+          targetLabel: tenant_id

@@ -15,8 +15,8 @@
 
 | 약속 | 값 |
 |---|---|
-| 객체 이름 | Deployment · Service `issuance-<eventId>`, ConfigMap `event-<eventId>`, Redis Service · StatefulSet `redis-<eventId>`, Job `stock-load-<eventId>-r<n>` · `aggregate-<eventId>-r<n>` |
-| 라벨 | 모든 리소스 `tetra.io/event-id` · `tetra.io/tenant-id`, 구성 요소 `tetra.io/component` = `api` · `redis` · `job` |
+| 객체 이름 | Deployment · Service `issuance-<eventId>`, ConfigMap `event-<eventId>`, Redis Service · StatefulSet `redis-<eventId>`, Redis 지표 Deployment `redis-exporter-<eventId>`, Job `stock-load-<eventId>-r<n>` · `aggregate-<eventId>-r<n>` |
+| 라벨 | 모든 리소스 `tetra.io/event-id` · `tetra.io/tenant-id`, 구성 요소 `tetra.io/component` = `api` · `redis` · `redis-exporter` · `job` |
 | 환경변수 (ConfigMap) | `TETRA_ENV=dev` · `VALUES_EVENT_ID` · `VALUES_TENANT_ID` · `VALUES_REDIS_HOST=redis-<eventId>` — 스키마 이름은 앱이 `t_<tenantId>`로 만든다 |
 | 환경변수 (Secret · 기타) | `VALUES_DB_PASSWORD` · `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=65` · Job만 `TETRA_MODE` = `stock-load` / `aggregate` |
 | 포트 | 8080 요청 · 8081 관리(헬스체크 · 지표) |
@@ -35,7 +35,7 @@
 | `aggregate` · `aggregateRun` | 집계 Job |
 | `frozen` | 차트는 쓰지 않음 — ApplicationSet이 자동 sync를 끈다 |
 
-적용 순서(sync wave): ConfigMap · NetworkPolicy(0) → Redis(1) → Job(2) → API · Service · Ingress · KEDA(3). 앞 wave가 Healthy(Redis Ready, Job 완료)여야 다음으로 간다.
+적용 순서(sync wave): ConfigMap · NetworkPolicy(0) → Redis · redis-exporter(1) → Job(2) → API · Service · Ingress · KEDA(3). 앞 wave가 Healthy(Redis · redis-exporter Ready, Job 완료)여야 다음으로 간다.
 
 ## event 차트 ↔ 발급 ALB · CloudFront
 
