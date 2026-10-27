@@ -30,6 +30,12 @@ app.kubernetes.io/part-of: tetra-event
 {{- if and .Values.scaledUp (gt ($p.apiMaxPods | int) 0) }}true{{ end -}}
 {{- end -}}
 
+{{/* 발급 API 를 올릴 app 노드 크기 — 플랜 표의 apiNodeSize (없으면 크기를 고르지 않는다) */}}
+{{- define "event.apiNodeSize" -}}
+{{- $p := include "event.plan" . | fromJson -}}
+{{- $p.apiNodeSize | default "" -}}
+{{- end -}}
+
 {{- define "event.redisReplicas" -}}
 {{- $p := include "event.plan" . | fromJson -}}
 {{- if .Values.scaledUp }}{{ $p.redis | int }}{{ else }}0{{ end -}}

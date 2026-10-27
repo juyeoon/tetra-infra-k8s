@@ -21,7 +21,8 @@
         "properties": {
           "apiPods": { "type": "integer", "minimum": 0 },
           "apiMaxPods": { "type": "integer", "minimum": 0 },
-          "redis": { "type": "integer", "minimum": 0, "maximum": 1 }
+          "redis": { "type": "integer", "minimum": 0, "maximum": 1 },
+          "apiNodeSize": { "type": "string", "enum": ["large", "xlarge", "2xlarge"], "description": "발급 API 를 올릴 app 노드 크기 — NodePool app 의 instance-size 허용 목록 안에서" }
         }
       }
     }
