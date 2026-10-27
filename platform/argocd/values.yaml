@@ -27,6 +27,67 @@ configs:
         end
       end
       return hs
+    # KEDA ScaledObject — 일시정지 어노테이션이 있고 KEDA 가 Paused 로 반영했으면 Healthy.
+    #   이벤트 차트는 scaledUp=false 면 paused-replicas "0" 이다. 내장 판정(Suspended)은 sync 가 끝난 것으로 치지 않아,
+    #   같은 wave 에서 다른 리소스가 적용에 실패하면 sync 가 Running 으로 멈춘다 (event-9 · 2026-10-27)
+    #   어노테이션이 빠졌는데 아직 Paused 인 순간(scaledUp=true 직후 KEDA 반영 전)은 내장 판정 그대로 — 앱이 Healthy 로
+    #   보여 WF2-2 가 Pod 를 늘리기 전에 통과하지 않게. 나머지(Degraded · Fallback · Ready)도 Argo CD v3.5.4 내장 판정 그대로
+    resource.customizations.health.keda.sh_ScaledObject: |
+      local hs = {}
+      local healthy = false
+      local degraded = false
+      local suspended = false
+      if obj.status ~= nil then
+        if obj.status.conditions ~= nil then
+          for i, condition in ipairs(obj.status.conditions) do
+            if condition.status == "False" and condition.type == "Ready" then
+              hs.message = condition.message
+              degraded = true
+            end
+            if condition.status == "True" and condition.type == "Ready" then
+              hs.message = condition.message
+              healthy = true
+            end
+            if condition.status == "True" and condition.type == "Paused" then
+              hs.message = condition.message
+              suspended = true
+            end
+            if condition.status == "True" and condition.type == "Fallback" then
+              hs.message = condition.message
+              degraded = true
+            end
+          end
+        end
+      end
+      -- KEDA v2.21 이 일시정지로 보는 어노테이션: paused-replicas 는 있기만 하면, 나머지는 불리언 참이거나 불리언이 아니면
+      local function pauseValue(v)
+        if v == nil then return false end
+        return not (v == "false" or v == "0" or v == "f" or v == "F" or v == "FALSE" or v == "False")
+      end
+      local pauseAnnotated = false
+      if obj.metadata ~= nil and obj.metadata.annotations ~= nil then
+        local a = obj.metadata.annotations
+        pauseAnnotated = a["autoscaling.keda.sh/paused-replicas"] ~= nil
+          or pauseValue(a["autoscaling.keda.sh/paused"])
+          or pauseValue(a["autoscaling.keda.sh/paused-scale-in"])
+          or pauseValue(a["autoscaling.keda.sh/paused-scale-out"])
+      end
+      if degraded == true then
+        hs.status = "Degraded"
+        return hs
+      elseif suspended == true and pauseAnnotated == true then
+        hs.status = "Healthy"
+        return hs
+      elseif healthy == true and suspended == false then
+        hs.status = "Healthy"
+        return hs
+      elseif healthy == true and suspended == true then
+        hs.status = "Suspended"
+        return hs
+      end
+      hs.status = "Progressing"
+      hs.message = "Creating HorizontalPodAutoscaler Object"
+      return hs
   # 공개 OCI Helm 저장소 (Karpenter 차트)
   repositories:
     karpenter:
