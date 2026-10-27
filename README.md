@@ -32,6 +32,7 @@ infra-k8s/
 - ServiceAccount 이름은 30-eks의 Pod Identity 연결과 같아야 한다: `kube-system/aws-load-balancer-controller` · `kube-system/karpenter` · `external-secrets/external-secrets` · `monitoring/grafana`.
 - 발급 ALB의 그룹 설정(이름 · scheme · SG · 속성 · 리스너)은 `ingress-keeper`만 적는다. 이벤트 Ingress는 `group.name: tetra-issuance` · `target-type: ip` · 헤더 `x-tetra-event-id` 규칙만(CloudFront `/api/*`는 Host를 넘기지 않는다).
 - 비밀값은 Git에 넣지 않는다 — Secrets Manager → External Secrets.
+- LBC 웹훅 인증서(Secret `kube-system/aws-load-balancer-tls` · 웹훅 설정 caBundle)는 ArgoCD가 비교하지도, 다시 쓰지도 않는다(`ignoreDifferences`). Secret을 다시 만들어야 하거나 차트 업그레이드로 웹훅 목록이 바뀌면 Secret과 MutatingWebhookConfiguration · ValidatingWebhookConfiguration `aws-load-balancer-webhook` 셋을 함께 지우고 sync한다 — 같은 렌더링에서 셋이 다시 만들어져야 짝이 맞는다. Secret만 지우면 새 인증서와 옛 caBundle이 어긋나 Ingress 생성 · 수정이 x509로 막힌다. LBC Pod 재시작은 필요 없다(인증서 파일을 10초마다 다시 읽는다).
 
 ## 첫 설치 (bootstrap) — 런북 7-A
 
