@@ -171,7 +171,10 @@ spec:
     - port: metrics
       interval: 15s
       relabelings: # 발급 API 지표(event_id 태그)와 같은 라벨로 이벤트를 구분 — Console OPS-05
-        - sourceLabels: [__meta_kubernetes_pod_label_tetra_io_event_id]
+        # action 은 CRD 기본값(replace)이지만 적는다 — 빠지면 API 서버가 채운 값과 달라 ArgoCD 가 계속 OutOfSync
+        - action: replace
+          sourceLabels: [__meta_kubernetes_pod_label_tetra_io_event_id]
           targetLabel: event_id
-        - sourceLabels: [__meta_kubernetes_pod_label_tetra_io_tenant_id]
+        - action: replace
+          sourceLabels: [__meta_kubernetes_pod_label_tetra_io_tenant_id]
           targetLabel: tenant_id
