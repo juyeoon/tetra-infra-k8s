@@ -30,18 +30,15 @@ spec:
     spec:
       nodeSelector:
         tetra.io/pool: app # Karpenter NodePool app
+        {{- with include "event.apiNodeSize" . }}
+        karpenter.k8s.aws/instance-size: {{ . | quote }} # 플랜별 노드 크기 (envs/dev/plans.yaml apiNodeSize)
+        {{- end }}
       topologySpreadConstraints:
+        # AZ 분산만 둔다 — 노드(hostname) 분산은 2026-10-27 뺌: Karpenter 가 선호 조건도 필수처럼 계산해 "Pod 1개 = 노드 1대"로
+        # 빈 노드를 한꺼번에 띄웠다(S 이벤트 11: a 몫 3개에 xlarge 3대 → 2대는 빈 채로 5분 뒤 정리). 노드 수는 플랜 apiNodeSize 와 Pod 수로만 정해진다
         - maxSkew: 1 # AZ a · c 에 고르게 — Karpenter 가 양쪽에 노드를 만든다 (issuance B-6)
           topologyKey: topology.kubernetes.io/zone
           whenUnsatisfiable: DoNotSchedule
-          labelSelector:
-            matchLabels:
-              tetra.io/event-id: {{ include "event.id" . | quote }}
-              tetra.io/component: api
-          matchLabelKeys: [pod-template-hash]
-        - maxSkew: 1
-          topologyKey: kubernetes.io/hostname
-          whenUnsatisfiable: ScheduleAnyway
           labelSelector:
             matchLabels:
               tetra.io/event-id: {{ include "event.id" . | quote }}

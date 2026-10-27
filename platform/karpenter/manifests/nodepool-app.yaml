@@ -22,7 +22,7 @@ spec:
           values: ["c7i"]
         - key: karpenter.k8s.aws/instance-size
           operator: In
-          values: ["xlarge", "2xlarge", "4xlarge"] # 규모별: 1만 xlarge×2 / 3만 2xlarge×3 / 5만 4xlarge×2 (PoC)
+          values: ["large", "xlarge", "2xlarge"] # 플랜별 크기는 event 차트가 고정(plans.yaml apiNodeSize): 1만 large×6 / 3만 xlarge×6 / 5만 2xlarge×4 — PoC 의 절반 크기 × 2배 수 (2026-10-27)
         - key: karpenter.sh/capacity-type
           operator: In
           values: ["on-demand"]
@@ -37,4 +37,4 @@ spec:
     consolidationPolicy: WhenEmpty
     consolidateAfter: 5m
   limits:
-    cpu: "64" # 확정 필요 — 동시 이벤트 3개 기준 상한(예: 4xlarge 16vCPU × 4대)
+    cpu: "64" # 확정 필요 — 동시 이벤트 3개 기준 상한(예: 2xlarge 8vCPU × 8대)

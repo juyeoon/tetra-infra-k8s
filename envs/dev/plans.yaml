@@ -3,20 +3,26 @@
 #   apiPods    : T-90 사전 증설 수 (KEDA minReplicaCount)
 #   apiMaxPods : 예상보다 몰릴 때 KEDA 상한 — 이벤트 Redis 1개(1코어)의 한계(약 5만 RPS)를 넘겨 늘려도 소용없다
 #   redis      : 이벤트당 1 (나눌 수 없음, N2)
+#   apiNodeSize: 발급 API Pod 를 올릴 app 노드 크기(c7i) — event 차트가 nodeSelector 로 고정한다.
+#                PoC 스펙의 절반 크기 × 노드 2배(2026-10-27). Pod 는 1코어라 노드당 "코어 수 - 1"개쯤 들어간다
+#                (large 1 · xlarge 3 · 2xlarge 7 — 노드마다 kubelet 예약 · DaemonSet 5개 몫을 뺀 값)
 # 값 근거: PoC Pod 1개 운영 처리량 약 1,980 RPS(한계 × 0.7) — 확정 전 (2026-10-17 첫 값, PoC 최종 측정 후 수정)
 plans:
   S: # 1만 명
     apiPods: 6
     apiMaxPods: 12
     redis: 1
+    apiNodeSize: large # PoC xlarge × 2 → large × 6 (노드당 1 — large 는 코어 2개라 2배보다 많아짐)
   M: # 3만 명
     apiPods: 16
     apiMaxPods: 24
     redis: 1
-  L: # 5만 명 — PoC 확정 스펙 c7i.4xlarge × 2, Pod 28
+    apiNodeSize: xlarge # PoC 2xlarge × 3 → xlarge × 6
+  L: # 5만 명 — PoC 확정 스펙 c7i.4xlarge × 2, Pod 28 → 2xlarge × 4
     apiPods: 28
     apiMaxPods: 32
     redis: 1
+    apiNodeSize: 2xlarge
   XL: # 10만 명 — Redis 1개 한계를 넘어 MVP 에서는 숨김(traffic_plan.is_visible). 들어오면 Pod 를 띄우지 않는다
     apiPods: 0
     apiMaxPods: 0
