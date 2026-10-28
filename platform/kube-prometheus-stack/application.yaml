@@ -1,5 +1,5 @@
 # 클러스터 안 모니터링 — Prometheus(EBS gp3) · Alertmanager · Grafana(CloudWatch 데이터 소스, Pod Identity)
-# 매니페스트(wave -1): gp3 StorageClass — Prometheus 볼륨이 쓰기 전에
+# 매니페스트(wave -1): gp3 StorageClass — Prometheus 볼륨이 쓰기 전에 · Grafana 관리자 ExternalSecret — Deployment 가 참조하기 전에
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
