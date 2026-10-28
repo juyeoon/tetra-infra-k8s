@@ -49,7 +49,12 @@ grafana:
     name: grafana # 30-eks Pod Identity 연결(monitoring/grafana) — 차트 기본값은 <릴리스>-grafana 라 꼭 지정
   nodeSelector:
     tetra.io/pool: system
-  # 접속은 SSM + kubectl port-forward. 관리자 비밀번호는 차트가 만든 Secret(kube-prometheus-stack-grafana)에 있다
+  # 접속은 SSM + kubectl port-forward. 관리자 계정은 ExternalSecret 이 만든 Secret grafana-admin (manifests/grafana-admin.yaml)
+  # 차트에 맡기면 ArgoCD 렌더링마다 비밀번호가 새로 생겨 Grafana 가 재시작된다. adminPassword 는 넣지 않는다
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
 
 kube-state-metrics:
   nodeSelector:
