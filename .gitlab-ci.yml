@@ -35,7 +35,7 @@ charts:lint:
   stage: lint
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      changes: [charts/**/*, envs/**/*, .gitlab-ci.yml]
+      changes: [charts/**/*, envs/**/*, argocd/appsets/events.yaml, .gitlab-ci.yml]
   script:
     - helm lint charts/tenant --set tenantId=abcdef123456
     - helm template t charts/tenant --set tenantId=abcdef123456 > /dev/null
@@ -46,6 +46,11 @@ charts:lint:
       helm template e charts/event $E > /dev/null                                                         # 승인 (0)
       helm template e charts/event $E --set scaledUp=true --set stockLoad=true --set image.tag=ci > /dev/null # T-90
       helm template e charts/event $E --set scaledUp=true --set aggregate=true --set image.tag=ci > /dev/null # 종료 직전
+      # ApplicationSet events 의 ignoreDifferences 가 이 이름으로 KEDA 몫 replicas 만 무시한다 — 어긋나면 sync 가 발급 API 를 차트의 0 으로 내린다
+      R=$(helm template e charts/event $E)
+      echo "$R" | grep -A2 '^kind: Deployment$' | grep -qx '  name: issuance-1024' || { echo "Deployment issuance-1024 없음 — argocd/appsets/events.yaml ignoreDifferences 이름과 같이 고친다"; exit 1; }
+      echo "$R" | grep -A1 '^  scaleTargetRef:$' | grep -qx '    name: issuance-1024' || { echo "ScaledObject 대상이 issuance-1024 가 아님"; exit 1; }
+      grep -qF 'name: "issuance-{{ .eventId }}"' argocd/appsets/events.yaml || { echo "argocd/appsets/events.yaml ignoreDifferences 이름이 issuance-{{ .eventId }} 가 아님"; exit 1; }
       echo "lint OK"
 
 charts:publish:

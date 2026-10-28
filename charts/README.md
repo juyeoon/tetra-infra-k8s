@@ -15,7 +15,7 @@
 
 | 약속 | 값 |
 |---|---|
-| 객체 이름 | Deployment · Service `issuance-<eventId>`, ConfigMap `event-<eventId>`, Redis Service · StatefulSet `redis-<eventId>`, Redis 지표 Deployment `redis-exporter-<eventId>`, Job `stock-load-<eventId>-r<n>` · `aggregate-<eventId>-r<n>` |
+| 객체 이름 | Deployment · Service `issuance-<eventId>`, ConfigMap `event-<eventId>`, Redis Service · StatefulSet `redis-<eventId>`, Redis 지표 Deployment `redis-exporter-<eventId>`, Job `stock-load-<eventId>-r<n>` · `aggregate-<eventId>-r<n>` — `issuance-<eventId>`는 ApplicationSet events의 `ignoreDifferences`(replicas는 KEDA 몫)가 이 이름으로 고르므로, 바꾸면 `argocd/appsets/events.yaml`도 같이 고친다(CI `charts:lint`가 MR에서 확인) |
 | 라벨 | 모든 리소스 `tetra.io/event-id` · `tetra.io/tenant-id`, 구성 요소 `tetra.io/component` = `api` · `redis` · `redis-exporter` · `job` |
 | 환경변수 (ConfigMap) | `TETRA_ENV=dev` · `VALUES_EVENT_ID` · `VALUES_TENANT_ID` · `VALUES_REDIS_HOST=redis-<eventId>` — 스키마 이름은 앱이 `t_<tenantId>`로 만든다 |
 | 환경변수 (Secret · 기타) | `VALUES_DB_PASSWORD` · `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=65` · Job만 `TETRA_MODE` = `stock-load` / `aggregate` |
