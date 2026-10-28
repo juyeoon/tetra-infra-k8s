@@ -1,6 +1,7 @@
 # infra-k8s CI — 차트 검사 · 게시 (플랜 5-2 ⑥)
 #   MR   : charts:lint     helm lint + 대표 값으로 template (테넌트 1 · 이벤트: 승인 / T-90 / 종료)
 #   main : charts:publish  Chart.yaml version 이 ECR 에 없으면 helm package → push (있으면 건너뜀 — ECR IMMUTABLE)
+#   MR · main : platform:template  platform 애드온 차트를 두 번 렌더링 — 달라진 곳이 ignoreDifferences 로 덮이지 않으면 실패
 # 애드온(platform/)과 ArgoCD 설정(argocd/)은 CI 가 배포하지 않는다 — main 병합 후 ArgoCD 가 60초 안에 sync
 
 workflow:
@@ -52,6 +53,24 @@ charts:lint:
       echo "$R" | grep -A1 '^  scaleTargetRef:$' | grep -qx '    name: issuance-1024' || { echo "ScaledObject 대상이 issuance-1024 가 아님"; exit 1; }
       grep -qF 'name: "issuance-{{ .eventId }}"' argocd/appsets/events.yaml || { echo "argocd/appsets/events.yaml ignoreDifferences 이름이 issuance-{{ .eventId }} 가 아님"; exit 1; }
       echo "lint OK"
+
+# ArgoCD 는 lookup 이 비어 차트가 렌더링마다 만드는 랜덤 값이 main 커밋 · 24시간마다 바뀐다 (LBC 인증서 · Grafana 비밀번호, 2026-10-27)
+# 공개 차트 저장소만 읽는다(자격 증명 없음). 차트 받기 재시도는 스크립트 안에서 — job retry 는 두지 않는다. 설명은 ci/platform-template.sh 머리말
+platform:template:
+  stage: lint
+  image:
+    name: alpine/helm:3.22.0@sha256:70ed3f7b02ab2eee12aa520ad6870305db8a82516b07aff62f5656c657a26e2a # helm · yq · busybox
+    entrypoint: [""]
+  tags: [general]
+  variables:
+    KUBE_VERSION: "1.36" # EKS 버전을 올릴 때 같이 바꿀 것 — ArgoCD 는 클러스터 버전으로 렌더링한다
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: [platform/**/*, ci/platform-template.sh, .gitlab-ci.yml]
+  script:
+    - sh ci/platform-template.sh
 
 charts:publish:
   extends: .helm

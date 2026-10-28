@@ -21,7 +21,8 @@ infra-k8s/
 ├─ envs/dev/plans.yaml            플랜 표(S/M/L/XL → API Pod · 최대 Pod · Redis)
 ├─ envs/dev/versions.yaml         차트 버전 · issuance-api 이미지 태그
 ├─ argocd/  projects/  appsets/   AppProject tenants · events / ApplicationSet tenants · events (← ops-values)
-└─ .gitlab-ci.yml                 MR: helm lint · template / main: 차트 게시
+├─ ci/platform-template.sh        platform 차트를 두 번 렌더링해 달라지는지 검사 (CI platform:template)
+└─ .gitlab-ci.yml                 MR: helm lint · template / main: 차트 게시 / MR · main: platform 렌더링 검사
 ```
 
 ## 규칙
@@ -33,6 +34,8 @@ infra-k8s/
 - 발급 ALB의 그룹 설정(이름 · scheme · SG · 속성 · 리스너)은 `ingress-keeper`만 적는다. 이벤트 Ingress는 `group.name: tetra-issuance` · `target-type: ip` · 헤더 `x-tetra-event-id` 규칙만(CloudFront `/api/*`는 Host를 넘기지 않는다).
 - 비밀값은 Git에 넣지 않는다 — Secrets Manager → External Secrets.
 - LBC 웹훅 인증서(Secret `kube-system/aws-load-balancer-tls` · 웹훅 설정 caBundle)는 ArgoCD가 비교하지도, 다시 쓰지도 않는다(`ignoreDifferences`). Secret을 다시 만들어야 하거나 차트 업그레이드로 웹훅 목록이 바뀌면 Secret과 MutatingWebhookConfiguration · ValidatingWebhookConfiguration `aws-load-balancer-webhook` 셋을 함께 지우고 sync한다 — 같은 렌더링에서 셋이 다시 만들어져야 짝이 맞는다. Secret만 지우면 새 인증서와 옛 caBundle이 어긋나 Ingress 생성 · 수정이 x509로 막힌다. LBC Pod 재시작은 필요 없다(인증서 파일을 10초마다 다시 읽는다).
+- ArgoCD는 `helm template`으로 렌더링해 `lookup`이 늘 비어 있다. 차트가 렌더링마다 바뀌는 값(랜덤 비밀번호 · 인증서)을 만들면 값으로 고정하거나(`existingSecret` 등) 그 앱에 `ignoreDifferences` + `RespectIgnoreDifferences=true`를 둔다 — CI `platform:template`이 두 번 렌더링해 덮이지 않은 차이를 막는다.
+- EKS 버전을 올릴 때 `.gitlab-ci.yml`의 `KUBE_VERSION`(platform:template 렌더링 버전)도 같이 바꾼다.
 
 ## 첫 설치 (bootstrap) — 런북 7-A
 
