@@ -1,0 +1,32 @@
+# Grafana 대시보드 ConfigMap — dashboards.yaml → python3 ci/gen-dashboards.py → manifests/ (README 「Grafana 대시보드」)
+# Grafana 사이드카가 라벨 grafana_dashboard=1 · 어노테이션 grafana_folder 를 읽어 폴더에 올린다 — kube-prometheus-stack(wave 0) 뒤라 wave 1
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: grafana-dashboards
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io # 앱을 지우면 ConfigMap 도 지운다 — 없으면 대시보드가 Grafana 에 남는다
+spec:
+  project: default
+  source:
+    repoURL: http://gitlab.tetra/tetra/infra/infra-k8s.git
+    targetRevision: main
+    path: platform/grafana-dashboards/manifests # 생성 파일만 — sources/*.json 을 여기 두면 ArgoCD 가 매니페스트로 읽는다
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true # 대시보드 JSON 이 커서 client-side apply 의 last-applied 어노테이션 한도(256KiB)를 넘을 수 있다
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

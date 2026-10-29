@@ -1,0 +1,81 @@
+# Grafana 대시보드 목록 — python3 ci/gen-dashboards.py 가 읽어 manifests/ 를 만든다 (README 「Grafana 대시보드」)
+#   name    소문자 · 숫자 · - . ConfigMap grafana-dashboard-<kind>-<name>, 키 <kind>-<name>.json (사이드카 파일 이름)
+#   kind    ref = 공개 대시보드(버전 고정, 패널은 원본 그대로) · tetra = 자체 대시보드(생성 스크립트가 만든 JSON)
+#   folder  Grafana 폴더. / 로 하위 폴더, 두 단계까지 (참고/… · Tetra)
+#   source  이 폴더 기준 JSON 경로. ref 는 sources/ 에 내려받은 그대로 둔다
+#   url · version · license · sha256   ref 는 필수 (sha256 = source 파일 그대로의 해시)
+#   uid     대시보드 uid — 링크 · 경보는 이것으로 건다(폴더 uid 는 Grafana 가 뜰 때마다 바뀐다). 원본과 다르면 바꿔 쓴다
+#   vars    <변수 이름>: {<필드>: <값>} — 원본에 있는 변수의 필드를 덮어쓴다. 값은 JSON (한 줄)
+# 생성 규칙: id 가 있으면 null. ref 는 uid · vars(templating) · datasource 밖을 바꾸면 --check 가 실패한다
+# 이 파일은 YAML 의 좁은 부분만 쓴다(블록 매핑 · 목록 · 한 줄 값 · # 주석) — 생성 스크립트가 표준 라이브러리만으로 읽는다
+dashboards:
+  # 참고/Kubernetes — dotdc/grafana-dashboards-kubernetes 네 개 모두 v3.0.8 태그 파일
+  - name: k8s-views-global
+    kind: ref
+    folder: 참고/Kubernetes
+    source: sources/k8s-views-global.json
+    url: https://raw.githubusercontent.com/dotdc/grafana-dashboards-kubernetes/v3.0.8/dashboards/k8s-views-global.json
+    version: v3.0.8 # grafana.com 15757 최신 rev 43(= v2.6.0~v2.10.1)보다 새 버전 — Windows 쿼리 제거, Requests · Limits 는 Running Pod 만
+    license: Apache-2.0
+    sha256: 89b52678c34b978b621feac39eaa9fce73fbe5df3049d4472bd12db91a61958f
+    uid: k8s_views_global
+  - name: k8s-views-namespaces
+    kind: ref
+    folder: 참고/Kubernetes
+    source: sources/k8s-views-namespaces.json
+    url: https://raw.githubusercontent.com/dotdc/grafana-dashboards-kubernetes/v3.0.8/dashboards/k8s-views-namespaces.json
+    version: v3.0.8 # grafana.com 15758 rev 46 과 같다(gnetId 만 다름)
+    license: Apache-2.0
+    sha256: 8b1408e04ee2c2af1b87d779f6e5e9beb62b1f8de1a1812f15cfdd4a81770be5
+    uid: k8s_views_ns
+  - name: k8s-views-nodes
+    kind: ref
+    folder: 참고/Kubernetes
+    source: sources/k8s-views-nodes.json
+    url: https://raw.githubusercontent.com/dotdc/grafana-dashboards-kubernetes/v3.0.8/dashboards/k8s-views-nodes.json
+    version: v3.0.8 # grafana.com 15759 rev 40 과 같다(gnetId 만 다름)
+    license: Apache-2.0
+    sha256: 4a11656116232acc2b1fdf77261e7c814af88c52a5559039db56e84b88772be7
+    uid: k8s_views_nodes
+  - name: k8s-views-pods
+    kind: ref
+    folder: 참고/Kubernetes
+    source: sources/k8s-views-pods.json
+    url: https://raw.githubusercontent.com/dotdc/grafana-dashboards-kubernetes/v3.0.8/dashboards/k8s-views-pods.json
+    version: v3.0.8 # grafana.com 15760 rev 41 과 같다(gnetId 만 다름)
+    license: Apache-2.0
+    sha256: e1282688933864c649c78a91352b434843b4e863c744128adc11d4d2b10b6bfd
+    uid: k8s_views_pods
+
+  # 참고/오토스케일·GitOps — 설치한 버전의 공식 대시보드
+  - name: keda
+    kind: ref
+    folder: 참고/오토스케일·GitOps
+    source: sources/keda.json
+    url: https://raw.githubusercontent.com/kedacore/keda/v2.21.0/config/grafana/keda-dashboard.json
+    version: v2.21.0
+    license: Apache-2.0
+    sha256: 0816d48fda9b14247921da4752d3ba1077bbc14f8c2c69cadb02650ea5ef097a
+    uid: asdasd8rvmMxdVk
+    vars: # 원본 current 는 작성자 환경의 값(bhe-test …) — 비우면 Grafana 가 첫 값을 고른다
+      namespace: {"current": {}}
+      scaler: {"current": {}}
+      metric: {"current": {}}
+  - name: karpenter-capacity
+    kind: ref
+    folder: 참고/오토스케일·GitOps
+    source: sources/karpenter-capacity.json
+    url: https://raw.githubusercontent.com/aws/karpenter-provider-aws/v1.14.1/website/content/en/docs/getting-started/getting-started-with-karpenter/karpenter-capacity-dashboard.json
+    version: v1.14.1
+    license: Apache-2.0
+    sha256: d4c89fcdb837d44cd035c622de8dead518e76fbaf849383be1e8f7847d61c899
+    uid: ta8I9Q67Z
+  - name: karpenter-performance
+    kind: ref
+    folder: 참고/오토스케일·GitOps
+    source: sources/karpenter-performance.json
+    url: https://raw.githubusercontent.com/aws/karpenter-provider-aws/v1.14.1/website/content/en/docs/getting-started/getting-started-with-karpenter/karpenter-performance-dashboard.json
+    version: v1.14.1
+    license: Apache-2.0
+    sha256: 71e126dd069f62c64b5d6a03b83a19eea9803372289635b8c4f6a00bc25908d0
+    uid: fdusq1f2alerke

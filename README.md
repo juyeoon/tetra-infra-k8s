@@ -13,6 +13,7 @@ infra-k8s/
 │  ├─ karpenter/                  wave 0 + manifests(wave 1): EC2NodeClass · NodePool app · redis(이벤트마다 노드 1대)
 │  ├─ keda/                       wave 0
 │  ├─ kube-prometheus-stack/      wave 0 + manifests(wave -1): gp3 StorageClass
+│  ├─ grafana-dashboards/         wave 1 — Grafana 대시보드 ConfigMap (아래 「Grafana 대시보드」)
 │  ├─ ingress-keeper/             wave 2 — keeper Ingress → 발급 ALB tetra-dev-issuance-alb
 │  ├─ prometheus-nlb/             wave 2 — TargetGroupBinding → 36-monitoring NLB 대상 그룹
 │  ├─ workflow-access/            Role argocd/tetra-workflow (워크플로우 refresh 용)
@@ -22,7 +23,8 @@ infra-k8s/
 ├─ envs/dev/versions.yaml         차트 버전 · issuance-api 이미지 태그
 ├─ argocd/  projects/  appsets/   AppProject tenants · events / ApplicationSet tenants · events (← ops-values)
 ├─ ci/platform-template.sh        platform 차트를 두 번 렌더링해 달라지는지 검사 (CI platform:template)
-└─ .gitlab-ci.yml                 MR: helm lint · template / main: 차트 게시 / MR · main: platform 렌더링 검사
+├─ ci/gen-dashboards.py           Grafana 대시보드 ConfigMap 생성 · 검사 (CI dashboards:check)
+└─ .gitlab-ci.yml                 MR: helm lint · template / main: 차트 게시 / MR · main: platform 렌더링 · 대시보드 검사
 ```
 
 ## 규칙
@@ -37,6 +39,32 @@ infra-k8s/
 - ArgoCD는 `helm template`으로 렌더링해 `lookup`이 늘 비어 있다. 차트가 렌더링마다 바뀌는 값(랜덤 비밀번호 · 인증서)을 만들면 값으로 고정하거나(`existingSecret` 등) 그 앱에 `ignoreDifferences` + `RespectIgnoreDifferences=true`를 둔다 — CI `platform:template`이 두 번 렌더링해 덮이지 않은 차이를 막는다.
 - EKS 버전을 올릴 때 `.gitlab-ci.yml`의 `KUBE_VERSION`(platform:template 렌더링 버전)도 같이 바꾼다.
 - platform:template은 `--api-versions monitoring.coreos.com/v1`을 넘겨 렌더링한다 — Karpenter · ArgoCD 차트는 이 API가 클러스터에 있을 때만 ServiceMonitor를 그린다(ArgoCD는 클러스터 API 목록으로 렌더링). 넘기지 않으면 ServiceMonitor가 검사에서 빠진다.
+
+## Grafana 대시보드
+
+Grafana 사이드카가 라벨 `grafana_dashboard: "1"`인 ConfigMap을 읽어 어노테이션 `grafana_folder`의 폴더에 올린다. Grafana DB는 emptyDir이고 `allowUiUpdates: false` — UI에서 고치거나 import한 것은 재시작 때 사라진다. 대시보드는 코드로만 관리한다.
+
+```
+platform/grafana-dashboards/
+├─ application.yaml   ArgoCD 앱 grafana-dashboards (wave 1) — manifests/ 만 올린다
+├─ dashboards.yaml    목록: name · kind(ref 공개 / tetra 자체) · folder · source · url · version · license · sha256 · uid · vars
+├─ sources/           공개 대시보드 원본 JSON — 내려받은 그대로, 고치지 않는다
+└─ manifests/         생성 파일(ConfigMap grafana-dashboard-<kind>-<name>, 키 <kind>-<name>.json) — 손으로 고치지 않는다
+```
+
+- 공개 대시보드(`kind: ref`)는 버전을 고정하고 패널은 고치지 않는다. 바꿀 수 있는 것은 데이터 소스 · 변수(`vars`) · 메타 필드(id · uid · current)뿐 — `--check`가 원본과 비교해 그 밖이 바뀌면 실패한다. 데이터 소스 바꾸기(`${DS_*}`)와 새 변수 추가는 아직 스크립트에 없다 — 필요할 때 같이 고친다.
+- 자체 대시보드(`kind: tetra`)는 생성 스크립트가 만든 JSON을 `source`로 둔다(url · version · license · sha256은 없어도 된다). 폴더는 `Tetra`.
+- 링크 · 경보는 대시보드 uid로 건다. 폴더 uid는 Grafana가 뜰 때마다 새로 만들어진다.
+- 폴더는 `/`로 두 단계까지(`참고/Kubernetes`) — 깊이 한도를 넘으면 Grafana가 그 회차의 대시보드 읽기를 통째로 멈춘다. kube-prometheus-stack 기본 대시보드의 폴더는 `platform/kube-prometheus-stack/values.yaml`의 `grafana.sidecar.dashboards.annotations`.
+- 대시보드를 추가 · 삭제 · 폴더 이동해도 Grafana는 다시 뜨지 않는다(사이드카가 바로 반영). 비게 된 폴더는 Grafana가 다음에 뜰 때까지 남는다.
+- 생성 · 검사(저장소 루트, Python 3 표준 라이브러리만):
+  - `python3 ci/gen-dashboards.py` — manifests/를 다시 만든다(목록에 없는 manifests/*.yaml은 지운다)
+  - `python3 ci/gen-dashboards.py --check` — 원본 sha256 · 다시 만든 결과 = 커밋 · 원본 대비 패널 그대로 · 크기(900KiB) · name · uid 중복 (CI `dashboards:check`)
+
+공개 대시보드 추가:
+1. 고정 버전 URL(GitHub 태그 파일 · grafana.com `/api/dashboards/<id>/revisions/<rev>/download`)에서 받아 `sources/<name>.json`에 그대로 둔다.
+2. `dashboards.yaml`에 항목을 넣는다 — sha256은 `sha256sum sources/<name>.json`, uid는 원본 값(없거나 겹치면 새로). 데이터 소스 · 변수를 맞춰야 하면 `vars`(원본은 그대로).
+3. `python3 ci/gen-dashboards.py` → `python3 ci/gen-dashboards.py --check` → sources/ · dashboards.yaml · manifests/를 같이 커밋한다.
 
 ## 첫 설치 (bootstrap) — 런북 7-A
 
