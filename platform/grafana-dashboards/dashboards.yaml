@@ -79,3 +79,10 @@ dashboards:
     license: Apache-2.0
     sha256: 71e126dd069f62c64b5d6a03b83a19eea9803372289635b8c4f6a00bc25908d0
     uid: fdusq1f2alerke
+
+  # Tetra — 자체 대시보드. JSON 은 python3 platform/grafana-dashboards/tetra/build.py 가 만든다(uid 는 dash_*.py 와 같게)
+  - name: platform
+    kind: tetra
+    folder: Tetra
+    source: tetra/json/platform.json
+    uid: tetra-platform

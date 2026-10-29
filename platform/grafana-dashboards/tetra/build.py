@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+# Tetra 대시보드 JSON 생성 · 검사 — dash_*.py → json/<이름>.json (README 「Grafana 대시보드」)
+#   python3 platform/grafana-dashboards/tetra/build.py          json/ 을 다시 만든다 → 이어서 python3 ci/gen-dashboards.py
+#   python3 platform/grafana-dashboards/tetra/build.py --check  쓰지 않고 검사만 (CI dashboards:check)
+#     다시 만든 결과 = 커밋 · 두 번 만들어도 같다 · 패널 id 중복 · gridPos(폭 24 안, 같은 줄 묶음 안에서 겹침)
+#     · 데이터 소스 허용 목록(grafana.DATASOURCE_UIDS) · 기본 패널만 · 패널마다 제목 · 설명
+#     · /d/<uid> 링크가 dashboards.yaml 에 있다 · 대시보드 uid = dashboards.yaml
+# 표준 라이브러리만, 시각 · 난수 없음
+import sys
+
+sys.dont_write_bytecode = True  # __pycache__ 를 만들지 않는다 (import 전에)
+import json  # noqa: E402
+import os  # noqa: E402
+import re  # noqa: E402
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)  # python -I 로 돌려도 같은 폴더 모듈을 읽는다
+import dash_platform  # noqa: E402
+import grafana  # noqa: E402
+
+DASHBOARDS = {"platform": dash_platform}  # 이름 → 모듈. json/<이름>.json = dashboards.yaml 의 source
+OUT = os.path.join(HERE, "json")
+LIST = os.path.join(HERE, "..", "dashboards.yaml")
+
+
+def render(module):
+    return (json.dumps(module.build(), ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+
+def list_uids():
+    """dashboards.yaml → ({source: uid}, {모든 uid}) — 항목 순서대로 source · uid 줄만 읽는다"""
+    by_source, uids, cur = {}, set(), {}
+    with open(LIST, encoding="utf-8") as f:
+        for raw in f:
+            s = raw.split(" #", 1)[0].rstrip()
+            if re.match(r"^\s*- name:", s):
+                cur = {}
+            m = re.match(r"^\s+-?\s*(source|uid):\s*(\S+)$", s)
+            if m:
+                cur[m.group(1)] = m.group(2)
+                if m.group(1) == "uid":
+                    uids.add(m.group(2))
+                if "source" in cur and "uid" in cur:
+                    by_source[cur["source"]] = cur["uid"]
+    return by_source, uids
+
+
+def walk(o, path=""):
+    if isinstance(o, dict):
+        for k, v in o.items():
+            yield f"{path}/{k}", k, v
+            yield from walk(v, f"{path}/{k}")
+    elif isinstance(o, list):
+        for i, v in enumerate(o):
+            yield from walk(v, f"{path}/{i}")
+
+
+def check(name, dash, by_source, uids):
+    errs = []
+    src = f"tetra/json/{name}.json"
+    if by_source.get(src) != dash.get("uid"):
+        errs.append(f"uid {dash.get('uid')!r} 가 dashboards.yaml 의 {src} uid {by_source.get(src)!r} 와 다르다")
+    sections, ids = [], set()
+    for p in dash.get("panels", []):
+        if p.get("type") == "row":
+            sections.append((p, list(p.get("panels") or [])))
+        elif sections:
+            sections[-1][1].append(p)
+        else:
+            sections.append((None, [p]))
+    for rowp, children in sections:
+        for p in ([rowp] if rowp else []) + children:
+            where = f"{p.get('title') or p.get('type')} (id {p.get('id')})"
+            if p.get("id") in ids:
+                errs.append(f"{where}: 패널 id 가 겹친다")
+            ids.add(p.get("id"))
+            if p.get("type") not in grafana.CORE_PANELS:
+                errs.append(f"{where}: 기본 패널이 아니다({p.get('type')}) — 플러그인은 쓰지 않는다")
+            if p.get("type") != "row" and not (p.get("title") and p.get("description")):
+                errs.append(f"{where}: 제목 · 설명(i)이 없다 — 패널마다 한 줄 해석")
+            g = p.get("gridPos") or {}
+            if not (g.get("w", 0) > 0 and g.get("h", 0) > 0 and g.get("x", -1) >= 0 and g.get("x", 0) + g.get("w", 0) <= 24):
+                errs.append(f"{where}: gridPos {g} — 폭 24 안이어야 한다")
+            if rowp and p is not rowp and g.get("y", 0) <= rowp["gridPos"]["y"]:
+                errs.append(f"{where}: 줄 '{rowp['title']}' 보다 위에 있다")
+            for path, k, v in walk({kk: vv for kk, vv in p.items() if kk != "panels"}):
+                if k != "datasource":
+                    if isinstance(v, str):
+                        for u in re.findall(r"/d/([A-Za-z0-9_-]+)", v):
+                            if u not in uids:
+                                errs.append(f"{where}: 링크 /d/{u} 가 dashboards.yaml 에 없다")
+                    continue
+                if isinstance(v, str):  # Alert list 는 데이터 소스 이름
+                    if not (p.get("type") == "alertlist" and v in grafana.DATASOURCE_NAMES.values()):
+                        errs.append(f"{where}: 데이터 소스 {v!r} — 허용 목록 밖")
+                elif not isinstance(v, dict) or not (
+                        v.get("uid") in grafana.DATASOURCE_UIDS or (path == "/datasource" and v == grafana.MIXED)):
+                    errs.append(f"{where}: 데이터 소스 {v!r} — 허용 목록 밖 ({', '.join(grafana.DATASOURCE_UIDS)})")
+        if rowp and not rowp.get("collapsed") and children:  # 펼친 줄: 다음 줄은 이 줄 패널 아래에 와야 한다
+            bottom = max(c["gridPos"]["y"] + c["gridPos"]["h"] for c in children if "gridPos" in c)
+            nxt = [r for r, _ in sections if r and r["gridPos"]["y"] > rowp["gridPos"]["y"]]
+            if nxt and min(r["gridPos"]["y"] for r in nxt) < bottom:
+                errs.append(f"줄 '{rowp['title']}' 의 패널이 다음 줄과 겹친다")
+        boxes = [(c.get("title"), c["gridPos"]) for c in children if "gridPos" in c]
+        for i, (ta, a) in enumerate(boxes):
+            for tb, b in boxes[i + 1:]:
+                if a["x"] < b["x"] + b["w"] and b["x"] < a["x"] + a["w"] and a["y"] < b["y"] + b["h"] and b["y"] < a["y"] + a["h"]:
+                    errs.append(f"'{ta}' 와 '{tb}' 가 겹친다 ({a} · {b})")
+    for lk in dash.get("links", []):
+        for u in re.findall(r"/d/([A-Za-z0-9_-]+)", lk.get("url", "")):
+            if u not in uids:
+                errs.append(f"대시보드 링크 /d/{u} 가 dashboards.yaml 에 없다")
+    return errs
+
+
+def main():
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # Windows Git Bash 에서도 한글이 깨지지 않게
+    if sys.argv[1:] not in ([], ["--check"]):
+        print("사용: python3 platform/grafana-dashboards/tetra/build.py [--check]")
+        return 2
+    check_only = sys.argv[1:] == ["--check"]
+    by_source, uids = list_uids()
+    errors, built = [], {}
+    for name, module in DASHBOARDS.items():
+        try:
+            body = render(module)
+            again = render(module)
+        except (ValueError, KeyError) as e:
+            errors.append(f"{name}: 만들지 못했다 — {e}")
+            continue
+        if body != again:
+            errors.append(f"{name}: 두 번 만든 결과가 다르다 — 시각 · 난수 · 순서 없는 집합을 쓰지 않는다")
+        dash = json.loads(body)
+        errors += [f"{name}: {e}" for e in check(name, dash, by_source, uids)]
+        n = sum(1 for p in dash["panels"] for q in [p] + (p.get("panels") or []) if q["type"] != "row")
+        print(f"== {name}: uid {dash['uid']}, 패널 {n}개, {len(body)}B")
+        built[f"{name}.json"] = body
+    existing = sorted(os.listdir(OUT)) if os.path.isdir(OUT) else []
+    for f in existing:
+        if f not in {f"{n}.json" for n in DASHBOARDS}:
+            errors.append(f"json/{f}: build.py 의 DASHBOARDS 에 없다")
+    if check_only:
+        for f, body in built.items():
+            path = os.path.join(OUT, f)
+            if not os.path.isfile(path):
+                errors.append(f"json/{f}: 없다 — python3 platform/grafana-dashboards/tetra/build.py 로 만든다")
+            else:
+                with open(path, "rb") as fh:
+                    if fh.read() != body:
+                        errors.append(f"json/{f}: 다시 만든 결과와 다르다 — 손으로 고쳤거나 생성을 안 했다")
+    elif not errors:
+        os.makedirs(OUT, exist_ok=True)
+        for f, body in built.items():
+            with open(os.path.join(OUT, f), "wb") as fh:
+                fh.write(body)
+    for e in errors:
+        print(f"!! {e}")
+    if errors:
+        print("tetra build 실패 — 위 !! 줄" + ("" if check_only else " (json/ 은 그대로)"))
+        return 1
+    print(f"tetra build OK — {len(built)}개" + (" (검사)" if check_only else " → 이어서 python3 ci/gen-dashboards.py"))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

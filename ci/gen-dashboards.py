@@ -4,7 +4,8 @@
 #   python3 ci/gen-dashboards.py --check  아무것도 쓰지 않고 검사만 (CI dashboards:check)
 #     원본 sha256 · 다시 만든 결과 = 커밋된 manifests/ · ref 는 원본 대비 허용 필드 밖 변경 없음(패널 그대로)
 #     ConfigMap 크기 상한 · name · uid 중복 · 목록 형식
-# 생성 규칙: id 가 있으면 null, uid 는 목록 값, vars 는 원본 변수의 필드를 덮어쓴다. ref 가 바꿔도 되는 곳은 id · uid · templating · datasource 뿐
+# 생성 규칙: id 가 있으면 null, uid 는 목록 값(tetra 는 덮어쓰지 않고 같은지만), vars 는 원본 변수의 필드를 덮어쓴다.
+#   ref 가 바꿔도 되는 곳은 id · uid · templating · datasource 뿐. tetra 원본(tetra/json/)은 tetra/build.py 가 만들고 검사한다
 # 표준 라이브러리만 쓴다 — 목록은 YAML 의 좁은 부분만 읽는다(parse_list). 시각 · 난수를 쓰지 않는다: 같은 입력이면 같은 출력
 import copy
 import hashlib
@@ -209,6 +210,9 @@ def load_list():
         elif d["kind"] == "ref" and not src.startswith("sources/"):
             bad(f"{where}: ref 원본은 sources/ 에 둔다")
             ok = False
+        elif d["kind"] == "tetra" and not src.startswith("tetra/json/"):
+            bad(f"{where}: tetra 원본은 tetra/json/ 에 둔다 (tetra/build.py 가 만든다)")
+            ok = False
         v = d.get("vars")
         if v is not None:
             if not isinstance(v, dict) or not all(
@@ -286,7 +290,12 @@ def build(d):
     dash = copy.deepcopy(src)
     if "id" in dash:  # 내보낸 Grafana 의 DB id — 없으면 그대로 둔다
         dash["id"] = None
-    dash["uid"] = d["uid"]
+    if d["kind"] == "tetra":  # 자체 대시보드는 생성 스크립트의 uid 가 기준 — 덮어쓰지 않고 같은지만 본다
+        if dash.get("uid") != d["uid"]:
+            bad(f"{where}: JSON uid {dash.get('uid')!r} 가 목록 uid {d['uid']!r} 와 다르다 — tetra/dash_*.py 와 목록을 같이 고친다")
+            return None
+    else:
+        dash["uid"] = d["uid"]
     for name, fields in (d.get("vars") or {}).items():
         found = [v for v in (dash.get("templating") or {}).get("list") or [] if isinstance(v, dict) and v.get("name") == name]
         if len(found) != 1:
@@ -308,6 +317,8 @@ def build(d):
     lines = ["# 생성 파일 — 고치지 않는다. platform/grafana-dashboards/dashboards.yaml 을 고치고 python3 ci/gen-dashboards.py"]
     if "url" in d:
         lines.append(f"# 원본 {d['url']} ({d['version']}, {d['license']})")
+    elif d["kind"] == "tetra":
+        lines.append(f"# 원본 {d['source']} — python3 platform/grafana-dashboards/tetra/build.py 가 만든다")
     lines += [
         "apiVersion: v1",
         "kind: ConfigMap",

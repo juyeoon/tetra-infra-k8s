@@ -3,6 +3,7 @@
 #   main : charts:publish  Chart.yaml version 이 ECR 에 없으면 helm package → push (있으면 건너뜀 — ECR IMMUTABLE)
 #   MR · main : platform:template  platform 애드온 차트를 두 번 렌더링 — 달라진 곳이 ignoreDifferences 로 덮이지 않으면 실패
 #   MR · main : dashboards:check   Grafana 대시보드 원본 sha256 · 생성 결과 = 커밋 · 공개 대시보드 패널 그대로 (ci/gen-dashboards.py --check)
+#                                  · Tetra 대시보드 JSON 다시 생성 = 커밋 · 배치 · 데이터 소스 · 설명 (tetra/build.py --check)
 # 애드온(platform/)과 ArgoCD 설정(argocd/)은 CI 가 배포하지 않는다 — main 병합 후 ArgoCD 가 60초 안에 sync
 
 workflow:
@@ -86,6 +87,7 @@ dashboards:check:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       changes: [platform/grafana-dashboards/**/*, ci/gen-dashboards.py, .gitlab-ci.yml]
   script:
+    - python3 platform/grafana-dashboards/tetra/build.py --check
     - python3 ci/gen-dashboards.py --check
 
 charts:publish:
