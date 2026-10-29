@@ -20,7 +20,9 @@ prometheus:
   prometheusSpec:
     nodeSelector:
       tetra.io/pool: system
-    retention: 7d
+    # 14일 예상 8.5~10.5GB(20Gi 의 40~50%) — 디스크가 차서 Prometheus 가 멈추면 KEDA 확장 판단도 멈춘다 → 15GB(GiB)를 넘으면 오래된 블록부터 지운다 (2026-10-29)
+    retention: 14d
+    retentionSize: 15GB
     # event 차트의 ServiceMonitor 를 라벨 조건 없이 모두 읽는다 (KEDA 가 쓰는 발급 API 지표)
     serviceMonitorSelectorNilUsesHelmValues: false
     podMonitorSelectorNilUsesHelmValues: false
@@ -55,6 +57,28 @@ grafana:
     existingSecret: grafana-admin
     userKey: admin-user
     passwordKey: admin-password
+  # CloudWatch — 자격 증명은 Pod Identity(30-eks tetra-dev-pod-grafana, CloudWatchReadOnlyAccess). 기본 데이터 소스는 Prometheus 그대로 — isDefault 를 넣지 않는다
+  additionalDataSources:
+    - name: CloudWatch ap-northeast-2
+      uid: cloudwatch-seoul
+      type: cloudwatch
+      jsonData:
+        authType: default
+        defaultRegion: ap-northeast-2
+    - name: CloudWatch us-east-1
+      uid: cloudwatch-use1
+      type: cloudwatch
+      jsonData:
+        authType: default
+        defaultRegion: us-east-1 # CloudFront 지표는 us-east-1 에만 있다
+  # 대시보드 폴더 — ConfigMap 어노테이션 grafana_folder 값이 폴더 이름(없으면 General). folderAnnotation · provider 를 바꾸면 Grafana Pod 가 다시 뜬다
+  sidecar:
+    dashboards:
+      folderAnnotation: grafana_folder
+      provider:
+        foldersFromFilesStructure: true
+      annotations: # kube-prometheus-stack 기본 대시보드에만 붙는다
+        grafana_folder: "참고 · kube-prometheus-stack"
 
 kube-state-metrics:
   nodeSelector:
