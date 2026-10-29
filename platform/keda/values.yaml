@@ -1,3 +1,12 @@
 # keda 차트 2.21.0 values — AWS 권한 없음(클러스터 안 Prometheus 만 읽는다)
 nodeSelector:
   tetra.io/pool: system
+
+# operator 지표 → Prometheus (Grafana: keda_scaler_metrics_value · keda_scaler_detail_errors_total · keda_scaled_object_errors_total …)
+#   켜면 operator 인자(--enable-prometheus-metrics · --metrics-bind-address)와 포트 8080 이 더해져 keda-operator Pod 가 한 번 다시 뜬다
+#   metricServer(gRPC 클라이언트 지표) · webhooks(검증 횟수) 지표는 대시보드에 쓰지 않아 끈 채로 둔다
+prometheus:
+  operator:
+    enabled: true
+    serviceMonitor:
+      enabled: true

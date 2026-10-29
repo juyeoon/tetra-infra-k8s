@@ -3,8 +3,9 @@
 #   ArgoCD 는 helm template 으로 렌더링해 lookup 이 늘 비어 있다. 차트가 렌더링마다 랜덤 값(genCA · randAlphaNum …)을 만들면
 #   main 커밋 · 매니페스트 캐시 만료(24시간)마다 그 값이 클러스터에 다시 써진다 (LBC 웹훅 인증서 · Grafana 비밀번호, 2026-10-27)
 #   1) platform/*/application.yaml 의 Helm 소스마다 차트를 한 번 받아 ArgoCD 와 같은 설정으로 두 번 렌더링한다
-#      releaseName · 대상 namespace · $values 의 valueFiles · --kube-version · --include-crds
-#      (--api-versions 는 넘기지 않는다 — 클러스터 목록을 넘겨도 결과가 같았다, 2026-10-28)
+#      releaseName · 대상 namespace · $values 의 valueFiles · --kube-version · --include-crds · --api-versions monitoring.coreos.com/v1
+#      (ArgoCD 는 클러스터 API 목록을 넘긴다. Karpenter · ArgoCD 차트는 이 API 가 있을 때만 ServiceMonitor 를 그려 이것만 넘긴다
+#       — 클러스터 목록 전체를 넘긴 렌더링과 같았다, 2026-10-29)
 #   2) 다르면 그 앱의 ignoreDifferences(jsonPointers · jqPathExpressions)가 덮는 필드를 빼고 다시 비교한다
 #      덮였어도 syncOptions 에 RespectIgnoreDifferences=true 가 없으면 실패 — 다른 변경으로 sync 할 때 새 값이 써진다
 #   3) 이 스크립트가 읽지 못하는 설정(helm.values · valuesObject · parameters, managedFieldsManagers 등)과 받지 못한 차트도 실패
@@ -123,7 +124,7 @@ for app in platform/*/application.yaml; do
       bad "$name: 차트를 받지 못했다 — $chart@$ver ($repo), 5초 간격 3번 시도"; sed 's/^/     /' "$W/pull.log" | tail -3; continue
     fi
     for r in 1 2; do
-      if ! helm template "$rel" "$d"/pkg/*.tgz --namespace "$ns" --kube-version "$KUBE_VERSION" --include-crds $vf > "$d/$r.yaml" 2> "$d/err"; then
+      if ! helm template "$rel" "$d"/pkg/*.tgz --namespace "$ns" --kube-version "$KUBE_VERSION" --api-versions monitoring.coreos.com/v1 --include-crds $vf > "$d/$r.yaml" 2> "$d/err"; then
         bad "$name: helm template 실패 — $chart@$ver"; sed 's/^/     /' "$d/err" | tail -5; continue 2
       fi
     done

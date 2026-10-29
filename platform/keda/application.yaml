@@ -29,3 +29,12 @@ spec:
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true
+      # 첫 설치: ServiceMonitor CRD(kube-prometheus-stack, 같은 wave 0)가 아직 없을 수 있다 — KEDA 차트는 CRD 유무와 상관없이 그린다.
+      #   dry-run 을 건너뛰고 retry 로 다시 적용 (없으면 실패한 커밋을 다시 sync 하지 않아 root 앱이 wave 0 에서 멈춘다)
+      - SkipDryRunOnMissingResource=true
+    retry: # karpenter 앱과 같게
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

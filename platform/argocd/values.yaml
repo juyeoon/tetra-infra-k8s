@@ -104,3 +104,12 @@ notifications:
 
 applicationSet:
   replicas: 1
+
+# application-controller 지표 → Prometheus (Grafana: argocd_app_info · argocd_app_sync_total …)
+#   :8082 포트와 NetworkPolicy(모든 namespace → metrics 포트)는 원래 있다 — Service …-metrics · ServiceMonitor 만 더해진다
+#   ServiceMonitor 는 클러스터에 monitoring.coreos.com/v1 이 있을 때만 그려진다 → 첫 설치(CRD 없음)에서는 빠지고 자기 관리 sync 때 생긴다
+controller:
+  metrics:
+    enabled: true
+    serviceMonitor:
+      enabled: true
