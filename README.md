@@ -49,15 +49,25 @@ platform/grafana-dashboards/
 ├─ application.yaml   ArgoCD 앱 grafana-dashboards (wave 1) — manifests/ 만 올린다
 ├─ dashboards.yaml    목록: name · kind(ref 공개 / tetra 자체) · folder · source · url · version · license · sha256 · uid · vars
 ├─ sources/           공개 대시보드 원본 JSON — 내려받은 그대로, 고치지 않는다
+├─ tetra/             자체 대시보드 생성 스크립트(표준 라이브러리만)
+│  ├─ build.py        dash_*.py → json/<name>.json, --check
+│  ├─ grafana.py      공통 도우미: 데이터 소스 · 색 · 임계값 · 쿼리 · 패널 · 줄 배치
+│  ├─ dash_platform.py  Tetra / 플랫폼 (uid tetra-platform)
+│  └─ json/           생성된 대시보드 JSON — 손으로 고치지 않는다
 └─ manifests/         생성 파일(ConfigMap grafana-dashboard-<kind>-<name>, 키 <kind>-<name>.json) — 손으로 고치지 않는다
 ```
 
 - 공개 대시보드(`kind: ref`)는 버전을 고정하고 패널은 고치지 않는다. 바꿀 수 있는 것은 데이터 소스 · 변수(`vars`) · 메타 필드(id · uid · current)뿐 — `--check`가 원본과 비교해 그 밖이 바뀌면 실패한다. 데이터 소스 바꾸기(`${DS_*}`)와 새 변수 추가는 아직 스크립트에 없다 — 필요할 때 같이 고친다.
-- 자체 대시보드(`kind: tetra`)는 생성 스크립트가 만든 JSON을 `source`로 둔다(url · version · license · sha256은 없어도 된다). 폴더는 `Tetra`.
+- 자체 대시보드(`kind: tetra`)는 `tetra/dash_*.py`로만 고친다 → `tetra/build.py`가 `tetra/json/`을 만들고, 그 JSON이 목록의 `source`(url · version · license · sha256은 없어도 된다). 폴더는 `Tetra`.
+  - uid는 dash_*.py와 목록이 같아야 한다(gen-dashboards가 덮어쓰지 않고 비교만 한다). 변수는 두지 않고 데이터 소스 uid를 고정한다(prometheus · alertmanager · cloudwatch-seoul · cloudwatch-use1).
+  - 패널은 grafana.py 도우미로 만든다(기본 패널만, 패널마다 설명). 배치는 `line(높이, 패널…)` — 한 줄 폭 합 24 이하, 줄 묶음은 `row(제목, [줄…], collapsed)`.
+  - CloudWatch 패널은 새로고침마다 요금이 든다(지표 1,000개당 약 $0.01) — 자주 안 보는 줄은 접어 둔다(접힌 줄은 펼칠 때만 쿼리).
+  - `python3 platform/grafana-dashboards/tetra/build.py --check` — 다시 만든 결과 = 커밋 · 두 번 만들어도 같음 · 패널 id · gridPos(폭 24 · 겹침) · 데이터 소스 허용 목록 · 기본 패널 · 설명 · `/d/<uid>` 링크가 목록에 있음 · uid
+  - 새 대시보드: `dash_<이름>.py`(build() 가 grafana.dashboard(...) 를 돌려준다) → build.py 의 DASHBOARDS 에 넣는다 → 목록에 `kind: tetra` 항목 → build.py → gen-dashboards.py. 모듈 이름을 `platform` 처럼 표준 라이브러리와 같게 짓지 않는다.
 - 링크 · 경보는 대시보드 uid로 건다. 폴더 uid는 Grafana가 뜰 때마다 새로 만들어진다.
 - 폴더는 `/`로 두 단계까지(`참고/Kubernetes`) — 깊이 한도를 넘으면 Grafana가 그 회차의 대시보드 읽기를 통째로 멈춘다. kube-prometheus-stack 기본 대시보드의 폴더는 `platform/kube-prometheus-stack/values.yaml`의 `grafana.sidecar.dashboards.annotations`.
 - 대시보드를 추가 · 삭제 · 폴더 이동해도 Grafana는 다시 뜨지 않는다(사이드카가 바로 반영). 비게 된 폴더는 Grafana가 다음에 뜰 때까지 남는다.
-- 생성 · 검사(저장소 루트, Python 3 표준 라이브러리만):
+- 생성 · 검사(저장소 루트, Python 3 표준 라이브러리만) — Tetra 를 고쳤으면 `tetra/build.py` 먼저:
   - `python3 ci/gen-dashboards.py` — manifests/를 다시 만든다(목록에 없는 manifests/*.yaml은 지운다)
   - `python3 ci/gen-dashboards.py --check` — 원본 sha256 · 다시 만든 결과 = 커밋 · 원본 대비 패널 그대로 · 크기(900KiB) · name · uid 중복 (CI `dashboards:check`)
 
