@@ -2,6 +2,7 @@
 #   MR   : charts:lint     helm lint + 대표 값으로 template (테넌트 1 · 이벤트: 승인 / T-90 / 종료)
 #   main : charts:publish  Chart.yaml version 이 ECR 에 없으면 helm package → push (있으면 건너뜀 — ECR IMMUTABLE)
 #   MR · main : platform:template  platform 애드온 차트를 두 번 렌더링 — 달라진 곳이 ignoreDifferences 로 덮이지 않으면 실패
+#   MR · main : dashboards:check   Grafana 대시보드 원본 sha256 · 생성 결과 = 커밋 · 공개 대시보드 패널 그대로 (ci/gen-dashboards.py --check)
 # 애드온(platform/)과 ArgoCD 설정(argocd/)은 CI 가 배포하지 않는다 — main 병합 후 ArgoCD 가 60초 안에 sync
 
 workflow:
@@ -71,6 +72,21 @@ platform:template:
       changes: [platform/**/*, ci/platform-template.sh, .gitlab-ci.yml]
   script:
     - sh ci/platform-template.sh
+
+# 표준 라이브러리만 쓰는 스크립트 — 네트워크 · 자격 증명 없이 저장소 파일만 읽는다
+dashboards:check:
+  stage: lint
+  image:
+    name: python:3.13.16-alpine3.23@sha256:07b20c774a247152e74f622034c1482495d299e070eec620ddff13e01264290b
+    entrypoint: [""]
+  tags: [general]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: [platform/grafana-dashboards/**/*, ci/gen-dashboards.py, .gitlab-ci.yml]
+  script:
+    - python3 ci/gen-dashboards.py --check
 
 charts:publish:
   extends: .helm
