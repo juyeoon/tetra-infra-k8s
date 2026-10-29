@@ -13,6 +13,11 @@ nodeSelector:
 
 replicas: 2
 
+# 지표 → Prometheus (Grafana: karpenter_nodeclaims_created_total · karpenter_pods_provisioning_startup_duration_seconds …)
+#   Service karpenter :8080 은 원래 있다 — ServiceMonitor 만 더해진다. 차트는 클러스터에 monitoring.coreos.com/v1 이 있을 때만 그린다
+serviceMonitor:
+  enabled: true
+
 controller:
   resources:
     requests:
