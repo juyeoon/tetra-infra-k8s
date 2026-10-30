@@ -60,10 +60,10 @@ platform/grafana-dashboards/
 - 공개 대시보드(`kind: ref`)는 버전을 고정하고 패널은 고치지 않는다. 바꿀 수 있는 것은 데이터 소스 · 변수(`vars`) · 메타 필드(id · uid · current)뿐 — `--check`가 원본과 비교해 그 밖이 바뀌면 실패한다. 데이터 소스 바꾸기(`${DS_*}`)와 새 변수 추가는 아직 스크립트에 없다 — 필요할 때 같이 고친다.
 - 자체 대시보드(`kind: tetra`)는 `tetra/dash_*.py`로만 고친다 → `tetra/build.py`가 `tetra/json/`을 만들고, 그 JSON이 목록의 `source`(url · version · license · sha256은 없어도 된다). 폴더는 `Tetra`.
   - uid는 dash_*.py와 목록이 같아야 한다(gen-dashboards가 덮어쓰지 않고 비교만 한다). 변수는 두지 않고 데이터 소스 uid를 고정한다(prometheus · alertmanager · cloudwatch-seoul · cloudwatch-use1).
-  - 패널은 grafana.py 도우미로 만든다(기본 패널만, 패널마다 설명, 제목은 투명 패널만 비운다 — 요약 칸 `tile`(Canvas) · 덧붙이는 한 줄 `strip` · `text_panel`). 배치는 `line(높이, 패널…)` — 한 줄 폭 합 24 이하, 한 칸에 위아래로 쌓을 때 `stack(폭, (높이, 패널)…)`, 줄 묶음은 `row(제목, [줄…], collapsed)`.
+  - 패널은 grafana.py 도우미로 만든다(기본 패널만, 패널마다 설명, 제목은 투명 패널(요약 칸 `tile`(Canvas) · `text_panel`)과 덧붙이는 한 줄 `strip`(카드 배경)만 비운다). 배치는 `line(높이, 패널…)` — 한 줄 폭 합 24 이하, 한 칸에 위아래로 쌓을 때 `stack(폭, (높이, 패널 또는 [패널…])…)`, 칸 여러 개를 cols 개씩 접을 때 `grid(cols, 높이, 패널…)`(예: 왼쪽 칸 3 × 2 + 오른쪽 경보), 줄 묶음은 `row(제목, [줄…], collapsed)`.
   - 화면에 보이는 문장(칸 보조 문구 · `2 / 2` 같은 글자)은 PromQL 글자 라벨로 만든다(`text_labels` · `kst_hhmm`) — 값은 그대로 두고 라벨만 붙인다.
   - CloudWatch 패널은 새로고침마다 요금이 든다(지표 1,000개당 약 $0.01) — 자주 안 보는 줄은 접어 둔다(접힌 줄은 펼칠 때만 쿼리).
-  - `python3 platform/grafana-dashboards/tetra/build.py --check` — 다시 만든 결과 = 커밋 · 두 번 만들어도 같음 · 패널 id · gridPos(폭 24 · 겹침) · 데이터 소스 허용 목록 · 기본 패널 · 설명 · 제목(투명 패널만 비움) · Canvas 가 읽는 필드 이름이 쿼리에 있음 · `/d/<uid>` 링크가 목록에 있음 · uid
+  - `python3 platform/grafana-dashboards/tetra/build.py --check` — 다시 만든 결과 = 커밋 · 두 번 만들어도 같음 · 패널 id · gridPos(폭 24 · 겹침) · 데이터 소스 허용 목록 · 기본 패널 · 설명 · 제목(투명 패널 · strip 만 비움) · Canvas 가 읽는 필드 이름이 쿼리에 있음 · `/d/<uid>` 링크가 목록에 있음 · uid
   - 새 대시보드: `dash_<이름>.py`(build() 가 grafana.dashboard(...) 를 돌려준다) → build.py 의 DASHBOARDS 에 넣는다 → 목록에 `kind: tetra` 항목 → build.py → gen-dashboards.py. 모듈 이름을 `platform` 처럼 표준 라이브러리와 같게 짓지 않는다.
 - 링크 · 경보는 대시보드 uid로 건다. 폴더 uid는 Grafana가 뜰 때마다 새로 만들어진다.
 - 폴더는 `/`로 두 단계까지(`참고/Kubernetes`) — 깊이 한도를 넘으면 Grafana가 그 회차의 대시보드 읽기를 통째로 멈춘다. kube-prometheus-stack 기본 대시보드의 폴더는 `platform/kube-prometheus-stack/values.yaml`의 `grafana.sidecar.dashboards.annotations`.

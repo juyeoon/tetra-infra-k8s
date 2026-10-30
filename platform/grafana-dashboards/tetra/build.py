@@ -3,7 +3,7 @@
 #   python3 platform/grafana-dashboards/tetra/build.py          json/ 을 다시 만든다 → 이어서 python3 ci/gen-dashboards.py
 #   python3 platform/grafana-dashboards/tetra/build.py --check  쓰지 않고 검사만 (CI dashboards:check)
 #     다시 만든 결과 = 커밋 · 두 번 만들어도 같다 · 패널 id 중복 · gridPos(폭 24 안, 같은 줄 묶음 안에서 겹침)
-#     · 데이터 소스 허용 목록(grafana.DATASOURCE_UIDS) · 기본 패널만 · 패널마다 설명, 제목은 투명 패널만 비울 수 있다
+#     · 데이터 소스 허용 목록(grafana.DATASOURCE_UIDS) · 기본 패널만 · 패널마다 설명, 제목은 투명 패널 · strip 만 비울 수 있다
 #     · Canvas 가 읽는 필드 이름이 쿼리에 있다 · /d/<uid> 링크가 dashboards.yaml 에 있다 · 대시보드 uid = dashboards.yaml
 # 표준 라이브러리만, 시각 · 난수 없음
 import sys
@@ -88,8 +88,8 @@ def check(name, dash, by_source, uids):
                 errs.append(f"{where}: 기본 패널이 아니다({p.get('type')}) — 플러그인은 쓰지 않는다")
             if p.get("type") != "row" and not p.get("description"):
                 errs.append(f"{where}: 설명(i)이 없다 — 패널마다 한 줄 해석")
-            if p.get("type") != "row" and not p.get("title") and not p.get("transparent"):
-                errs.append(f"{where}: 제목이 없다 — 제목은 투명 패널(strip · tile · text_panel)만 비울 수 있다")
+            if p.get("type") != "row" and not p.get("title") and not (p.get("transparent") or grafana.is_strip(p)):
+                errs.append(f"{where}: 제목이 없다 — 제목은 투명 패널(tile · text_panel)과 strip(한 줄 stat)만 비울 수 있다")
             if p.get("type") == "canvas":
                 for f in canvas_fields(p):
                     errs.append(f"{where}: Canvas 필드 {f!r} 가 쿼리에 없다 — 칸이 비거나 고정 글자로 보인다")

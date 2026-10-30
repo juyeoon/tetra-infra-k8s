@@ -4,7 +4,7 @@
 # 배치는 시안 FinalPlatform — 화면에 보이는 문장(칸 보조 문구 · Ready / 전체 등)은 PromQL 글자 라벨(text_labels)로 만든다
 from grafana import (ANY_RED, ANY_YELLOW, AT_LEAST_ONE, BLUE, GRAY, GREEN, ORANGE, OVER_100, PROM, PURPLE, RED,
                      TRANSPARENT, USAGE_PCT, alert_list, bar_lcd, by_name, combined_map, cw, cw_expr, dashboard, data_link,
-                     divide, kst_hhmm, lcd_placeholder, line, link, prom, regex_map, row, series, series_matrix, stack, steps,
+                     divide, grid, kst_hhmm, lcd_placeholder, line, link, prom, regex_map, row, series, series_matrix, stack, steps,
                      strip, table, text_labels, text_panel, tile, timeline, timeseries, value_map)
 
 UID = "tetra-platform"
@@ -188,8 +188,8 @@ def summary():
                       sub_field="sub", thresholds=ANY_YELLOW)
     alerts = alert_list("지금 울리는 경보", "Prometheus 경보 규칙(kube-prometheus-stack)의 firing · pending. Watchdog · InfoInhibitor 는 "
                         "뺐다. KubeCPUQuotaOvercommit · KubeMemoryQuotaOvercommit 은 테넌트 ResourceQuota 합이 클러스터보다 커서 "
-                        "늘 울린다", 24, PROM, '{alertname!~"Watchdog|InfoInhibitor"}')
-    return row("① 요약", [line(3, nodes, addons, events, failed, dlq, monitoring), line(6, alerts)])
+                        "늘 울린다", 12, PROM, '{alertname!~"Watchdog|InfoInhibitor"}')
+    return row("① 요약", [line(6, grid(3, 3, nodes, addons, events, failed, dlq, monitoring), alerts)])  # 왼쪽 칸 3 × 2 · 오른쪽 경보
 
 
 def capacity():
