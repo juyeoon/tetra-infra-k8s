@@ -3,8 +3,8 @@
 #   python3 platform/grafana-dashboards/tetra/build.py          json/ 을 다시 만든다 → 이어서 python3 ci/gen-dashboards.py
 #   python3 platform/grafana-dashboards/tetra/build.py --check  쓰지 않고 검사만 (CI dashboards:check)
 #     다시 만든 결과 = 커밋 · 두 번 만들어도 같다 · 패널 id 중복 · gridPos(폭 24 안, 같은 줄 묶음 안에서 겹침)
-#     · 데이터 소스 허용 목록(grafana.DATASOURCE_UIDS) · 기본 패널만 · 패널마다 제목 · 설명
-#     · /d/<uid> 링크가 dashboards.yaml 에 있다 · 대시보드 uid = dashboards.yaml
+#     · 데이터 소스 허용 목록(grafana.DATASOURCE_UIDS) · 기본 패널만 · 패널마다 설명, 제목은 투명 패널만 비울 수 있다
+#     · Canvas 가 읽는 필드 이름이 쿼리에 있다 · /d/<uid> 링크가 dashboards.yaml 에 있다 · 대시보드 uid = dashboards.yaml
 # 표준 라이브러리만, 시각 · 난수 없음
 import sys
 
@@ -55,6 +55,16 @@ def walk(o, path=""):
             yield from walk(v, f"{path}/{i}")
 
 
+def canvas_fields(p):
+    """Canvas 가 읽는 필드 이름 → 쿼리에 없는 것. 있는 것 = Value(값) · Series(CloudWatch 쿼리 label) · PromQL 안의 "라벨 이름"
+    (label_replace · label_join · count_values 가 만드는 라벨, table 형식이면 라벨이 열이 된다)"""
+    known = {"Value", "Series"}
+    for t in p.get("targets") or []:
+        known.update(re.findall(r'"([A-Za-z_][A-Za-z0-9_]*)"', t.get("expr", "")))
+    used = {v["field"] for _, k, v in walk(p.get("options", {})) if k in ("text", "color") and isinstance(v, dict) and v.get("field")}
+    return sorted(used - known)
+
+
 def check(name, dash, by_source, uids):
     errs = []
     src = f"tetra/json/{name}.json"
@@ -76,8 +86,13 @@ def check(name, dash, by_source, uids):
             ids.add(p.get("id"))
             if p.get("type") not in grafana.CORE_PANELS:
                 errs.append(f"{where}: 기본 패널이 아니다({p.get('type')}) — 플러그인은 쓰지 않는다")
-            if p.get("type") != "row" and not (p.get("title") and p.get("description")):
-                errs.append(f"{where}: 제목 · 설명(i)이 없다 — 패널마다 한 줄 해석")
+            if p.get("type") != "row" and not p.get("description"):
+                errs.append(f"{where}: 설명(i)이 없다 — 패널마다 한 줄 해석")
+            if p.get("type") != "row" and not p.get("title") and not p.get("transparent"):
+                errs.append(f"{where}: 제목이 없다 — 제목은 투명 패널(strip · tile · text_panel)만 비울 수 있다")
+            if p.get("type") == "canvas":
+                for f in canvas_fields(p):
+                    errs.append(f"{where}: Canvas 필드 {f!r} 가 쿼리에 없다 — 칸이 비거나 고정 글자로 보인다")
             g = p.get("gridPos") or {}
             if not (g.get("w", 0) > 0 and g.get("h", 0) > 0 and g.get("x", -1) >= 0 and g.get("x", 0) + g.get("w", 0) <= 24):
                 errs.append(f"{where}: gridPos {g} — 폭 24 안이어야 한다")
@@ -96,11 +111,12 @@ def check(name, dash, by_source, uids):
                 elif not isinstance(v, dict) or not (
                         v.get("uid") in grafana.DATASOURCE_UIDS or (path == "/datasource" and v == grafana.MIXED)):
                     errs.append(f"{where}: 데이터 소스 {v!r} — 허용 목록 밖 ({', '.join(grafana.DATASOURCE_UIDS)})")
-        if rowp and not rowp.get("collapsed") and children:  # 펼친 줄: 다음 줄은 이 줄 패널 아래에 와야 한다
+        if (rowp is None or not rowp.get("collapsed")) and children:  # 펼친 줄 · 맨 위: 다음 줄은 이 패널들 아래에 와야 한다
             bottom = max(c["gridPos"]["y"] + c["gridPos"]["h"] for c in children if "gridPos" in c)
-            nxt = [r for r, _ in sections if r and r["gridPos"]["y"] > rowp["gridPos"]["y"]]
+            top = rowp["gridPos"]["y"] if rowp else -1
+            nxt = [r for r, _ in sections if r and r["gridPos"]["y"] > top]
             if nxt and min(r["gridPos"]["y"] for r in nxt) < bottom:
-                errs.append(f"줄 '{rowp['title']}' 의 패널이 다음 줄과 겹친다")
+                errs.append(f"줄 '{rowp['title'] if rowp else '(맨 위)'}' 의 패널이 다음 줄과 겹친다")
         boxes = [(c.get("title"), c["gridPos"]) for c in children if "gridPos" in c]
         for i, (ta, a) in enumerate(boxes):
             for tb, b in boxes[i + 1:]:

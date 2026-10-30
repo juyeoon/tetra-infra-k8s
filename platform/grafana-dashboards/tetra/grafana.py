@@ -1,6 +1,7 @@
-# Tetra 대시보드 공통 도우미 — 데이터 소스 · 색 · 임계값 · 쿼리 · 패널 · 줄 배치 · 대시보드 (dash_*.py 가 쓴다)
+# Tetra 대시보드 공통 도우미 — 데이터 소스 · 색 · 임계값 · 쿼리 · 글자 라벨 · 패널 · 줄 배치 · 대시보드 (dash_*.py 가 쓴다)
 # 표준 라이브러리만, 시각 · 난수 없음 — 같은 입력이면 같은 JSON. 패널 id · refId · gridPos 는 dashboard() 가 차례로 매긴다
-# 패널 함수는 dict 를 돌려준다(w = 폭, 24칸 기준). 줄은 line(높이, 패널…), 줄 묶음은 row(제목, [줄…], collapsed)
+# 패널 함수는 dict 를 돌려준다(w = 폭, 24칸 기준). 줄은 line(높이, 패널…), 한 칸에 위아래로 쌓을 때 stack(폭, (높이, 패널)…),
+# 줄 묶음은 row(제목, [줄…], collapsed). 제목 없는 패널은 투명(strip · tile · text_panel)만 — 마우스를 올리면 (i)
 
 # ---------- 데이터 소스 (kube-prometheus-stack values.yaml 에서 uid 를 고정했다) ----------
 PROM = {"type": "prometheus", "uid": "prometheus"}
@@ -10,10 +11,13 @@ CW_USE1 = {"type": "cloudwatch", "uid": "cloudwatch-use1"}
 MIXED = {"type": "datasource", "uid": "-- Mixed --"}  # 한 패널에 데이터 소스가 둘 이상일 때 (패널 자리에만)
 DATASOURCE_UIDS = ("prometheus", "alertmanager", "cloudwatch-seoul", "cloudwatch-use1")
 DATASOURCE_NAMES = {"prometheus": "Prometheus"}  # Alert list 는 데이터 소스를 이름으로 저장한다
-CORE_PANELS = ("row", "stat", "bargauge", "table", "timeseries", "state-timeline", "alertlist", "text", "barchart")
+CORE_PANELS = ("row", "stat", "bargauge", "table", "timeseries", "state-timeline", "alertlist", "text", "barchart", "canvas")
 
-# ---------- 색 · 임계값 — 정상 초록 · 주의 노랑 · 위험 빨강 ----------
+# ---------- 색 · 임계값 — 정상 초록 · 주의 노랑(이벤트 · 변화는 주황) · 위험 빨강 ----------
 GREEN, YELLOW, RED, BLUE, GRAY, TEXT = "green", "yellow", "red", "blue", "#8e8e8e", "text"
+ORANGE, PURPLE, TRANSPARENT = "orange", "purple", "transparent"
+TILE_SHADE = {GREEN: "dark-green", YELLOW: "#C4802A", ORANGE: "#C4802A", RED: "dark-red", BLUE: "dark-blue",
+              GRAY: "#5a5a5a"}  # 요약 칸 배경 — 흰 글자가 읽히는 진한 색(주의는 차분한 주황)
 
 
 def steps(base, *pairs):
@@ -36,13 +40,48 @@ def value_map(*items):
 
 
 def regex_map(*items):
-    """regex_map(("^keda-operator$", "KEDA · operator"), …) — 글자 → 글자"""
-    return [{"type": "regex", "options": {"pattern": p, "result": {"text": t, "index": i}}} for i, (p, t) in enumerate(items)]
+    """regex_map(("^keda-operator$", "KEDA · operator"), ("부족", None, RED), …) — 글자 → 글자 · 색
+    글자에 $1 (정규식 묶음)을 쓸 수 있다. 글자가 None 이면 원래 글자 그대로 색만"""
+    out = []
+    for i, (p, t, *c) in enumerate(items):
+        result = {} if t is None else {"text": t}
+        if c:
+            result["color"] = c[0]
+        result["index"] = i
+        out.append({"type": "regex", "options": {"pattern": p, "result": result}})
+    return out
 
 
 def by_name(name, *props):
     """필드 이름(범례 · 열 이름)으로 덮어쓰기 — props 는 (id, value)"""
     return {"matcher": {"id": "byName", "options": name}, "properties": [{"id": k, "value": v} for k, v in props]}
+
+
+def series(name, color=None, display=None, dashed=False, fill=None, right=False, unit=None, minmax=None,
+           thresholds=None, threshold_lines=False, decimals=None):
+    """시계열 한 줄(범례 이름 · 표 열)의 덮어쓰기 — 이름 바꾸기 · 색 고정 · 점선 · 채움 · 오른쪽 축 · 단위 · 임계선"""
+    props = []
+    if display:
+        props.append(("displayName", display))
+    if color:
+        props.append(("color", {"mode": "fixed", "fixedColor": color}))
+    if dashed:
+        props.append(("custom.lineStyle", {"fill": "dash", "dash": [10, 10]}))
+    if fill is not None:
+        props.append(("custom.fillOpacity", fill))
+    if right:
+        props.append(("custom.axisPlacement", "right"))
+    if unit:
+        props.append(("unit", unit))
+    if decimals is not None:
+        props.append(("decimals", decimals))
+    if minmax:
+        props += [(k, v) for k, v in zip(("min", "max"), minmax) if v is not None]
+    if thresholds:
+        props.append(("thresholds", thresholds))
+    if threshold_lines:
+        props.append(("custom.thresholdsStyle", {"mode": "dashed"}))
+    return by_name(name, *props)
 
 
 # ---------- 쿼리 ----------
@@ -68,25 +107,64 @@ def cw_expr(expression, label, period="3600"):
             "metricQueryType": 0, "metricEditorMode": 1, "sqlExpression": ""}
 
 
+# ---------- 글자 라벨 (PromQL) — 숫자를 문장으로: Canvas 칸 · 표 열 · 범례 ----------
+def text_labels(value, nums, texts, by="", keep=()):
+    """값 식(value)에 글자 라벨을 붙인다. 값은 그대로
+    nums  = [(이름, 식)]: 식의 값(정수)을 라벨 이름="값" 으로 옮긴다(count_values). 식은 by 묶음마다 값 하나
+    texts = [(라벨, [재료 라벨…], [(정규식, 틀)…])]: 재료를 ';' 로 이은 글자에 정규식을 차례로 대 맞으면 라벨 = 틀.
+            정규식은 전체 일치, 틀의 묶음은 ${1} 처럼 중괄호로(바로 뒤 한글이 이름으로 읽힌다). 뒤에 맞은 것이 이긴다 — 일반 → 특수 순서로
+    재료 라벨(nums 이름 · 이은 글자)은 끝에 지운다 — keep 에 든 이름만 남긴다"""
+    on, cv = f"on({by})", f" by ({by})" if by else ""
+    e, tmp = f"({value})", [n for n, _ in nums]
+    for name, expr in nums:
+        e = f'{e} * {on} group_left({name}) count_values{cv} ("{name}", {expr})'
+    for dst, srcs, rules in texts:
+        j = f"{dst}_src"
+        e = f'label_join({e}, "{j}", ";", {", ".join(chr(34) + s + chr(34) for s in srcs)})'
+        for rx, tpl in rules:
+            e = f'label_replace({e}, "{dst}", "{tpl}", "{j}", "{rx}")'
+        tmp.append(j)
+    for t in tmp:
+        if t not in keep:
+            e = f'label_replace({e}, "{t}", "", "", "")'  # 빈 값 = 라벨 지우기
+    return e
+
+
+def kst_hhmm(ts, dst, before=()):
+    """epoch 초 식(ts, 값 하나) → 라벨 dst = '<before 라벨…> HH:MM'(한국 시각, 두 자리). text_labels 의 (nums, texts 한 개)"""
+    k = len(before)
+    head = "".join(f"${{{i + 1}}} " for i in range(k))
+    h, m, pre = f"${{{k + 1}}}", f"${{{k + 2}}}", "(.*);" * k
+    rules = [(f"{pre}(.*);(.*)", f"{head}{h}:{m}"), (f"{pre}(.);(.*)", f"{head}0{h}:{m}"),
+             (f"{pre}(.*);(.)", f"{head}{h}:0{m}"), (f"{pre}(.);(.)", f"{head}0{h}:0{m}")]
+    return [("hh", f"hour({ts} + 32400)"), ("mm", f"minute({ts} + 32400)")], (dst, [*before, "hh", "mm"], rules)
+
+
 # ---------- 패널 ----------
 def _panel(kind, title, desc, w, targets=None, unit=None, thresholds=None, mappings=None, overrides=None,
            no_value=None, decimals=None, minmax=None, links=None, time_from=None, custom=None, options=None,
-           transformations=None):
+           transformations=None, transparent=False, color=None, display_name=None):
     p = {"type": kind, "title": title, "description": desc, "_w": w}
+    if transparent:
+        p["transparent"] = True
     if targets is not None:
         p["targets"] = targets
     d = {}
+    if display_name:
+        d["displayName"] = display_name
     if unit:
         d["unit"] = unit
     if decimals is not None:
         d["decimals"] = decimals
-    if minmax:
-        d["min"], d["max"] = minmax
+    if minmax:  # (최소, 최대) — None 이면 자동
+        d.update({k: v for k, v in zip(("min", "max"), minmax) if v is not None})
     if no_value is not None:
         d["noValue"] = no_value
     if thresholds:
         d["color"] = {"mode": "thresholds"}
         d["thresholds"] = thresholds
+    if color:
+        d["color"] = color
     if mappings:
         d["mappings"] = mappings
     if links:
@@ -100,37 +178,91 @@ def _panel(kind, title, desc, w, targets=None, unit=None, thresholds=None, mappi
         p["transformations"] = transformations
     if time_from:
         p["timeFrom"] = time_from  # 대시보드 시간 범위와 상관없이 이 기간 (예: 24h)
+        p["hideTimeOverride"] = True  # 제목 옆 "Last 24 hours" 를 숨긴다 — 기간은 제목 · 설명에 적는다
     return p
 
 
 def stat(title, desc, w, targets, unit=None, thresholds=NEUTRAL, calc="lastNotNull", no_value="0", name=True,
-         orientation="auto", color_mode="value", decimals=0, overrides=None, time_from=None, mappings=None):
-    """숫자. 값이 여럿이면 나란히(name=True 면 이름도). calc: lastNotNull · sum · mean"""
+         orientation="auto", color_mode="value", decimals=0, overrides=None, time_from=None, mappings=None,
+         transparent=False, text_size=None):
+    """숫자. 값이 여럿이면 나란히(name=True 면 이름도). calc: lastNotNull · sum · mean. text_size = (이름 px, 값 px) — 없으면 자동"""
+    options = {"reduceOptions": {"values": False, "calcs": [calc], "fields": ""}, "orientation": orientation,
+               "textMode": "value_and_name" if name else "value", "colorMode": color_mode, "graphMode": "none",
+               "justifyMode": "auto", "wideLayout": True, "showPercentChange": False}
+    if text_size:
+        options["text"] = {"titleSize": text_size[0], "valueSize": text_size[1]}
     return _panel("stat", title, desc, w, targets, unit, thresholds, mappings, overrides, no_value, decimals,
-                  time_from=time_from, options={
-                      "reduceOptions": {"values": False, "calcs": [calc], "fields": ""}, "orientation": orientation,
-                      "textMode": "value_and_name" if name else "value", "colorMode": color_mode, "graphMode": "none",
-                      "justifyMode": "auto", "wideLayout": True, "showPercentChange": False})
+                  time_from=time_from, transparent=transparent, options=options)
 
 
-def bar_lcd(title, desc, w, targets, unit="percentunit", thresholds=USAGE, minmax=(0, 1), decimals=0):
-    """막대 게이지 (Retro LCD) — 비율을 주의 · 위험 칸으로"""
-    return _panel("bargauge", title, desc, w, targets, unit, thresholds, no_value="0", decimals=decimals, minmax=minmax,
-                  options={"displayMode": "lcd", "orientation": "horizontal", "showUnfilled": True, "valueMode": "color",
-                           "namePlacement": "auto", "sizing": "auto", "minVizHeight": 16, "minVizWidth": 8,
-                           "maxVizHeight": 300, "reduceOptions": {"values": False, "calcs": ["lastNotNull"], "fields": ""}})
+STRIP_TEXT = (14, 18)  # 투명 한 줄의 글자 — 이름 14px · 값 18px (LCD 이름보다 크지 않게)
 
 
-def table(title, desc, w, targets, rename, order, overrides=None, sort=None, exclude=("Time",), no_value=None):
-    """Prometheus instant 표(format table) 여러 개를 라벨로 합친다. rename = {원래 열: 새 이름}, order = 새 이름 순서"""
+def strip(desc, w, targets, unit=None, thresholds=NEUTRAL, calc="lastNotNull", decimals=0, overrides=None,
+          time_from=None, no_value="0"):
+    """제목 없는 투명 한 줄 — 위 패널에 덧붙이는 숫자(이름 · 값, 글자 크기 STRIP_TEXT). stack 으로 위 패널 바로 아래(높이 2)에 둔다"""
+    return stat("", desc, w, targets, unit, thresholds, calc, no_value, decimals=decimals, overrides=overrides,
+                time_from=time_from, transparent=True, text_size=STRIP_TEXT)
+
+
+def bar_lcd(title, desc, w, targets, unit="percentunit", thresholds=USAGE, minmax=(0, 1), decimals=0,
+            name_placement="auto", vertical=False, no_value="0", links=None, overrides=None, display_name=None):
+    """막대 게이지 (Retro LCD) — 비율을 주의 · 위험 칸으로. name_placement top = 이름을 막대 위에,
+    vertical = 세로 막대(값 위 · 이름 아래). 값이 없을 때 글자만 보이려면 lcd_placeholder
+    막대가 하나면 Grafana 가 이름을 숨긴다 — 하나여도 보이려면 display_name(예: "${__field.labels.short}")"""
+    return _panel("bargauge", title, desc, w, targets, unit, thresholds, overrides=overrides, no_value=no_value,
+                  decimals=decimals, minmax=minmax, links=links, display_name=display_name,
+                  options={"displayMode": "lcd", "orientation": "vertical" if vertical else "horizontal",
+                           "showUnfilled": True, "valueMode": "color", "namePlacement": name_placement,
+                           "sizing": "auto", "minVizHeight": 16, "minVizWidth": 8, "maxVizHeight": 300,
+                           "reduceOptions": {"values": False, "calcs": ["lastNotNull"], "fields": ""}})
+
+
+def lcd_placeholder(label, text):
+    """LCD 막대에 값이 없을 때 칸 없이 글자만 — 쿼리 끝에 붙이는 'or on() 빈 계열'(라벨 label = text, 값 NaN)과
+    그 계열의 덮어쓰기(칸 색 투명 · 값 자리에 text 회색 · 이름 비움)를 돌려준다. Grafana 기본 '값 없음'은 회색 칸을 그린다
+    글자는 값 자리(세로 막대면 위 가운데) — 세로 막대는 값 위 · 이름 아래라 상자 한가운데에는 둘 수 없다"""
+    return (f' or on() label_replace(vector(NaN), "{label}", "{text}", "", "")',
+            by_name(text, ("displayName", " "), ("color", {"mode": "thresholds"}), ("thresholds", steps(TRANSPARENT)),
+                    ("mappings", [{"type": "special", "options": {"match": "null+nan",
+                                                                   "result": {"text": text, "color": GRAY, "index": 0}}}])))
+
+
+def table(title, desc, w, targets, rename, order, overrides=None, sort=None, exclude=("Time",), no_value=None,
+          before=None, time_from=None, widths=None):
+    """Prometheus instant 표(format table) 여러 개를 라벨로 합친다. rename = {원래 열: 새 이름}, order = 새 이름 순서
+    before = 정리(organize) 앞 변환 — 없으면 merge(라벨로 합치기). widths = {새 이름: px} — 나머지 열은 남은 폭(최소 80px)
+    organize 는 순서를 이름 바꾸기 전에 정한다 — indexByName 은 원래 열 이름으로"""
     excl = {k: True for k in exclude}
-    return _panel("table", title, desc, w, targets, overrides=overrides, no_value=no_value,
-                  custom={"align": "auto", "cellOptions": {"type": "auto"}, "inspect": False},
+    original = {new: old for old, new in rename.items()}
+    widths = [by_name(n, ("custom.width", px)) for n, px in (widths or {}).items()]
+    return _panel("table", title, desc, w, targets, overrides=widths + (overrides or []), no_value=no_value,
+                  time_from=time_from, custom={"align": "auto", "cellOptions": {"type": "auto"}, "inspect": False, "minWidth": 80},
                   options={"showHeader": True, "cellHeight": "sm", "sortBy": [{"displayName": k, "desc": v} for k, v in (sort or [])],
                            "footer": {"show": False, "reducer": ["sum"], "countRows": False, "fields": ""}},
-                  transformations=[{"id": "merge", "options": {}},
-                                   {"id": "organize", "options": {"excludeByName": excl, "renameByName": rename,
-                                                                  "indexByName": {k: i for i, k in enumerate(order)}}}])
+                  transformations=(before or [{"id": "merge", "options": {}}])
+                  + [{"id": "organize", "options": {"excludeByName": excl, "renameByName": rename,
+                                                    "indexByName": {original.get(k, k): i for i, k in enumerate(order)}}}])
+
+
+def series_matrix(row_label, column_label, reducer="sum"):
+    """시계열 여러 개 → 행 = row_label 값 · 열 = column_label 값 표 (CloudWatch: 차원 라벨 · Series = 쿼리 label)
+    시계열마다 reducer 로 한 값 → 같은 (행, 열) 은 더한다. 첫 열 이름은 '<row_label>\\<column_label>'"""
+    name = {"sum": "Total", "lastNotNull": "Last *", "mean": "Mean"}[reducer]
+    return [{"id": "reduce", "options": {"mode": "seriesToRows", "reducers": [reducer], "labelsToFields": True,
+                                         "includeTimeField": False}},
+            {"id": "groupBy", "options": {"fields": {
+                row_label: {"operation": "groupby", "aggregations": []},
+                column_label: {"operation": "groupby", "aggregations": []},
+                name: {"operation": "aggregate", "aggregations": ["sum"]}}}},
+            {"id": "groupingToMatrix", "options": {"rowField": row_label, "columnField": column_label,
+                                                   "valueField": f"{name} (sum)", "emptyValue": "null"}}]
+
+
+def divide(field, by, alias):
+    """열 field ÷ by 를 새 열 alias 로 (예: ms → 초. 원래 열은 organize 에서 뺀다)"""
+    return {"id": "calculateField", "options": {"mode": "binary", "alias": alias, "replaceFields": False, "binary": {
+        "left": {"matcher": {"id": "byName", "options": field}}, "operator": "/", "right": {"fixed": str(by)}}}}
 
 
 def timeseries(title, desc, w, targets, unit=None, bars=False, stack=False, thresholds=None, threshold_lines=False,
@@ -145,13 +277,62 @@ def timeseries(title, desc, w, targets, unit=None, bars=False, stack=False, thre
                            "tooltip": {"mode": "multi", "sort": "desc"}})
 
 
-def timeline(title, desc, w, targets, mappings):
-    """상태 띠 — 값(숫자)을 mappings 로 글자 · 색"""
-    return _panel("state-timeline", title, desc, w, targets, thresholds=steps(GRAY), mappings=mappings,
+def timeline(title, desc, w, targets, mappings, show_value="never"):
+    """상태 띠 — 값(숫자)을 mappings 로 글자 · 색(매핑 밖은 회색). show_value auto = 띠 안에 글자(자리가 있을 때)
+    색은 고정 — 임계값 색이면 상태 띠가 값을 임계값 구간 글자(-∞+)로 바꿔 매핑을 건너뛴다"""
+    return _panel("state-timeline", title, desc, w, targets, color={"mode": "fixed", "fixedColor": GRAY}, mappings=mappings,
                   custom={"lineWidth": 0, "fillOpacity": 80},
-                  options={"mergeValues": True, "showValue": "never", "alignValue": "left", "rowHeight": 0.85,
+                  options={"mergeValues": True, "showValue": show_value, "alignValue": "left", "rowHeight": 0.85,
                            "legend": {"showLegend": False, "displayMode": "list", "placement": "bottom"},
                            "tooltip": {"mode": "single", "sort": "none"}})
+
+
+def combined_map(first, second, color):
+    """두 상태를 값 하나(첫째 × 10 + 둘째)로 합친 띠의 매핑. first · second = ((이름, 값), …), color(이름1, 이름2) → 색"""
+    return value_map(*[(a * 10 + b, f"{s} · {t}", color(s, t)) for s, a in first for t, b in second])
+
+
+def _canvas_text(name, top, height, size, text, color, valign="middle"):
+    return {"type": "text", "name": name,
+            "config": {"text": text, "color": {"fixed": color}, "size": size, "align": "left", "valign": valign},
+            "constraint": {"horizontal": "leftright", "vertical": "top"},
+            "placement": {"left": 12, "right": 8, "top": top, "height": height, "rotation": 0},
+            "background": {"color": {"fixed": TRANSPARENT}}, "border": {"color": {"fixed": TRANSPARENT}}}
+
+
+def _shade(thresholds):
+    return {"mode": thresholds["mode"], "steps": [{**s, "color": TILE_SHADE.get(s["color"], s["color"])} for s in thresholds["steps"]]}
+
+
+def tile(title, desc, w, target, value="Value", sub="", sub_field=None, thresholds=NEUTRAL, mappings=None, unit=None,
+         decimals=0, no_value="0", time_from=None):
+    """요약 칸 (Canvas) — 칸 이름 · 큰 값 · 보조 문구를 왼쪽 정렬로, 배경 = 값 필드 Value 의 색(TILE_SHADE 로 진하게)
+    value = 큰 값 필드(숫자 Value 또는 글자 라벨), sub = 고정 문구 또는 sub_field = 글자 라벨. 값은 마지막 값(lastNotNull)
+    제목 없는 투명 패널 — 칸 이름은 Canvas 글자, 설명은 마우스를 올리면 (i). 높이 3(106px) 기준 배치:
+    칸 이름 13px · 큰 값 36px(굵기를 못 쓰니 크기로) · 보조 문구 11px 를 큰 값 바로 아래에 — 보조 문구가 두 줄이 돼도 칸 안"""
+    white, dim = "#ffffff", "rgba(255, 255, 255, 0.85)"
+    shade = _shade(thresholds)
+    if mappings:
+        mappings = [{**m, "options": {k: {**r, "color": TILE_SHADE.get(r.get("color"), r.get("color"))}
+                                      for k, r in m["options"].items()}} for m in mappings]
+    big = {"mode": "field", "field": value, "fixed": no_value}
+    small = {"mode": "field", "field": sub_field, "fixed": ""} if sub_field else {"mode": "fixed", "fixed": sub}
+    root = {"type": "frame", "name": "칸", "elements": [
+        _canvas_text("칸 이름", 8, 18, 13, {"mode": "fixed", "fixed": title}, white),
+        _canvas_text("큰 값", 25, 54, 36, big, white),
+        _canvas_text("보조 문구", 74, 32, 11, small, dim, valign="top")],
+        "background": {"color": {"field": "Value", "fixed": shade["steps"][0]["color"]}},
+        "border": {"color": {"fixed": TRANSPARENT}, "radius": 4}}
+    return _panel("canvas", "", desc, w, [target], unit, shade, mappings, no_value=no_value, decimals=decimals,
+                  time_from=time_from, transparent=True,
+                  options={"inlineEditing": False, "panZoom": False, "zoomToContent": False, "showAdvancedTypes": False,
+                           "tooltip": {"mode": "none", "disableForOneClick": False}, "root": root})
+
+
+def text_panel(desc, w, content):
+    """제목 없는 투명 글 (markdown) — 대시보드 맨 위 설명 문장 등"""
+    return _panel("text", "", desc, w, transparent=True, options={
+        "mode": "markdown", "content": content, "code": {"language": "plaintext", "showLineNumbers": False, "showMiniMap": False}})
 
 
 def alert_list(title, desc, w, datasource, label_filter=""):
@@ -175,11 +356,19 @@ def data_link(title, url):
 
 
 # ---------- 배치 ----------
+def stack(w, *parts):
+    """한 칸(폭 w)에 패널을 위에서 아래로 — parts = (높이, 패널)…. 패널의 폭은 w 로 맞춘다"""
+    return {"_w": w, "_stack": parts, "title": " + ".join(p["title"] or "(제목 없음)" for _, p in parts)}
+
+
 def line(h, *panels):
-    """한 줄 — 왼쪽부터 폭(w)을 채운다. 합은 24 이하"""
+    """한 줄 — 왼쪽부터 폭(w)을 채운다. 합은 24 이하, stack 의 높이 합은 h 이하"""
     total = sum(p["_w"] for p in panels)
     if total > 24:
         raise ValueError(f"한 줄 폭 합 {total} > 24: {[p['title'] for p in panels]}")
+    for p in panels:
+        if "_stack" in p and sum(sh for sh, _ in p["_stack"]) > h:
+            raise ValueError(f"stack 높이 합 > 줄 높이 {h}: {p['title']}")
     return (h, panels)
 
 
@@ -187,36 +376,57 @@ def row(title, lines, collapsed=False):
     return {"title": title, "lines": lines, "collapsed": collapsed}
 
 
-def dashboard(uid, title, description, rows, links, tags, time_from="now-24h", refresh="1m"):
-    """줄 묶음 → Grafana 대시보드 JSON (스키마 42). 패널 id · refId · gridPos · 패널 데이터 소스를 매긴다"""
+def _ref(i):
+    return chr(ord("A") + i) if i < 26 else chr(ord("A") + i // 26 - 1) + chr(ord("A") + i % 26)
+
+
+def dashboard(uid, title, description, rows, links, tags, time_from="now-24h", refresh="1m", head=()):
+    """줄 묶음 → Grafana 대시보드 JSON (스키마 42). 패널 id · refId · gridPos · 패널 데이터 소스를 매긴다
+    head = 첫 줄 묶음 위에 두는 줄들(맨 위 설명 문장 등)"""
     panels, pid, y = [], 0, 0
+
+    def place(p, x, y, w, h, out):
+        nonlocal pid
+        pid += 1
+        p.pop("_w", None)
+        q = {"type": p.pop("type"), "id": pid, "title": p.pop("title"), "description": p.pop("description"),
+             "gridPos": {"h": h, "w": w, "x": x, "y": y}}
+        targets = p.pop("targets", None)
+        if targets is not None:
+            uids = {t["datasource"]["uid"] for t in targets}
+            q["datasource"] = dict(targets[0]["datasource"]) if len(uids) == 1 else dict(MIXED)
+            for i, t in enumerate(targets):
+                t["refId"] = _ref(i)
+            q["targets"] = targets
+        q.update(p)
+        out.append(q)
+
+    def place_lines(lines, y, out):
+        for h, line_panels in lines:
+            x = 0
+            for p in line_panels:
+                w = p["_w"]
+                if "_stack" in p:
+                    sy = y
+                    for sh, sp in p["_stack"]:
+                        place(sp, x, sy, w, sh, out)
+                        sy += sh
+                else:
+                    place(p, x, y, w, h, out)
+                x += w
+            y += h
+        return y
+
+    y = place_lines(head, y, panels)
     for r in rows:
         pid += 1
         rp = {"type": "row", "title": r["title"], "id": pid, "collapsed": r["collapsed"],
               "gridPos": {"h": 1, "w": 24, "x": 0, "y": y}, "panels": []}
         panels.append(rp)
         y += 1
-        top = y
-        for h, line_panels in r["lines"]:
-            x = 0
-            for p in line_panels:
-                pid += 1
-                w = p.pop("_w")
-                q = {"type": p.pop("type"), "id": pid, "title": p.pop("title"), "description": p.pop("description"),
-                     "gridPos": {"h": h, "w": w, "x": x, "y": y}}
-                targets = p.pop("targets", None)
-                if targets is not None:
-                    uids = {t["datasource"]["uid"] for t in targets}
-                    q["datasource"] = dict(targets[0]["datasource"]) if len(uids) == 1 else dict(MIXED)
-                    for i, t in enumerate(targets):
-                        t["refId"] = chr(ord("A") + i)
-                    q["targets"] = targets
-                q.update(p)
-                (rp["panels"] if r["collapsed"] else panels).append(q)
-                x += w
-            y += h
-        if r["collapsed"]:
-            y = top  # 접힌 줄의 패널은 펼칠 때 자리를 잡는다 — 다음 줄은 바로 아래
+        bottom = place_lines(r["lines"], y, rp["panels"] if r["collapsed"] else panels)
+        if not r["collapsed"]:
+            y = bottom  # 접힌 줄의 패널은 펼칠 때 자리를 잡는다 — 다음 줄은 바로 아래
     return {"uid": uid, "title": title, "description": description, "tags": list(tags), "timezone": "browser",
             "editable": False, "graphTooltip": 1, "time": {"from": time_from, "to": "now"}, "timepicker": {},
             "refresh": refresh, "schemaVersion": 42, "fiscalYearStartMonth": 0, "liveNow": False, "weekStart": "",
