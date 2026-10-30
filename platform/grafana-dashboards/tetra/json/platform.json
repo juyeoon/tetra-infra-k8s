@@ -784,8 +784,8 @@
       "gridPos": {
         "h": 3,
         "w": 4,
-        "x": 12,
-        "y": 3
+        "x": 0,
+        "y": 6
       },
       "datasource": {
         "type": "cloudwatch",
@@ -986,8 +986,8 @@
       "gridPos": {
         "h": 3,
         "w": 4,
-        "x": 16,
-        "y": 3
+        "x": 4,
+        "y": 6
       },
       "datasource": {
         "type": "cloudwatch",
@@ -1188,8 +1188,8 @@
       "gridPos": {
         "h": 3,
         "w": 4,
-        "x": 20,
-        "y": 3
+        "x": 8,
+        "y": 6
       },
       "datasource": {
         "type": "prometheus",
@@ -1383,9 +1383,9 @@
       "description": "Prometheus 경보 규칙(kube-prometheus-stack)의 firing · pending. Watchdog · InfoInhibitor 는 뺐다. KubeCPUQuotaOvercommit · KubeMemoryQuotaOvercommit 은 테넌트 ResourceQuota 합이 클러스터보다 커서 늘 울린다",
       "gridPos": {
         "h": 6,
-        "w": 24,
-        "x": 0,
-        "y": 6
+        "w": 12,
+        "x": 12,
+        "y": 3
       },
       "fieldConfig": {
         "defaults": {},
@@ -1421,7 +1421,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 12
+        "y": 9
       },
       "panels": []
     },
@@ -1434,7 +1434,7 @@
         "h": 5,
         "w": 8,
         "x": 0,
-        "y": 13
+        "y": 10
       },
       "datasource": {
         "type": "prometheus",
@@ -1526,7 +1526,7 @@
         "h": 2,
         "w": 8,
         "x": 0,
-        "y": 18
+        "y": 15
       },
       "datasource": {
         "type": "prometheus",
@@ -1547,7 +1547,6 @@
           "refId": "A"
         }
       ],
-      "transparent": true,
       "fieldConfig": {
         "defaults": {
           "unit": "percentunit",
@@ -1602,7 +1601,7 @@
         "h": 5,
         "w": 8,
         "x": 8,
-        "y": 13
+        "y": 10
       },
       "datasource": {
         "type": "prometheus",
@@ -1694,7 +1693,7 @@
         "h": 2,
         "w": 8,
         "x": 8,
-        "y": 18
+        "y": 15
       },
       "datasource": {
         "type": "prometheus",
@@ -1715,7 +1714,6 @@
           "refId": "A"
         }
       ],
-      "transparent": true,
       "fieldConfig": {
         "defaults": {
           "unit": "percentunit",
@@ -1770,7 +1768,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 13
+        "y": 10
       },
       "datasource": {
         "type": "prometheus",
@@ -1875,7 +1873,7 @@
         "h": 6,
         "w": 14,
         "x": 0,
-        "y": 20
+        "y": 17
       },
       "datasource": {
         "type": "prometheus",
@@ -2009,7 +2007,7 @@
         "h": 6,
         "w": 4,
         "x": 14,
-        "y": 20
+        "y": 17
       },
       "datasource": {
         "type": "prometheus",
@@ -2143,7 +2141,7 @@
         "h": 6,
         "w": 6,
         "x": 18,
-        "y": 20
+        "y": 17
       },
       "datasource": {
         "type": "prometheus",
@@ -2277,7 +2275,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 26
+        "y": 23
       },
       "panels": []
     },
@@ -2290,7 +2288,7 @@
         "h": 10,
         "w": 8,
         "x": 0,
-        "y": 27
+        "y": 24
       },
       "datasource": {
         "type": "prometheus",
@@ -2527,7 +2525,7 @@
         "h": 10,
         "w": 8,
         "x": 8,
-        "y": 27
+        "y": 24
       },
       "datasource": {
         "type": "prometheus",
@@ -2610,7 +2608,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 27
+        "y": 24
       },
       "datasource": {
         "type": "prometheus",
@@ -2780,7 +2778,7 @@
         "h": 2,
         "w": 8,
         "x": 16,
-        "y": 35
+        "y": 32
       },
       "datasource": {
         "type": "prometheus",
@@ -2814,7 +2812,6 @@
           "refId": "B"
         }
       ],
-      "transparent": true,
       "fieldConfig": {
         "defaults": {
           "unit": "suffix:일",
@@ -2898,7 +2895,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 37
+        "y": 34
       },
       "panels": []
     },
@@ -2911,7 +2908,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 38
+        "y": 35
       },
       "datasource": {
         "type": "prometheus",
@@ -3034,7 +3031,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 38
+        "y": 35
       },
       "datasource": {
         "type": "prometheus",
@@ -3175,7 +3172,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 46
+        "y": 43
       },
       "panels": []
     },
@@ -3188,7 +3185,7 @@
         "h": 8,
         "w": 16,
         "x": 0,
-        "y": 47
+        "y": 44
       },
       "datasource": {
         "type": "prometheus",
@@ -3344,7 +3341,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 47
+        "y": 44
       },
       "datasource": {
         "type": "prometheus",
@@ -3456,7 +3453,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 55
+        "y": 52
       },
       "panels": [
         {
@@ -3468,7 +3465,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 56
+            "y": 53
           },
           "datasource": {
             "type": "cloudwatch",
@@ -4329,7 +4326,7 @@
             "h": 2,
             "w": 12,
             "x": 0,
-            "y": 64
+            "y": 61
           },
           "datasource": {
             "type": "cloudwatch",
@@ -4355,7 +4352,6 @@
               "refId": "A"
             }
           ],
-          "transparent": true,
           "fieldConfig": {
             "defaults": {
               "decimals": 0,
@@ -4411,7 +4407,7 @@
             "h": 10,
             "w": 12,
             "x": 12,
-            "y": 56
+            "y": 53
           },
           "datasource": {
             "type": "cloudwatch",
@@ -4534,7 +4530,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 56
+        "y": 53
       },
       "panels": [
         {
@@ -4546,7 +4542,7 @@
             "h": 7,
             "w": 12,
             "x": 0,
-            "y": 57
+            "y": 54
           },
           "datasource": {
             "type": "cloudwatch",
@@ -4728,7 +4724,7 @@
             "h": 2,
             "w": 12,
             "x": 0,
-            "y": 64
+            "y": 61
           },
           "datasource": {
             "type": "cloudwatch",
@@ -4782,7 +4778,6 @@
               "refId": "B"
             }
           ],
-          "transparent": true,
           "fieldConfig": {
             "defaults": {
               "unit": "bytes",
@@ -4866,7 +4861,7 @@
             "h": 9,
             "w": 12,
             "x": 12,
-            "y": 57
+            "y": 54
           },
           "datasource": {
             "type": "cloudwatch",

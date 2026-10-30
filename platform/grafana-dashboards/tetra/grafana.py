@@ -1,7 +1,7 @@
 # Tetra 대시보드 공통 도우미 — 데이터 소스 · 색 · 임계값 · 쿼리 · 글자 라벨 · 패널 · 줄 배치 · 대시보드 (dash_*.py 가 쓴다)
 # 표준 라이브러리만, 시각 · 난수 없음 — 같은 입력이면 같은 JSON. 패널 id · refId · gridPos 는 dashboard() 가 차례로 매긴다
 # 패널 함수는 dict 를 돌려준다(w = 폭, 24칸 기준). 줄은 line(높이, 패널…), 한 칸에 위아래로 쌓을 때 stack(폭, (높이, 패널)…),
-# 줄 묶음은 row(제목, [줄…], collapsed). 제목 없는 패널은 투명(strip · tile · text_panel)만 — 마우스를 올리면 (i)
+# 칸 여러 개를 cols 개씩 접을 때 grid(cols, 높이, 패널…), 줄 묶음은 row(제목, [줄…], collapsed). 제목 없는 패널은 투명(tile · text_panel)과 strip(카드 배경 한 줄)만 — 마우스를 올리면 (i)
 
 # ---------- 데이터 소스 (kube-prometheus-stack values.yaml 에서 uid 를 고정했다) ----------
 PROM = {"type": "prometheus", "uid": "prometheus"}
@@ -195,14 +195,22 @@ def stat(title, desc, w, targets, unit=None, thresholds=NEUTRAL, calc="lastNotNu
                   time_from=time_from, transparent=transparent, options=options)
 
 
-STRIP_TEXT = (14, 18)  # 투명 한 줄의 글자 — 이름 14px · 값 18px (LCD 이름보다 크지 않게)
+STRIP_TEXT = (14, 18)  # strip 글자 — 이름 14px · 값 18px (LCD 이름보다 크지 않게)
+STRIP_MAX_H = 2  # strip 은 한 줄 — 높이 2 이하
 
 
 def strip(desc, w, targets, unit=None, thresholds=NEUTRAL, calc="lastNotNull", decimals=0, overrides=None,
-          time_from=None, no_value="0"):
-    """제목 없는 투명 한 줄 — 위 패널에 덧붙이는 숫자(이름 · 값, 글자 크기 STRIP_TEXT). stack 으로 위 패널 바로 아래(높이 2)에 둔다"""
+          time_from=None, no_value="0", transparent=False):
+    """제목 없는 한 줄(카드 배경) — 위 패널에 덧붙이는 숫자(이름 · 값, 글자 크기 STRIP_TEXT).
+    stack 으로 위 패널 바로 아래(높이 STRIP_MAX_H 이하)에 둔다. build.py 는 is_strip 이면 제목 없이도 받는다"""
     return stat("", desc, w, targets, unit, thresholds, calc, no_value, decimals=decimals, overrides=overrides,
-                time_from=time_from, transparent=True, text_size=STRIP_TEXT)
+                time_from=time_from, transparent=transparent, text_size=STRIP_TEXT)
+
+
+def is_strip(p):
+    """생성된 패널 JSON 이 strip 인가 — stat · 글자 크기 STRIP_TEXT · 높이 STRIP_MAX_H 이하"""
+    return (p.get("type") == "stat" and (p.get("options") or {}).get("text") == {"titleSize": STRIP_TEXT[0], "valueSize": STRIP_TEXT[1]}
+            and (p.get("gridPos") or {}).get("h", 99) <= STRIP_MAX_H)
 
 
 def bar_lcd(title, desc, w, targets, unit="percentunit", thresholds=USAGE, minmax=(0, 1), decimals=0,
@@ -357,8 +365,25 @@ def data_link(title, url):
 
 # ---------- 배치 ----------
 def stack(w, *parts):
-    """한 칸(폭 w)에 패널을 위에서 아래로 — parts = (높이, 패널)…. 패널의 폭은 w 로 맞춘다"""
-    return {"_w": w, "_stack": parts, "title": " + ".join(p["title"] or "(제목 없음)" for _, p in parts)}
+    """한 칸(폭 w)에 위에서 아래로 쌓는다 — parts = (높이, 패널) 또는 (높이, [패널…])
+    패널 하나면 폭을 w 로 맞추고, 목록이면 그 층에 왼쪽부터 각자 폭으로 나란히(합 w 이하)"""
+    layers = []
+    for h, p in parts:
+        if isinstance(p, list):
+            total = sum(q["_w"] for q in p)
+            if total > w:
+                raise ValueError(f"stack 한 층 폭 합 {total} > {w}: {[q['title'] for q in p]}")
+        else:
+            p["_w"], p = w, [p]
+        layers.append((h, p))
+    return {"_w": w, "_stack": layers, "title": " + ".join(q["title"] or "(제목 없음)" for _, ps in layers for q in ps)}
+
+
+def grid(cols, h, *panels):
+    """패널을 cols 개씩 여러 층으로 — line 안의 한 칸(stack). 폭 = 첫 층 폭 합, 높이 = h × 층 수
+    예: line(6, grid(3, 3, a, b, c, d, e, f), 경보) — 왼쪽에 칸 3 × 2, 오른쪽에 패널 하나(줄 높이 6)"""
+    layers = [list(panels[i:i + cols]) for i in range(0, len(panels), cols)]
+    return stack(sum(p["_w"] for p in layers[0]), *[(h, layer) for layer in layers])
 
 
 def line(h, *panels):
@@ -408,8 +433,12 @@ def dashboard(uid, title, description, rows, links, tags, time_from="now-24h", r
                 w = p["_w"]
                 if "_stack" in p:
                     sy = y
-                    for sh, sp in p["_stack"]:
-                        place(sp, x, sy, w, sh, out)
+                    for sh, layer in p["_stack"]:
+                        sx = x
+                        for sp in layer:
+                            sw = sp["_w"]
+                            place(sp, sx, sy, sw, sh, out)
+                            sx += sw
                         sy += sh
                 else:
                     place(p, x, y, w, h, out)
