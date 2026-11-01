@@ -61,6 +61,13 @@ grafana:
   grafana.ini:
     users:
       default_theme: sapphiredusk
+    # 패널 플러그인(F2 이벤트 인프라) — 버전 고정, 비동기 설치. 차트 plugins: 는 동기(GF_PLUGINS_PREINSTALL_SYNC)라 grafana.com 이 안 되면
+    # Grafana 가 뜨지 않는다 → preinstall 은 받지 못해도 Grafana 는 뜨고 그 패널만 빈다. 플러그인 폴더가 emptyDir 라 Pod 가 뜰 때마다 받는다
+    # htmlgraphics 는 패널 안 JS 를 보는 사람 브라우저에서 실행한다. 받아들이는 근거: 대시보드는 Git(ConfigMap)으로만 바뀐다(UI 저장 없음,
+    # editable false) · 계정은 admin 하나(늘리면 Viewer 만) · 접속은 포트포워딩뿐 · JS 는 MR 리뷰를 거쳐서만 들어온다.
+    # frontend sandbox(enable_frontend_sandbox_for_plugins)는 켜지 않았다 — htmlgraphics 가 그 안에서 동작하는지 확인 전 (2026-11-01)
+    plugins:
+      preinstall: gapit-htmlgraphics-panel@2.2.3,grafana-polystat-panel@2.1.16
   # CloudWatch — 자격 증명은 Pod Identity(30-eks tetra-dev-pod-grafana, CloudWatchReadOnlyAccess). 기본 데이터 소스는 Prometheus 그대로 — isDefault 를 넣지 않는다
   additionalDataSources:
     - name: CloudWatch ap-northeast-2
