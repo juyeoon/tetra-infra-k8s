@@ -5,6 +5,7 @@
 #     다시 만든 결과 = 커밋 · 두 번 만들어도 같다 · 패널 id 중복 · gridPos(폭 24 안, 같은 줄 묶음 안에서 겹침)
 #     · 데이터 소스 허용 목록(grafana.DATASOURCE_UIDS) · 기본 패널만 · 패널마다 설명, 제목은 투명 패널 · strip 만 비울 수 있다
 #     · Canvas 가 읽는 필드 이름이 쿼리에 있다 · /d/<uid> 링크가 dashboards.yaml 에 있다 · 대시보드 uid = dashboards.yaml
+#     · 변수: 데이터 소스 허용 목록 안(데이터 소스 변수는 두지 않는다) · 쿼리 · 링크의 $변수 가 대시보드에 있다($__ 내장 제외)
 # 표준 라이브러리만, 시각 · 난수 없음
 import sys
 
@@ -15,10 +16,11 @@ import re  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)  # python -I 로 돌려도 같은 폴더 모듈을 읽는다
+import dash_event_graph  # noqa: E402
 import dash_platform  # noqa: E402
 import grafana  # noqa: E402
 
-DASHBOARDS = {"platform": dash_platform}  # 이름 → 모듈. json/<이름>.json = dashboards.yaml 의 source
+DASHBOARDS = {"platform": dash_platform, "event-graph": dash_event_graph}  # 이름 → 모듈. json/<이름>.json = dashboards.yaml 의 source
 OUT = os.path.join(HERE, "json")
 LIST = os.path.join(HERE, "..", "dashboards.yaml")
 
@@ -65,8 +67,61 @@ def canvas_fields(p):
     return sorted(used - known)
 
 
+VAR_REF = re.compile(r"\$\{([A-Za-z_]\w*)[^}]*\}|\[\[([A-Za-z_]\w*)[^\]]*\]\]|\$([A-Za-z_]\w*)")  # ${이름…} · [[이름]] · $이름
+
+
+def strings(o):
+    """o 안의 모든 글자 — dict 값 · list 항목(글자가 list 에 바로 들어 있어도)"""
+    if isinstance(o, str):
+        yield o
+    elif isinstance(o, dict):
+        for v in o.values():
+            yield from strings(v)
+    elif isinstance(o, list):
+        for v in o:
+            yield from strings(v)
+
+
+def var_refs(o):
+    """o 안 글자의 $변수 이름 — $__ 로 시작하는 내장($__rate_interval · ${__data.fields.x} 등) · $1 같은 정규식 묶음은 뺀다"""
+    found = set()
+    for s in strings(o):
+        for m in VAR_REF.finditer(s):
+            name = next(g for g in m.groups() if g)
+            if not name.startswith("__"):
+                found.add(name)
+    return found
+
+
+def check_variables(dash):
+    """변수 데이터 소스 허용 목록 · 데이터 소스 변수 없음 · 쿼리(targets · 변수 쿼리) · 링크의 $변수 가 대시보드에 있다"""
+    errs, names = [], set()
+    for v in (dash.get("templating") or {}).get("list") or []:
+        names.add(v.get("name"))
+        if v.get("type") == "datasource":
+            errs.append(f"변수 {v.get('name')}: 데이터 소스 변수 — 두지 않는다(데이터 소스 uid 고정)")
+        ds = v.get("datasource")
+        if ds is not None and (not isinstance(ds, dict) or ds.get("uid") not in grafana.DATASOURCE_UIDS):
+            errs.append(f"변수 {v.get('name')}: 데이터 소스 {ds!r} — 허용 목록 밖 ({', '.join(grafana.DATASOURCE_UIDS)})")
+    used = {}
+    for v in (dash.get("templating") or {}).get("list") or []:
+        for n in var_refs({k: v.get(k) for k in ("query", "definition")}):
+            used.setdefault(n, f"변수 {v.get('name')}")
+    for p in dash.get("panels", []):
+        for q in [p] + list(p.get("panels") or []):
+            where = f"{q.get('title') or q.get('type')} (id {q.get('id')})"
+            for n in var_refs([q.get("targets") or [], q.get("fieldConfig") or {}, (q.get("options") or {}).get("content", "")]):
+                used.setdefault(n, where)
+    for n in var_refs([lk.get("url", "") for lk in dash.get("links", [])]):
+        used.setdefault(n, "대시보드 링크")
+    for n, where in sorted(used.items()):
+        if n not in names:
+            errs.append(f"{where}: ${n} — 대시보드에 그 변수가 없다")
+    return errs
+
+
 def check(name, dash, by_source, uids):
-    errs = []
+    errs = check_variables(dash)
     src = f"tetra/json/{name}.json"
     if by_source.get(src) != dash.get("uid"):
         errs.append(f"uid {dash.get('uid')!r} 가 dashboards.yaml 의 {src} uid {by_source.get(src)!r} 와 다르다")

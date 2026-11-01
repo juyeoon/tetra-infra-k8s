@@ -86,3 +86,8 @@ dashboards:
     folder: Tetra
     source: tetra/json/platform.json
     uid: tetra-platform
+  - name: event-graph
+    kind: tetra
+    folder: Tetra
+    source: tetra/json/event-graph.json
+    uid: tetra-event-graph
