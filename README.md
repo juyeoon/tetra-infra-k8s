@@ -51,21 +51,30 @@ platform/grafana-dashboards/
 ├─ sources/           공개 대시보드 원본 JSON — 내려받은 그대로, 고치지 않는다
 ├─ tetra/             자체 대시보드 생성 스크립트(표준 라이브러리만)
 │  ├─ build.py        dash_*.py → json/<name>.json, --check
-│  ├─ grafana.py      공통 도우미: 데이터 소스 · 색 · 임계값 · 쿼리 · 패널 · 줄 배치
+│  ├─ grafana.py      공통 도우미: 데이터 소스 · 색 · 임계값 · 쿼리 · 패널 · 변수 · 줄 배치
+│  ├─ event_common.py  이벤트 대시보드 공통 조각(F1 · F2 · F3): 변수 테넌트 → 이벤트 → API · 선택자 · 쿼리 · 이벤트 목록 표
 │  ├─ dash_platform.py  Tetra / 플랫폼 (uid tetra-platform)
+│  ├─ dash_event_graph.py  Tetra / 이벤트 그래프 상세 (uid tetra-event-graph)
 │  └─ json/           생성된 대시보드 JSON — 손으로 고치지 않는다
 └─ manifests/         생성 파일(ConfigMap grafana-dashboard-<kind>-<name>, 키 <kind>-<name>.json) — 손으로 고치지 않는다
 ```
 
 - 공개 대시보드(`kind: ref`)는 버전을 고정하고 패널은 고치지 않는다. 바꿀 수 있는 것은 데이터 소스 · 변수(`vars`) · 메타 필드(id · uid · current)뿐 — `--check`가 원본과 비교해 그 밖이 바뀌면 실패한다. 데이터 소스 바꾸기(`${DS_*}`)와 새 변수 추가는 아직 스크립트에 없다 — 필요할 때 같이 고친다.
 - 자체 대시보드(`kind: tetra`)는 `tetra/dash_*.py`로만 고친다 → `tetra/build.py`가 `tetra/json/`을 만들고, 그 JSON이 목록의 `source`(url · version · license · sha256은 없어도 된다). 폴더는 `Tetra`.
-  - uid는 dash_*.py와 목록이 같아야 한다(gen-dashboards가 덮어쓰지 않고 비교만 한다). 변수는 두지 않고 데이터 소스 uid를 고정한다(prometheus · alertmanager · cloudwatch-seoul · cloudwatch-use1).
-  - 패널은 grafana.py 도우미로 만든다(기본 패널만, 패널마다 설명, 제목은 투명 패널(요약 칸 `tile`(Canvas) · `text_panel`)과 덧붙이는 한 줄 `strip`(카드 배경)만 비운다). 배치는 `line(높이, 패널…)` — 한 줄 폭 합 24 이하, 한 칸에 위아래로 쌓을 때 `stack(폭, (높이, 패널 또는 [패널…])…)`, 칸 여러 개를 cols 개씩 접을 때 `grid(cols, 높이, 패널…)`(예: 왼쪽 칸 3 × 2 + 오른쪽 경보), 줄 묶음은 `row(제목, [줄…], collapsed)`.
+  - uid는 dash_*.py와 목록이 같아야 한다(gen-dashboards가 덮어쓰지 않고 비교만 한다). 데이터 소스 uid를 고정한다(prometheus · alertmanager · cloudwatch-seoul · cloudwatch-use1) — 데이터 소스 변수는 두지 않는다. 변수는 `query_var` · `custom_var`로(값 목록은 쿼리 순서 그대로).
+  - 패널은 grafana.py 도우미로 만든다(기본 패널만, 패널마다 설명, 제목은 투명 패널(요약 칸 `tile`(Canvas) · `stat_tile` · `text_panel`)과 덧붙이는 한 줄 `strip`(카드 배경)만 비운다). 배치는 `line(높이, 패널…)` — 한 줄 폭 합 24 이하, 한 칸에 위아래로 쌓을 때 `stack(폭, (높이, 패널 또는 [패널…])…)`, 칸 여러 개를 cols 개씩 접을 때 `grid(cols, 높이, 패널…)`(예: 왼쪽 칸 3 × 2 + 오른쪽 경보), 줄 묶음은 `row(제목, [줄…], collapsed)`.
   - 화면에 보이는 문장(칸 보조 문구 · `2 / 2` 같은 글자)은 PromQL 글자 라벨로 만든다(`text_labels` · `kst_hhmm`) — 값은 그대로 두고 라벨만 붙인다.
   - CloudWatch 패널은 새로고침마다 요금이 든다(지표 1,000개당 약 $0.01) — 자주 안 보는 줄은 접어 둔다(접힌 줄은 펼칠 때만 쿼리).
-  - `python3 platform/grafana-dashboards/tetra/build.py --check` — 다시 만든 결과 = 커밋 · 두 번 만들어도 같음 · 패널 id · gridPos(폭 24 · 겹침) · 데이터 소스 허용 목록 · 기본 패널 · 설명 · 제목(투명 패널 · strip 만 비움) · Canvas 가 읽는 필드 이름이 쿼리에 있음 · `/d/<uid>` 링크가 목록에 있음 · uid
+  - 이벤트 대시보드 규칙(도우미 기본값 — F2 · F3 도 같다):
+    - 빈 상태: 시간 범위에 이벤트 데이터가 없으면 모든 패널이 같은 작은 회색 글자(`EMPTY`), 요약 칸은 회색 '–'. '수집 없음'은 이벤트는 있는데 수집이 안 된 경우만. CloudWatch 는 점이 없어도 빈 계열을 돌려줘 빈 축이 그려지므로 `drop_empty_series()` 변환을 붙인다. 히트맵은 빈 상태 글자를 바꿀 수 없다(Grafana 기본 No data).
+    - 요약 칸(`stat_tile`): 큰 값 = 범위 안 최대, 이름 줄 = '<이름> · 최대에 처음 닿은 시각 · 지금 <마지막 값>'(`peak_label`), 'N / 최대'는 `of_max`.
+    - 축: 자동. 기준 점선(threshold)까지 축을 늘리지 않는다(soft_max 가 기준 이상이면 생성 오류) — 기준값은 제목 · 범례 글자로. 횟수는 `count=True`(0부터 · 적어도 1 · 정수). 값이 모두 0이면 Grafana가 0~100을 그리므로 단위마다 작은 바닥값(`ZERO_FLOOR` — 0.01% · 1µs · 0.01/s, 요청 처리 시간 축은 `REQUEST_FLOOR` 1ms)까지만 — 단위가 없는 축은 바닥이 없으니 단위를 준다. 그림 높이 150px 이하면 y 눈금이 촘촘해진다 — 높이를 늘린다.
+    - 범례: Pod 별 계열(범례 `{{p}}`)은 숨기고 툴팁에만, 제목에 'Pod별'. 값이 커서 다른 선을 바닥에 붙이는 기준선은 `toggles=[…]` — 처음엔 숨기고 범례 '<이름> (눌러서 보기)'를 누르면 그린다.
+    - 맨 위 이벤트 목록은 이벤트를 고르는 보조 표, `event_common.event_list`(F2 · F3도 같은 표): 이벤트 · 상태(진행 중 · 끝남 배지) · 데이터 구간 · 최대 RPS · Pod(최대 Ready / KEDA 최대, 닿으면 주황 글자) — 숫자만, 열은 패널 폭을 똑같이 나눈다, 5줄 높이. 링크는 이벤트 칸에만, 지금 고른 이벤트 줄은 배경색. 시간 범위와 상관없이 앞뒤 14일(이벤트 링크는 절대 범위라 패널 상대 시간이 먹지 않는다). 데이터 구간 = 이벤트 시작 · 종료가 아니라 앱 지표가 있는 구간 — api 앱이 처음 뜬 · 마지막으로 수집된 시각(`first_seen` · `last_seen`, 서브쿼리 없이). 표 응답은 1초 안 — 열을 늘릴 때 다시 잰다.
+  - `python3 platform/grafana-dashboards/tetra/build.py --check` — 다시 만든 결과 = 커밋 · 두 번 만들어도 같음 · 패널 id · gridPos(폭 24 · 겹침) · 데이터 소스 허용 목록 · 기본 패널 · 설명 · 제목(투명 패널 · strip 만 비움) · Canvas 가 읽는 필드 이름이 쿼리에 있음 · `/d/<uid>` 링크가 목록에 있음 · uid · 변수의 데이터 소스가 허용 목록 안(데이터 소스 변수 없음) · 쿼리 · 링크의 `$변수`가 대시보드에 있음(`$__` 내장 제외)
   - 새 대시보드: `dash_<이름>.py`(build() 가 grafana.dashboard(...) 를 돌려준다) → build.py 의 DASHBOARDS 에 넣는다 → 목록에 `kind: tetra` 항목 → build.py → gen-dashboards.py. 모듈 이름을 `platform` 처럼 표준 라이브러리와 같게 짓지 않는다.
 - 링크 · 경보는 대시보드 uid로 건다. 폴더 uid는 Grafana가 뜰 때마다 새로 만들어진다.
+- 이벤트 그래프 상세로 바로 가는 링크(Console · 알림 등): `/d/tetra-event-graph?var-tenant=<tenant_id>&var-event=<event_id>&from=<epoch ms>&to=<epoch ms>` — 실시간으로 볼 때는 `&refresh=30s`를 붙인다(기본은 새로고침 꺼짐). 대시보드 안에서는 맨 위 이벤트 목록의 이벤트 번호를 누르면 그 이벤트 구간(앞뒤 5분)으로 간다.
 - 폴더는 `/`로 두 단계까지(`참고/Kubernetes`) — 깊이 한도를 넘으면 Grafana가 그 회차의 대시보드 읽기를 통째로 멈춘다. kube-prometheus-stack 기본 대시보드의 폴더는 `platform/kube-prometheus-stack/values.yaml`의 `grafana.sidecar.dashboards.annotations`.
 - 대시보드를 추가 · 삭제 · 폴더 이동해도 Grafana는 다시 뜨지 않는다(사이드카가 바로 반영). 비게 된 폴더는 Grafana가 다음에 뜰 때까지 남는다.
 - 생성 · 검사(저장소 루트, Python 3 표준 라이브러리만) — Tetra 를 고쳤으면 `tetra/build.py` 먼저:
