@@ -76,7 +76,7 @@
         "type": "custom",
         "name": "api",
         "label": "API",
-        "description": "③ API별 RPS · ④ API별 p95 를 거른다",
+        "description": "③ API별 요청량 · ④ API별 p95 를 거른다",
         "query": "전체 : .*,번호표 : .*/ticket,발급 : .*/coupons/claim,커서 : .*/queue/cursor,세션 : .*/session,쿠폰 목록 : .*/coupons",
         "current": {
           "text": "전체",
@@ -159,7 +159,7 @@
       "tags": []
     },
     {
-      "title": "Kubernetes / Pods (이 테넌트)",
+      "title": "Kubernetes / Pods · 이 테넌트",
       "type": "link",
       "url": "/d/k8s_views_pods?var-namespace=tenant-$tenant",
       "icon": "dashboard",
@@ -173,41 +173,15 @@
   ],
   "panels": [
     {
-      "type": "text",
-      "id": 1,
-      "title": "",
-      "description": "이 대시보드가 답하는 질문 — 줄 제목 뒤는 그 줄을 읽는 법, 패널마다 (i) 에 한 줄 해석",
-      "gridPos": {
-        "h": 2,
-        "w": 24,
-        "x": 0,
-        "y": 0
-      },
-      "transparent": true,
-      "fieldConfig": {
-        "defaults": {},
-        "overrides": []
-      },
-      "options": {
-        "mode": "markdown",
-        "content": "그래프 상세 — 인프라 운영팀이 이벤트 하나의 지표를 넓게 훑어보는 화면. 서비스 숫자(재고 · 발급 결과)는 Console OPS-05. 이벤트는 아래 목록의 줄을 누르거나 위 테넌트 · 이벤트에서 고른다(14일 안).",
-        "code": {
-          "language": "plaintext",
-          "showLineNumbers": false,
-          "showMiniMap": false
-        }
-      }
-    },
-    {
       "type": "table",
-      "id": 2,
-      "title": "이벤트 목록 — 번호를 누르면 그 구간으로",
-      "description": "보존 기간(14일) 안 이벤트(모든 테넌트, 최근이 위). 데이터 구간 = 이벤트 시작 · 종료가 아니라 앱 지표가 있는 구간(api 앱이 처음 뜬 시각 – 마지막으로 수집된 시각 · 길이). 상태 = 마지막 데이터가 2분 안이면 진행 중. 최대 RPS = ① RPS 칸과 같은 식의 14일 최대, Pod = 최대 Ready / KEDA 최대 Pod(닿으면 주황). 지금 고른 이벤트 줄은 배경색. 이벤트 번호를 누르면 그 이벤트 구간(앞뒤 5분)과 테넌트 · 이벤트 변수로 다시 연다",
+      "id": 1,
+      "title": "이벤트 목록",
+      "description": "보존 기간(14일) 안 이벤트(모든 테넌트, 최근이 위). 데이터 구간 = 이벤트 시작 · 종료가 아니라 앱 지표가 있는 구간(api 앱이 처음 뜬 시각 – 마지막으로 수집된 시각 · 길이). 상태 = 마지막 데이터가 2분 안이면 진행 중. 최대 요청량 = ① 요청량 칸과 같은 식의 14일 최대(req/s), Ready Pod = 최대 Ready / KEDA 최대 Pod(닿으면 주황). 지금 고른 이벤트 줄은 배경색. 이벤트 번호를 누르면 그 이벤트 구간(앞뒤 5분)과 테넌트 · 이벤트 변수로 다시 연다",
       "gridPos": {
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 2
+        "y": 0
       },
       "datasource": {
         "type": "prometheus",
@@ -458,7 +432,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "최대 RPS"
+              "options": "최대 요청량"
             },
             "properties": [
               {
@@ -470,7 +444,7 @@
                       "match": "null+nan",
                       "result": {
                         "text": "–",
-                        "color": "#8e8e8e",
+                        "color": "#bcccdd",
                         "index": 0
                       }
                     }
@@ -486,7 +460,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Pod"
+              "options": "Ready Pod"
             },
             "properties": [
               {
@@ -607,8 +581,8 @@
               "ev": "이벤트",
               "state": "상태",
               "span": "데이터 구간",
-              "Value #C": "최대 RPS",
-              "Value #D": "Pod"
+              "Value #C": "최대 요청량",
+              "Value #D": "Ready Pod"
             },
             "indexByName": {
               "ev": 0,
@@ -623,27 +597,27 @@
     },
     {
       "type": "row",
-      "title": "① 요약 — 선택한 범위의 최대 · 이름 줄은 최대에 처음 닿은 시각과 지금 값 · 색 기준은 OPS-05 와 같은 숫자",
-      "id": 3,
+      "title": "① 요약",
+      "id": 2,
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 10
+        "y": 8
       },
       "panels": []
     },
     {
       "type": "stat",
-      "id": 4,
+      "id": 3,
       "title": "",
-      "description": "초당 요청(health · actuator 제외, rate 1m — Console 과 같다). 큰 값 = 시간 범위 안 최대(색도 최대 기준). 이름 줄 = 최대에 처음 닿은 시각(한국) · 지금 = 범위 안 마지막 값",
+      "description": "요청량 = 초당 요청(req/s, health · actuator 제외, rate 1m — Console 과 같다). 색 기준은 OPS-05 와 같은 숫자. 큰 값 = 시간 범위 안 최대(색도 최대 기준). 이름 줄 = 최대에 처음 닿은 시각(한국) · 지금 = 범위 안 마지막 값",
       "gridPos": {
         "h": 4,
         "w": 3,
         "x": 0,
-        "y": 11
+        "y": 9
       },
       "datasource": {
         "type": "prometheus",
@@ -656,7 +630,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(label_replace(label_replace(label_replace((((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0)) * on() group_left(pk) count_values (\"pk\", ((round(max_over_time(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0)[$__range:15s] @ end())) and on() (max_over_time(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0)[$__range:15s] @ end()) >= 10)) or on() round(max_over_time(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0)[$__range:15s] @ end()), 0.01))) * on() group_left(now) count_values (\"now\", ((round(last_over_time(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0)[$__range:15s] @ end())) and on() (last_over_time(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0)[$__range:15s] @ end()) >= 10)) or on() round(last_over_time(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0)[$__range:15s] @ end()), 0.01))) * on() group_left(hh) count_values (\"hh\", (hour((2e9 - max_over_time(((round(log2(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0) > 0) * 1000) + 100000) * 1e10 + (2e9 - timestamp(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0) > 0)))[$__range:15s] @ end()) % 1e10) + 32400) or on() vector(0))) * on() group_left(mm) count_values (\"mm\", (minute((2e9 - max_over_time(((round(log2(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0) > 0) * 1000) + 100000) * 1e10 + (2e9 - timestamp(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0) > 0)))[$__range:15s] @ end()) % 1e10) + 32400) or on() vector(0))), \"hh\", \"0${1}\", \"hh\", \"([0-9])\"), \"mm\", \"0${1}\", \"mm\", \"([0-9])\"), \"now\", \"${1},${2}${3}\", \"now\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"now\", \"${1},${2}${3}\", \"now\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"name_src\", \";\", \"pk\", \"now\", \"hh\", \"mm\"), \"name\", \"RPS · ${3}:${4} · 지\\u2060금\\u00a0${2}\", \"name_src\", \"(.*);(.*);(.*);(.*)\"), \"name\", \"RPS · 지\\u2060금\\u00a0${1}\", \"name_src\", \"0;(.*);.*;.*\"), \"pk\", \"\", \"\", \"\"), \"now\", \"\", \"\", \"\"), \"hh\", \"\", \"\", \"\"), \"mm\", \"\", \"\", \"\"), \"name_src\", \"\", \"\", \"\") or on() label_replace(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0), \"name\", \"RPS\", \"\", \"\") or on() (label_replace(vector(NaN), \"name\", \"RPS\", \"\", \"\") unless on() count_over_time(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0)[$__range:15s] @ end()))",
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(label_replace(label_replace(label_replace((((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0)) * on() group_left(pk) count_values (\"pk\", ((round(max_over_time(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0)[$__range:15s] @ end())) and on() (max_over_time(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0)[$__range:15s] @ end()) >= 10)) or on() round(max_over_time(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0)[$__range:15s] @ end()), 0.01))) * on() group_left(now) count_values (\"now\", ((round(last_over_time(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0)[$__range:15s] @ end())) and on() (last_over_time(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0)[$__range:15s] @ end()) >= 10)) or on() round(last_over_time(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0)[$__range:15s] @ end()), 0.01))) * on() group_left(hh) count_values (\"hh\", (hour((2e9 - max_over_time(((round(log2(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0) > 0) * 1000) + 100000) * 1e10 + (2e9 - timestamp(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0) > 0)))[$__range:15s] @ end()) % 1e10) + 32400) or on() vector(0))) * on() group_left(mm) count_values (\"mm\", (minute((2e9 - max_over_time(((round(log2(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0) > 0) * 1000) + 100000) * 1e10 + (2e9 - timestamp(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0) > 0)))[$__range:15s] @ end()) % 1e10) + 32400) or on() vector(0))), \"hh\", \"0${1}\", \"hh\", \"([0-9])\"), \"mm\", \"0${1}\", \"mm\", \"([0-9])\"), \"now\", \"${1},${2}${3}\", \"now\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"now\", \"${1},${2}${3}\", \"now\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"name_src\", \";\", \"pk\", \"now\", \"hh\", \"mm\"), \"name\", \"요청량 · ${3}:${4} · 지\\u2060금\\u00a0${2}\", \"name_src\", \"(.*);(.*);(.*);(.*)\"), \"name\", \"요청량 · 지\\u2060금\\u00a0${1}\", \"name_src\", \"0;(.*);.*;.*\"), \"pk\", \"\", \"\", \"\"), \"now\", \"\", \"\", \"\"), \"hh\", \"\", \"\", \"\"), \"mm\", \"\", \"\", \"\"), \"name_src\", \"\", \"\", \"\") or on() label_replace(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0), \"name\", \"요청량\", \"\", \"\") or on() (label_replace(vector(NaN), \"name\", \"요청량\", \"\", \"\") unless on() count_over_time(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0)[$__range:15s] @ end()))",
           "legendFormat": "{{name}}",
           "instant": false,
           "range": true,
@@ -688,7 +662,7 @@
                 "match": "null+nan",
                 "result": {
                   "text": "–",
-                  "color": "#5a5a5a",
+                  "color": "panel-bg",
                   "index": 0
                 }
               }
@@ -721,14 +695,14 @@
     },
     {
       "type": "stat",
-      "id": 5,
+      "id": 4,
       "title": "",
       "description": "5xx ÷ 전체 요청(health · actuator 제외, 1m). 주의 1% · 위험 2%(Console OPS-05 와 같다). 앱은 있는데 요청이 없으면 이름 줄에 '요청 없음'. 큰 값 = 시간 범위 안 최대(색도 최대 기준). 이름 줄 = 최대에 처음 닿은 시각(한국) · 지금 = 범위 안 마지막 값",
       "gridPos": {
         "h": 4,
         "w": 3,
         "x": 3,
-        "y": 11
+        "y": 9
       },
       "datasource": {
         "type": "prometheus",
@@ -783,7 +757,7 @@
                 "match": "null+nan",
                 "result": {
                   "text": "–",
-                  "color": "#5a5a5a",
+                  "color": "panel-bg",
                   "index": 0
                 }
               }
@@ -816,14 +790,14 @@
     },
     {
       "type": "stat",
-      "id": 6,
+      "id": 5,
       "title": "",
       "description": "발급(/coupons/claim) p95, 창 1m — 새로 생긴 버킷 시리즈도 센다(Console 과 같다). 주의 500ms · 위험 2초. 발급 요청이 없으면 이름 줄에 '요청 없음'. 큰 값 = 시간 범위 안 최대(색도 최대 기준). 이름 줄 = 최대에 처음 닿은 시각(한국) · 지금 = 범위 안 마지막 값",
       "gridPos": {
         "h": 4,
         "w": 3,
         "x": 6,
-        "y": 11
+        "y": 9
       },
       "datasource": {
         "type": "prometheus",
@@ -878,7 +852,7 @@
                 "match": "null+nan",
                 "result": {
                   "text": "–",
-                  "color": "#5a5a5a",
+                  "color": "panel-bg",
                   "index": 0
                 }
               }
@@ -911,14 +885,14 @@
     },
     {
       "type": "stat",
-      "id": 7,
+      "id": 6,
       "title": "",
       "description": "api Ready Pod 수 — 큰 값 = 범위 안 최대 / KEDA 최대 Pod(HPA max). 최대와 같으면 주황(Console 주의 'Pod 최대'). 이름 줄 = 최대에 처음 닿은 시각(한국) · 지금 = 범위 안 마지막 Ready",
       "gridPos": {
         "h": 4,
         "w": 3,
         "x": 9,
-        "y": 11
+        "y": 9
       },
       "datasource": {
         "type": "prometheus",
@@ -931,7 +905,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(label_replace(label_replace(label_replace((((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) >= 0)) * on() group_left(pk) count_values (\"pk\", round(max_over_time(((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) >= 0)[$__range:15s] @ end()))) * on() group_left(now) count_values (\"now\", round(last_over_time(((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) >= 0)[$__range:15s] @ end()))) * on() group_left(hh) count_values (\"hh\", (hour((2e9 - max_over_time(((round(log2(((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) >= 0) > 0) * 1000) + 100000) * 1e10 + (2e9 - timestamp(((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) >= 0) > 0)))[$__range:15s] @ end()) % 1e10) + 32400) or on() vector(0))) * on() group_left(mm) count_values (\"mm\", (minute((2e9 - max_over_time(((round(log2(((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) >= 0) > 0) * 1000) + 100000) * 1e10 + (2e9 - timestamp(((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) >= 0) > 0)))[$__range:15s] @ end()) % 1e10) + 32400) or on() vector(0))), \"hh\", \"0${1}\", \"hh\", \"([0-9])\"), \"mm\", \"0${1}\", \"mm\", \"([0-9])\"), \"now\", \"${1},${2}${3}\", \"now\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"now\", \"${1},${2}${3}\", \"now\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"name_src\", \";\", \"pk\", \"now\", \"hh\", \"mm\"), \"name\", \"Pod Ready · ${3}:${4} · 지\\u2060금\\u00a0${2}\", \"name_src\", \"(.*);(.*);(.*);(.*)\"), \"name\", \"Pod Ready · 지\\u2060금\\u00a0${1}\", \"name_src\", \"0;(.*);.*;.*\"), \"pk\", \"\", \"\", \"\"), \"now\", \"\", \"\", \"\"), \"hh\", \"\", \"\", \"\"), \"mm\", \"\", \"\", \"\"), \"name_src\", \"\", \"\", \"\") or on() label_replace(((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) >= 0), \"name\", \"Pod Ready\", \"\", \"\") or on() (label_replace(vector(NaN), \"name\", \"Pod Ready\", \"\", \"\") unless on() count_over_time(((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) >= 0)[$__range:15s] @ end()))",
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(label_replace(label_replace(label_replace((((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) >= 0)) * on() group_left(pk) count_values (\"pk\", round(max_over_time(((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) >= 0)[$__range:15s] @ end()))) * on() group_left(now) count_values (\"now\", round(last_over_time(((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) >= 0)[$__range:15s] @ end()))) * on() group_left(hh) count_values (\"hh\", (hour((2e9 - max_over_time(((round(log2(((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) >= 0) > 0) * 1000) + 100000) * 1e10 + (2e9 - timestamp(((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) >= 0) > 0)))[$__range:15s] @ end()) % 1e10) + 32400) or on() vector(0))) * on() group_left(mm) count_values (\"mm\", (minute((2e9 - max_over_time(((round(log2(((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) >= 0) > 0) * 1000) + 100000) * 1e10 + (2e9 - timestamp(((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) >= 0) > 0)))[$__range:15s] @ end()) % 1e10) + 32400) or on() vector(0))), \"hh\", \"0${1}\", \"hh\", \"([0-9])\"), \"mm\", \"0${1}\", \"mm\", \"([0-9])\"), \"now\", \"${1},${2}${3}\", \"now\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"now\", \"${1},${2}${3}\", \"now\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"name_src\", \";\", \"pk\", \"now\", \"hh\", \"mm\"), \"name\", \"Ready Pod · ${3}:${4} · 지\\u2060금\\u00a0${2}\", \"name_src\", \"(.*);(.*);(.*);(.*)\"), \"name\", \"Ready Pod · 지\\u2060금\\u00a0${1}\", \"name_src\", \"0;(.*);.*;.*\"), \"pk\", \"\", \"\", \"\"), \"now\", \"\", \"\", \"\"), \"hh\", \"\", \"\", \"\"), \"mm\", \"\", \"\", \"\"), \"name_src\", \"\", \"\", \"\") or on() label_replace(((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) >= 0), \"name\", \"Ready Pod\", \"\", \"\") or on() (label_replace(vector(NaN), \"name\", \"Ready Pod\", \"\", \"\") unless on() count_over_time(((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) >= 0)[$__range:15s] @ end()))",
           "legendFormat": "{{name}}",
           "instant": false,
           "range": true,
@@ -982,7 +956,7 @@
                 "match": "null+nan",
                 "result": {
                   "text": "–",
-                  "color": "#5a5a5a",
+                  "color": "panel-bg",
                   "index": 0
                 }
               }
@@ -1035,14 +1009,14 @@
     },
     {
       "type": "stat",
-      "id": 8,
+      "id": 7,
       "title": "",
       "description": "CPU 스로틀 = limit 때문에 멈춘 주기 비율, 가장 높은 Pod(1m). 50% 넘으면 빨강 — PoC R3 포화 기준. 큰 값 = 시간 범위 안 최대(색도 최대 기준). 이름 줄 = 최대에 처음 닿은 시각(한국) · 지금 = 범위 안 마지막 값",
       "gridPos": {
         "h": 4,
         "w": 3,
         "x": 12,
-        "y": 11
+        "y": 9
       },
       "datasource": {
         "type": "prometheus",
@@ -1093,7 +1067,7 @@
                 "match": "null+nan",
                 "result": {
                   "text": "–",
-                  "color": "#5a5a5a",
+                  "color": "panel-bg",
                   "index": 0
                 }
               }
@@ -1126,14 +1100,14 @@
     },
     {
       "type": "stat",
-      "id": 9,
+      "id": 8,
       "title": "",
       "description": "app 풀 노드 수 — 클러스터 전체(다른 이벤트 Pod 도 같은 풀), 범위에 이 이벤트가 있을 때만. 노드가 뜨는 데 걸린 시간은 ⑥ Pod 기동 분포의 '새 노드 대기'. 큰 값 = 시간 범위 안 최대(색도 최대 기준). 이름 줄 = 최대에 처음 닿은 시각(한국) · 지금 = 범위 안 마지막 값",
       "gridPos": {
         "h": 4,
         "w": 3,
         "x": 15,
-        "y": 11
+        "y": 9
       },
       "datasource": {
         "type": "prometheus",
@@ -1179,7 +1153,7 @@
                 "match": "null+nan",
                 "result": {
                   "text": "–",
-                  "color": "#5a5a5a",
+                  "color": "panel-bg",
                   "index": 0
                 }
               }
@@ -1212,14 +1186,14 @@
     },
     {
       "type": "stat",
-      "id": 10,
+      "id": 9,
       "title": "",
       "description": "접속 중 세션(tetra_event_sessions_active). 큰 값 = 시간 범위 안 최대(색도 최대 기준). 이름 줄 = 최대에 처음 닿은 시각(한국) · 지금 = 범위 안 마지막 값",
       "gridPos": {
         "h": 4,
         "w": 3,
         "x": 18,
-        "y": 11
+        "y": 9
       },
       "datasource": {
         "type": "prometheus",
@@ -1265,7 +1239,7 @@
                 "match": "null+nan",
                 "result": {
                   "text": "–",
-                  "color": "#5a5a5a",
+                  "color": "panel-bg",
                   "index": 0
                 }
               }
@@ -1298,14 +1272,14 @@
     },
     {
       "type": "stat",
-      "id": 11,
+      "id": 10,
       "title": "",
       "description": "Redis used_memory ÷ maxmemory(noeviction — 차면 쓰기 오류, maxmemory 는 ⑦ 메모리 범례). 80% 이상 주의(Console 과 같다). 이벤트는 있는데 redis-exporter 가 없으면(10-28 전 이벤트) 이름 줄에 '수집 없음'. 큰 값 = 시간 범위 안 최대(색도 최대 기준). 이름 줄 = 최대에 처음 닿은 시각(한국) · 지금 = 범위 안 마지막 값",
       "gridPos": {
         "h": 4,
         "w": 3,
         "x": 21,
-        "y": 11
+        "y": 9
       },
       "datasource": {
         "type": "prometheus",
@@ -1356,7 +1330,7 @@
                 "match": "null+nan",
                 "result": {
                   "text": "–",
-                  "color": "#5a5a5a",
+                  "color": "panel-bg",
                   "index": 0
                 }
               }
@@ -1389,27 +1363,27 @@
     },
     {
       "type": "row",
-      "title": "② 대응 스토리 — 부하가 오르는 동안 처리량이 따라가고, p95 는 기준 아래, Pod 는 늘어나는가",
-      "id": 12,
+      "title": "② 요청량 · 발급 p95 · 앞단 5xx",
+      "id": 11,
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 15
+        "y": 13
       },
       "panels": []
     },
     {
       "type": "timeseries",
-      "id": 13,
-      "title": "부하 · 처리량 · 발급 p95",
-      "description": "처리량 = 초당 요청(health · actuator 제외, 왼쪽 축). 발급 p95 = 오른쪽 축, 점선 = 주의 500ms · 위험 2초. Pod 수는 ⑥ 확장 타임라인 — 처리량이 오르는데 p95 가 점선 아래면 '받아 내는 중'",
+      "id": 12,
+      "title": "요청량 · 발급 p95 · 기준 500ms",
+      "description": "요청량 = 초당 요청(req/s, health · actuator 제외, 왼쪽 축). 발급 p95 = 오른쪽 축, 점선 = 주의 500ms · 위험 2초. Pod 수는 ⑥ 확장 타임라인 — 요청량이 오르는데 p95 가 점선 아래면 '받아 내는 중'",
       "gridPos": {
         "h": 9,
         "w": 16,
         "x": 0,
-        "y": 16
+        "y": 14
       },
       "datasource": {
         "type": "prometheus",
@@ -1423,7 +1397,7 @@
           },
           "editorMode": "code",
           "expr": "sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[$__rate_interval])) or on() 0 * max(up{job=\"issuance-$event\"})",
-          "legendFormat": "처리량 (req/s)",
+          "legendFormat": "요청량",
           "instant": false,
           "range": true,
           "format": "time_series",
@@ -1436,7 +1410,7 @@
           },
           "editorMode": "code",
           "expr": "histogram_quantile(0.95, sum by (le) ((increase(http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"}[$__rate_interval]) unless (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset $__rate_interval)) or (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset $__rate_interval)))",
-          "legendFormat": "발급 p95 (오른쪽 축 · 기준 500ms)",
+          "legendFormat": "발급 p95",
           "instant": false,
           "range": true,
           "format": "time_series",
@@ -1469,7 +1443,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "처리량 (req/s)"
+              "options": "요청량"
             },
             "properties": [
               {
@@ -1488,7 +1462,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "발급 p95 (오른쪽 축 · 기준 500ms)"
+              "options": "발급 p95"
             },
             "properties": [
               {
@@ -1559,14 +1533,14 @@
     },
     {
       "type": "timeseries",
-      "id": 14,
-      "title": "앞단 에러 — ALB · CloudFront 가 만든 5xx",
-      "description": "ALB 5xx = 발급 ALB 가 직접 만든 5xx(대상이 없거나 응답 없음, 1분 합 — 없으면 선이 없다). CloudFront 5xx = 배포 전체 5xx 비율(오른쪽 축 %, 요청이 있던 분만). 둘 다 모든 테넌트 합 — 이벤트로 나눌 차원이 없다. 튀면 앱에 닿기 전에 실패한 것(Pod Ready 에서 빠질 때 등). CloudWatch 1분",
+      "id": 13,
+      "title": "앞단 5xx · ALB · CloudFront (공용)",
+      "description": "ALB 5xx = 발급 ALB 가 직접 만든 5xx(대상이 없거나 응답 없음, 1분 합 — 없으면 선이 없다). CloudFront 5xx 비율 = 배포 전체 5xx 비율(오른쪽 축 %, 요청이 있던 분만). 둘 다 모든 테넌트 합 — 이벤트로 나눌 차원이 없다. 튀면 앱에 닿기 전에 실패한 것(Pod 가 Ready 에서 빠질 때 등). CloudWatch 1분",
       "gridPos": {
         "h": 9,
         "w": 8,
         "x": 16,
-        "y": 16
+        "y": 14
       },
       "datasource": {
         "type": "datasource",
@@ -1614,7 +1588,7 @@
           "period": "60",
           "matchExact": true,
           "expression": "",
-          "label": "CloudFront 5xx %",
+          "label": "CloudFront 5xx 비율",
           "metricQueryType": 0,
           "metricEditorMode": 0,
           "sqlExpression": "",
@@ -1670,7 +1644,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "CloudFront 5xx %"
+              "options": "CloudFront 5xx 비율"
             },
             "properties": [
               {
@@ -1764,27 +1738,27 @@
     },
     {
       "type": "row",
-      "title": "③ 트래픽 — uri!~\"/actuator.*|/api/issuance/health\" · 필터에서 거절된 요청(uri=UNKNOWN)은 남긴다",
-      "id": 15,
+      "title": "③ 트래픽",
+      "id": 14,
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 25
+        "y": 23
       },
       "panels": []
     },
     {
       "type": "timeseries",
-      "id": 16,
-      "title": "API별 RPS",
-      "description": "uri 별 초당 요청(위 API 변수로 거른다). 커서는 CloudFront 1초 캐시를 지나 앱까지 온 요청만 보인다 — 엣지에서 막은 양은 ⑧ CloudFront 요청 수와 비교",
+      "id": 15,
+      "title": "API별 요청량",
+      "description": "uri 별 초당 요청(req/s, 위 API 변수로 거른다). uri!~\"/actuator.*|/api/issuance/health\" — 필터에서 거절된 요청(uri=UNKNOWN)은 남긴다. 커서는 CloudFront 1초 캐시를 지나 앱까지 온 요청만 보인다 — 엣지에서 막은 양은 ⑧ CloudFront 요청 수와 비교",
       "gridPos": {
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 26
+        "y": 24
       },
       "datasource": {
         "type": "prometheus",
@@ -1920,14 +1894,14 @@
     },
     {
       "type": "timeseries",
-      "id": 17,
-      "title": "입장 — 실제 입장 속도 · 입장 허용(커서 전진)",
-      "description": "실제 입장 = min(서빙 커서, 번호표 끝)의 기울기(명/s, 번호표를 받고 떠난 사람도 든다). 입장 허용 = 서빙 커서 기울기(번호/s) — 커서는 번호표 끝보다 앞설 수 있다. 대기 = 번호표 끝 − 커서(0 하한, 오른쪽 축). 창 = max(1분, 간격) — Console 입장 그래프와 같은 식",
+      "id": 16,
+      "title": "입장 속도 · 입장 허용 · 대기",
+      "description": "실제 입장 = min(서빙 커서, 번호표 끝)의 기울기(명/s, 번호표를 받고 떠난 사람도 든다). 입장 허용 = 서빙 커서 전진 기울기(번호/s) — 커서는 번호표 끝보다 앞설 수 있다. 대기 = 번호표 끝 − 커서(명, 0 하한, 오른쪽 축). 창 = max(1분, 간격) — Console 입장 그래프와 같은 식",
       "gridPos": {
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 26
+        "y": 24
       },
       "datasource": {
         "type": "prometheus",
@@ -1941,7 +1915,7 @@
           },
           "editorMode": "code",
           "expr": "deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[$__interval:15s])",
-          "legendFormat": "실제 입장 (명/s)",
+          "legendFormat": "실제 입장",
           "instant": false,
           "range": true,
           "format": "time_series",
@@ -1955,7 +1929,7 @@
           },
           "editorMode": "code",
           "expr": "max(deriv(tetra_event_cursor{event_id=\"$event\"}[$__interval]))",
-          "legendFormat": "입장 허용 = 커서 전진 (번호/s)",
+          "legendFormat": "입장 허용",
           "instant": false,
           "range": true,
           "format": "time_series",
@@ -1969,7 +1943,7 @@
           },
           "editorMode": "code",
           "expr": "clamp_min(max(tetra_event_ticket_last{event_id=\"$event\"}) - max(tetra_event_cursor{event_id=\"$event\"}), 0)",
-          "legendFormat": "대기 (명, 오른쪽 축)",
+          "legendFormat": "대기",
           "instant": false,
           "range": true,
           "format": "time_series",
@@ -2003,7 +1977,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "실제 입장 (명/s)"
+              "options": "실제 입장"
             },
             "properties": [
               {
@@ -2022,7 +1996,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "입장 허용 = 커서 전진 (번호/s)"
+              "options": "입장 허용"
             },
             "properties": [
               {
@@ -2051,7 +2025,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "대기 (명, 오른쪽 축)"
+              "options": "대기"
             },
             "properties": [
               {
@@ -2104,14 +2078,14 @@
     },
     {
       "type": "timeseries",
-      "id": 18,
-      "title": "상태 코드별 누적 (4xx · 5xx)",
+      "id": 17,
+      "title": "상태 코드별 4xx · 5xx 누적",
       "description": "이벤트 시작부터의 누적 건수(_count 그대로, 끝난 Pod 는 마지막 값) — 드문 409 · 5xx 도 첫 건부터 보인다(rate 는 첫 건을 놓친다). 401·403 = 세션 · 토큰, 409 = 시작 전 · 이미 발급, 그 밖의 4xx 는 코드 그대로. 한 건도 없으면 회색 0 선 '4xx · 5xx 없음'",
       "gridPos": {
         "h": 6,
         "w": 8,
         "x": 16,
-        "y": 26
+        "y": 24
       },
       "datasource": {
         "type": "prometheus",
@@ -2124,7 +2098,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (grp) (label_replace(label_replace(label_replace(label_replace(last_over_time(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\",status=~\"4..|5..\"}[$__range]), \"grp\", \"$1\", \"status\", \"(.*)\"), \"grp\", \"401·403 세션·토큰\", \"status\", \"401|403\"), \"grp\", \"409 시작 전·이미 발급\", \"status\", \"409\"), \"grp\", \"5xx\", \"status\", \"5..\")) or (label_replace(0 * max(up{job=\"issuance-$event\"}), \"grp\", \"4xx · 5xx 없음\", \"\", \"\") unless on() sum(last_over_time(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\",status=~\"4..|5..\"}[$__range] @ end())))",
+          "expr": "sum by (grp) (label_replace(label_replace(label_replace(label_replace(last_over_time(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\",status=~\"4..|5..\"}[$__range]), \"grp\", \"$1\", \"status\", \"(.*)\"), \"grp\", \"401 · 403 세션 · 토큰\", \"status\", \"401|403\"), \"grp\", \"409 시작 전 · 이미 발급\", \"status\", \"409\"), \"grp\", \"5xx\", \"status\", \"5..\")) or (label_replace(0 * max(up{job=\"issuance-$event\"}), \"grp\", \"4xx · 5xx 없음\", \"\", \"\") unless on() sum(last_over_time(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\",status=~\"4..|5..\"}[$__range] @ end())))",
           "legendFormat": "{{grp}}",
           "instant": false,
           "range": true,
@@ -2159,7 +2133,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "401·403 세션·토큰"
+              "options": "401 · 403 세션 · 토큰"
             },
             "properties": [
               {
@@ -2174,7 +2148,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "409 시작 전·이미 발급"
+              "options": "409 시작 전 · 이미 발급"
             },
             "properties": [
               {
@@ -2237,14 +2211,14 @@
     },
     {
       "type": "stat",
-      "id": 19,
+      "id": 18,
       "title": "",
       "description": "시간 범위 끝까지의 누적 합계 — 4xx · 5xx 하나라도 있으면 주황 · 빨강",
       "gridPos": {
         "h": 2,
         "w": 8,
         "x": 16,
-        "y": 32
+        "y": 30
       },
       "datasource": {
         "type": "prometheus",
@@ -2258,7 +2232,7 @@
           },
           "editorMode": "code",
           "expr": "sum(last_over_time(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\",status=~\"4..\"}[$__range])) or on() 0 * max(last_over_time(up{job=\"issuance-$event\"}[$__range]))",
-          "legendFormat": "합계 4xx",
+          "legendFormat": "4xx 합계",
           "instant": true,
           "range": false,
           "format": "time_series",
@@ -2271,7 +2245,7 @@
           },
           "editorMode": "code",
           "expr": "sum(last_over_time(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\",status=~\"5..\"}[$__range])) or on() 0 * max(last_over_time(up{job=\"issuance-$event\"}[$__range]))",
-          "legendFormat": "5xx",
+          "legendFormat": "5xx 합계",
           "instant": true,
           "range": false,
           "format": "time_series",
@@ -2301,7 +2275,7 @@
                 "match": "null+nan",
                 "result": {
                   "text": "이 구간에 이벤트 데이터 없음",
-                  "color": "#8e8e8e",
+                  "color": "#bcccdd",
                   "index": 0
                 }
               }
@@ -2312,7 +2286,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "합계 4xx"
+              "options": "4xx 합계"
             },
             "properties": [
               {
@@ -2336,7 +2310,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "5xx"
+              "options": "5xx 합계"
             },
             "properties": [
               {
@@ -2382,27 +2356,27 @@
     },
     {
       "type": "row",
-      "title": "④ 지연 — 창은 rate_interval · 그 구간에 새로 생긴 버킷도 센다(Console 과 같다)",
-      "id": 20,
+      "title": "④ 지연",
+      "id": 19,
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 34
+        "y": 32
       },
       "panels": []
     },
     {
       "type": "timeseries",
-      "id": 21,
+      "id": 20,
       "title": "API별 p95 · p99 · 기준 500ms",
       "description": "uri 별 p95(위 API 변수로 거른다)와 발급 p99. 점선 = 주의 500ms · 위험 2초(Console). 창 = rate_interval, 구간에 새로 생긴 버킷 시리즈도 센다 — 첫 요청이 한 수집(15초) 안에 몰려도 빈칸이 되지 않게",
       "gridPos": {
         "h": 9,
         "w": 12,
         "x": 0,
-        "y": 35
+        "y": 33
       },
       "datasource": {
         "type": "prometheus",
@@ -2586,14 +2560,14 @@
     },
     {
       "type": "heatmap",
-      "id": 22,
-      "title": "발급 응답 시간 분포 (히트맵)",
+      "id": 21,
+      "title": "발급 응답 시간 분포",
       "description": "발급(/coupons/claim) 요청이 1분마다 어느 응답 시간 칸에 들었나 — 색이 진할수록 많다. 칸 = 25 · 50 · 100 · 200 · 300 · 400 · 500 · 800ms · 1 · 2 · 5초 · 그 위(+Inf). 꼬리가 위(느린 쪽)로 번지는 시각을 찾는다. 요청이 없으면 Grafana 기본 글자(No data) — 히트맵은 빈 상태 글자를 바꿀 수 없다",
       "gridPos": {
         "h": 9,
         "w": 12,
         "x": 12,
-        "y": 35
+        "y": 33
       },
       "datasource": {
         "type": "prometheus",
@@ -2663,27 +2637,27 @@
     },
     {
       "type": "row",
-      "title": "⑤ 앱 Pod 용량 — Pod 1개가 어디서 먼저 막히나 — CPU · 스로틀 · 스레드 · DB 커넥션 · GC",
-      "id": 23,
+      "title": "⑤ 앱 Pod",
+      "id": 22,
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 44
+        "y": 42
       },
       "panels": []
     },
     {
       "type": "timeseries",
-      "id": 24,
-      "title": "CPU ÷ requests (Pod별) · 기준 100%",
+      "id": 23,
+      "title": "Pod별 CPU ÷ requests · 기준 100%",
       "description": "api 컨테이너 CPU 사용 ÷ requests, Pod 별. requests = limits(1코어)라 100% 가 상한 — 점선. 스로틀(옆)과 같이 본다",
       "gridPos": {
         "h": 7,
         "w": 6,
         "x": 0,
-        "y": 45
+        "y": 43
       },
       "datasource": {
         "type": "prometheus",
@@ -2777,14 +2751,14 @@
     },
     {
       "type": "timeseries",
-      "id": 25,
-      "title": "CPU 스로틀 (Pod별) · 기준 50%",
+      "id": 24,
+      "title": "Pod별 CPU 스로틀 · 기준 50%",
       "description": "CPU limit 때문에 멈춘 주기 ÷ 전체 주기, Pod 별. PoC R3: 50% 넘으면 포화(점선), 100% 면 readiness 도 못 받아 ALB 503",
       "gridPos": {
         "h": 7,
         "w": 6,
         "x": 6,
-        "y": 45
+        "y": 43
       },
       "datasource": {
         "type": "prometheus",
@@ -2878,14 +2852,14 @@
     },
     {
       "type": "timeseries",
-      "id": 26,
-      "title": "Tomcat 바쁜 스레드 (Pod별) · 기준 200",
+      "id": 25,
+      "title": "Pod별 Tomcat 바쁜 스레드 · 기준 200",
       "description": "요청을 처리 중인 Tomcat 스레드, Pod 별. 점선 = Pod 당 최대 스레드 200(설정 기본값 — 닿으면 요청이 줄을 선다 → p99 상승)",
       "gridPos": {
         "h": 7,
         "w": 6,
         "x": 12,
-        "y": 45
+        "y": 43
       },
       "datasource": {
         "type": "prometheus",
@@ -2979,14 +2953,14 @@
     },
     {
       "type": "timeseries",
-      "id": 27,
-      "title": "DB 커넥션 대기 (Hikari, Pod별)",
-      "description": "커넥션을 기다리는 스레드, Pod 별(Pod 당 풀 = hikaricp_connections_max, 지금 5). 0 보다 크게 이어지면 풀 부족 — 발급 INSERT 경로. 타임아웃 = 기다리다 실패한 수(빨강)",
+      "id": 26,
+      "title": "Pod별 DB 커넥션 대기",
+      "description": "Hikari 커넥션을 기다리는 스레드, Pod 별(Pod 당 풀 = hikaricp_connections_max, 지금 5). 0 보다 크게 이어지면 풀 부족 — 발급 INSERT 경로. 타임아웃 = 기다리다 실패한 수(빨강)",
       "gridPos": {
         "h": 7,
         "w": 6,
         "x": 18,
-        "y": 45
+        "y": 43
       },
       "datasource": {
         "type": "prometheus",
@@ -3093,14 +3067,14 @@
     },
     {
       "type": "timeseries",
-      "id": 28,
+      "id": 27,
       "title": "메모리 · JVM 힙 · 기준 85%",
       "description": "컨테이너 메모리(working set) ÷ limit 과 JVM 힙 사용 ÷ 최대, 가장 높은 Pod. 컨테이너가 limit 에 닿으면 OOM 재시작, 힙이 차면 GC 가 길어진다. 점선 = 85%",
       "gridPos": {
         "h": 8,
         "w": 6,
         "x": 0,
-        "y": 52
+        "y": 50
       },
       "datasource": {
         "type": "prometheus",
@@ -3221,14 +3195,14 @@
     },
     {
       "type": "timeseries",
-      "id": 29,
-      "title": "GC 시간 비율 — GC 종류별 · 기준 5%",
-      "description": "1초 중 GC 로 멈춘 비율, 가장 높은 Pod. 5% 를 넘으면(점선) 메모리 부족 신호. gc=Copy · MarkSweepCompact = Serial GC(작은 JVM 기본) — 부하 시험 때 GC 종류를 검토",
+      "id": 28,
+      "title": "GC 시간 비율 · 기준 5%",
+      "description": "1초 중 GC 로 멈춘 비율, GC 종류별 가장 높은 Pod. 5% 를 넘으면(점선) 메모리 부족 신호. gc=Copy · MarkSweepCompact = Serial GC(작은 JVM 기본, Copy = Young · MarkSweepCompact = Old) — 부하 시험 때 GC 종류를 검토",
       "gridPos": {
         "h": 8,
         "w": 6,
         "x": 6,
-        "y": 52
+        "y": 50
       },
       "datasource": {
         "type": "prometheus",
@@ -3297,7 +3271,7 @@
             "properties": [
               {
                 "id": "displayName",
-                "value": "Copy (Young)"
+                "value": "Copy · Young"
               },
               {
                 "id": "color",
@@ -3316,7 +3290,7 @@
             "properties": [
               {
                 "id": "displayName",
-                "value": "MarkSweepCompact (Old)"
+                "value": "MarkSweepCompact · Old"
               },
               {
                 "id": "color",
@@ -3344,14 +3318,14 @@
     },
     {
       "type": "timeseries",
-      "id": 30,
-      "title": "액티브 서비스 — Pod별 처리 중 요청 (쌓기)",
-      "description": "지금 처리 중인 요청 수(http_server_requests_active_seconds 의 _gcount), Pod 별로 쌓는다. uri 가 모두 UNKNOWN 이라 URI 별로는 못 나눈다. 처리 가능 최대 = 스레드 × Pod(Pod 수에 따라 바뀐다) — 처음엔 숨김, 범례를 누르면 점선. 쌓인 높이가 닿으면 새 요청은 Tomcat 앞에서 기다린다",
+      "id": 29,
+      "title": "Pod별 처리 중 요청",
+      "description": "액티브 서비스 — 지금 처리 중인 요청 수(http_server_requests_active_seconds 의 _gcount), Pod 별로 쌓는다. uri 가 모두 UNKNOWN 이라 URI 별로는 못 나눈다. 처리 가능 최대 = 스레드 × Pod(Pod 수에 따라 바뀐다) — 처음엔 숨김, 범례를 누르면 점선. 쌓인 높이가 닿으면 새 요청은 Tomcat 앞에서 기다린다",
       "gridPos": {
         "h": 8,
         "w": 6,
         "x": 12,
-        "y": 52
+        "y": 50
       },
       "datasource": {
         "type": "prometheus",
@@ -3378,7 +3352,7 @@
           },
           "editorMode": "code",
           "expr": "sum(tomcat_threads_config_max_threads{job=\"issuance-$event\"})",
-          "legendFormat": "처리 가능 최대 (눌러서 보기)",
+          "legendFormat": "처리 가능 최대",
           "instant": false,
           "range": true,
           "format": "time_series",
@@ -3428,7 +3402,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "처리 가능 최대 (눌러서 보기)"
+              "options": "처리 가능 최대"
             },
             "properties": [
               {
@@ -3468,7 +3442,7 @@
               "options": {
                 "mode": "include",
                 "names": [
-                  "처리 가능 최대 (눌러서 보기)"
+                  "처리 가능 최대"
                 ],
                 "readOnly": true
               }
@@ -3501,14 +3475,14 @@
     },
     {
       "type": "timeseries",
-      "id": 31,
-      "title": "가장 오래 처리 중인 요청 (Pod별) · 기준 1초",
+      "id": 30,
+      "title": "Pod별 가장 오래 처리 중인 요청 · 기준 1초",
       "description": "지금 처리 중인 요청 중 가장 오래된 것의 경과 시간(_max), Pod 별. 선 색 = 1초 미만 파랑 · 1~3초 노랑 · 3~8초 주황 · 8초 이상 빨강(제니퍼 색 구간)",
       "gridPos": {
         "h": 8,
         "w": 6,
         "x": 18,
-        "y": 52
+        "y": 50
       },
       "datasource": {
         "type": "prometheus",
@@ -3611,14 +3585,14 @@
     },
     {
       "type": "timeseries",
-      "id": 32,
+      "id": 31,
       "title": "Pod 재시작 · OOMKilled",
       "description": "api · redis 컨테이너 재시작(1분마다 늘어난 수)과 마지막 종료 이유가 OOMKilled 인 컨테이너 수",
       "gridPos": {
         "h": 5,
         "w": 12,
         "x": 0,
-        "y": 60
+        "y": 58
       },
       "datasource": {
         "type": "prometheus",
@@ -3725,14 +3699,14 @@
     },
     {
       "type": "stat",
-      "id": 33,
+      "id": 32,
       "title": "",
       "description": "시간 범위 안 재시작 합 · OOMKilled 컨테이너 수 — 1 이상이면 주황",
       "gridPos": {
         "h": 2,
         "w": 12,
         "x": 0,
-        "y": 65
+        "y": 63
       },
       "datasource": {
         "type": "prometheus",
@@ -3746,7 +3720,7 @@
           },
           "editorMode": "code",
           "expr": "round(sum(increase(kube_pod_container_status_restarts_total{namespace=\"tenant-$tenant\",pod=~\"(issuance|redis)-$event-.*\"}[$__range]))) or on() 0 * max(last_over_time(up{job=\"issuance-$event\"}[$__range]))",
-          "legendFormat": "범위 안 재시작",
+          "legendFormat": "재시작",
           "instant": true,
           "range": false,
           "format": "time_series",
@@ -3793,7 +3767,7 @@
                 "match": "null+nan",
                 "result": {
                   "text": "이 구간에 이벤트 데이터 없음",
-                  "color": "#8e8e8e",
+                  "color": "#bcccdd",
                   "index": 0
                 }
               }
@@ -3825,14 +3799,14 @@
     },
     {
       "type": "timeseries",
-      "id": 34,
-      "title": "수집 상태 — 발급 앱 · redis-exporter",
-      "description": "발급 앱 수집 대상 수(up 합)는 Ready Pod(점선)와 같아야 정상. redis-exporter up · redis_up 은 1 이어야 정상 — 끊기면 모든 패널이 비어 장애처럼 보인다(이벤트 12)",
+      "id": 33,
+      "title": "수집 상태",
+      "description": "앱 up = 발급 앱 수집 대상 수(up 합) — Ready Pod(점선)와 같아야 정상. redis-exporter up · redis_up 은 1 이어야 정상 — 끊기면 모든 패널이 비어 장애처럼 보인다(이벤트 12)",
       "gridPos": {
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 60
+        "y": 58
       },
       "datasource": {
         "type": "prometheus",
@@ -3846,7 +3820,7 @@
           },
           "editorMode": "code",
           "expr": "sum(up{job=\"issuance-$event\"})",
-          "legendFormat": "발급 앱 수집 대상 (up)",
+          "legendFormat": "앱 up",
           "instant": false,
           "range": true,
           "format": "time_series",
@@ -3918,7 +3892,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "발급 앱 수집 대상 (up)"
+              "options": "앱 up"
             },
             "properties": [
               {
@@ -4025,27 +3999,27 @@
     },
     {
       "type": "row",
-      "title": "⑥ 확장 — KEDA 가 Pod 를 늘리고, Karpenter 가 노드를 늘리는 시간",
-      "id": 35,
+      "title": "⑥ 확장",
+      "id": 34,
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 67
+        "y": 65
       },
       "panels": []
     },
     {
       "type": "timeseries",
-      "id": 36,
-      "title": "오토스케일 타임라인 — KEDA 목표 · Ready · Pending · app 노드",
-      "description": "KEDA 목표가 오른 시각 → Ready 가 따라온 시각 = Pod 추가 시간. Pending 이 생긴 시각 → app 노드가 는 시각 = 노드 추가 시간. app 노드는 클러스터 전체(범위에 이 이벤트가 있을 때만)",
+      "id": 35,
+      "title": "확장 타임라인",
+      "description": "KEDA 목표가 오른 시각 → Ready Pod 가 따라온 시각 = Pod 추가 시간. Pending 이 생긴 시각 → app 노드가 는 시각 = 노드 추가 시간. app 노드는 클러스터 전체(범위에 이 이벤트가 있을 때만)",
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 68
+        "y": 66
       },
       "datasource": {
         "type": "prometheus",
@@ -4059,7 +4033,7 @@
           },
           "editorMode": "code",
           "expr": "max(kube_horizontalpodautoscaler_status_desired_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"})",
-          "legendFormat": "KEDA 목표 Pod",
+          "legendFormat": "KEDA 목표",
           "instant": false,
           "range": true,
           "format": "time_series",
@@ -4098,7 +4072,7 @@
           },
           "editorMode": "code",
           "expr": "(((count(kube_node_labels{label_tetra_io_pool=\"app\"}) or vector(0))) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))",
-          "legendFormat": "app 노드 (클러스터)",
+          "legendFormat": "app 노드",
           "instant": false,
           "range": true,
           "format": "time_series",
@@ -4131,7 +4105,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "KEDA 목표 Pod"
+              "options": "KEDA 목표"
             },
             "properties": [
               {
@@ -4205,7 +4179,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "app 노드 (클러스터)"
+              "options": "app 노드"
             },
             "properties": [
               {
@@ -4238,14 +4212,14 @@
     },
     {
       "type": "timeseries",
-      "id": 37,
-      "title": "KEDA 트리거 값 (Pod당) · 기준 1,500",
+      "id": 36,
+      "title": "Pod당 KEDA 트리거 값 · 기준 1,500 req/s",
       "description": "트리거 값 = KEDA 가 HPA 에 준 지표의 Pod 당 평균(초당 요청, health 제외 — ScaledObject 쿼리). 점선 = 기준 Pod 당 1,500(이벤트 차트 기본값) — 넘으면 Pod 를 늘린다. 스케일러 오류 = KEDA 가 지표를 못 읽은 횟수(오른쪽 축)",
       "gridPos": {
         "h": 8,
         "w": 6,
         "x": 12,
-        "y": 68
+        "y": 66
       },
       "datasource": {
         "type": "prometheus",
@@ -4259,7 +4233,7 @@
           },
           "editorMode": "code",
           "expr": "max(kube_horizontalpodautoscaler_status_target_metric{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\",metric_target_type=\"average\"})",
-          "legendFormat": "트리거 값 (Pod당 req/s)",
+          "legendFormat": "트리거 값",
           "instant": false,
           "range": true,
           "format": "time_series",
@@ -4307,7 +4281,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "트리거 값 (Pod당 req/s)"
+              "options": "트리거 값"
             },
             "properties": [
               {
@@ -4397,14 +4371,14 @@
     },
     {
       "type": "barchart",
-      "id": 38,
-      "title": "Pod 기동 시간 분포 · NodeClaim",
+      "id": 37,
+      "title": "Pod 기동 시간 분포",
       "description": "시간 범위 안 api Pod 마다 생성 → Ready 까지 걸린 시간(kube_pod_status_ready_time − kube_pod_created)을 구간별로 센다",
       "gridPos": {
         "h": 6,
         "w": 6,
         "x": 18,
-        "y": 68
+        "y": 66
       },
       "datasource": {
         "type": "prometheus",
@@ -4571,14 +4545,14 @@
     },
     {
       "type": "stat",
-      "id": 39,
+      "id": 38,
       "title": "",
       "description": "새 노드 대기 = 생성 뒤 5초 넘게 노드 배정을 기다린 api Pod(Karpenter 가 노드를 띄우는 동안). NodeClaim = 범위 안 app 풀에 Karpenter 가 만든 노드(클러스터 전체) — Karpenter 지표 수집(10-29) 전 이벤트는 칸이 없다",
       "gridPos": {
         "h": 2,
         "w": 6,
         "x": 18,
-        "y": 74
+        "y": 72
       },
       "datasource": {
         "type": "prometheus",
@@ -4605,7 +4579,7 @@
           },
           "editorMode": "code",
           "expr": "((round(sum(increase(karpenter_nodeclaims_created_total{nodepool=\"app\"}[$__range])))) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))",
-          "legendFormat": "NodeClaim",
+          "legendFormat": "NodeClaim 생성",
           "instant": true,
           "range": false,
           "format": "time_series",
@@ -4635,7 +4609,7 @@
                 "match": "null+nan",
                 "result": {
                   "text": "이 구간에 이벤트 데이터 없음",
-                  "color": "#8e8e8e",
+                  "color": "#bcccdd",
                   "index": 0
                 }
               }
@@ -4667,27 +4641,27 @@
     },
     {
       "type": "row",
-      "title": "⑦ Redis — 이벤트마다 1개 · 단일 스레드라 Pod 를 늘려도 여기가 다음 한계 (redis-exporter, 10-28 부터 수집)",
-      "id": 40,
+      "title": "⑦ Redis",
+      "id": 39,
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 76
+        "y": 74
       },
       "panels": []
     },
     {
       "type": "timeseries",
-      "id": 41,
-      "title": "Redis CPU (1코어 = 100%) · 기준 90%",
-      "description": "Redis 컨테이너 CPU 사용(코어). Redis 는 명령을 한 스레드로 처리해 1코어가 상한 — 0.9 이상(점선)이 이어지면 포화",
+      "id": 40,
+      "title": "Redis CPU · 기준 90%",
+      "description": "Redis 컨테이너 CPU 사용(1코어 = 100%). Redis 는 이벤트마다 1개, 명령을 한 스레드로 처리해 1코어가 상한 — Pod 를 늘려도 여기가 다음 한계. 90% 이상(점선)이 이어지면 포화",
       "gridPos": {
         "h": 10,
         "w": 6,
         "x": 0,
-        "y": 77
+        "y": 75
       },
       "datasource": {
         "type": "prometheus",
@@ -4784,14 +4758,14 @@
     },
     {
       "type": "timeseries",
-      "id": 42,
-      "title": "초당 명령 수 · 평균 지연",
-      "description": "처리한 명령/s(왼쪽)와 명령당 평균 처리 시간(오른쪽 축, duration ÷ count). exporter 는 백분위수가 없어 평균만. redis-exporter 가 없던 이벤트(10-28 전)도 빈 상태 글자 — 수집 여부는 오른쪽 아래 redis_up 칸",
+      "id": 41,
+      "title": "Redis 명령 · 평균 지연",
+      "description": "처리한 명령/s(왼쪽)와 명령당 평균 처리 시간(오른쪽 축, duration ÷ count). exporter 는 백분위수가 없어 평균만. redis-exporter(10-28 부터 수집)가 없던 이벤트도 빈 상태 글자 — 수집 여부는 오른쪽 아래 redis_up 칸",
       "gridPos": {
         "h": 10,
         "w": 6,
         "x": 6,
-        "y": 77
+        "y": 75
       },
       "datasource": {
         "type": "prometheus",
@@ -4818,7 +4792,7 @@
           },
           "editorMode": "code",
           "expr": "sum(rate(redis_commands_duration_seconds_total{event_id=\"$event\"}[$__rate_interval])) / sum(rate(redis_commands_total{event_id=\"$event\"}[$__rate_interval]))",
-          "legendFormat": "평균 지연 (오른쪽 축)",
+          "legendFormat": "평균 지연",
           "instant": false,
           "range": true,
           "format": "time_series",
@@ -4871,7 +4845,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "평균 지연 (오른쪽 축)"
+              "options": "평균 지연"
             },
             "properties": [
               {
@@ -4916,14 +4890,14 @@
     },
     {
       "type": "timeseries",
-      "id": 43,
-      "title": "메모리 (maxmemory 대비) · 기준 80%",
-      "description": "used_memory ÷ maxmemory(noeviction — 차면 쓰기 오류). 점선 = 80% 주의(Console). redis-exporter 가 없던 이벤트(10-28 전)도 빈 상태 글자 — 수집 여부는 오른쪽 아래 redis_up 칸",
+      "id": 42,
+      "title": "Redis 메모리 · 기준 80%",
+      "description": "used_memory ÷ maxmemory(noeviction — 차면 쓰기 오류). 점선 = 80% 주의(Console). redis-exporter(10-28 부터 수집)가 없던 이벤트도 빈 상태 글자 — 수집 여부는 오른쪽 아래 redis_up 칸",
       "gridPos": {
         "h": 10,
         "w": 6,
         "x": 12,
-        "y": 77
+        "y": 75
       },
       "datasource": {
         "type": "prometheus",
@@ -4936,7 +4910,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "label_replace(label_replace(label_replace(label_join(label_replace(label_replace((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"})) * on() group_left(mb) count_values (\"mb\", round(max(redis_memory_max_bytes{event_id=\"$event\"}) / 1048576)), \"mb\", \"${1},${2}${3}\", \"mb\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"mb\", \"${1},${2}${3}\", \"mb\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"name_src\", \";\", \"mb\"), \"name\", \"사용 ÷ maxmemory ${1}MB\", \"name_src\", \"(.*)\"), \"mb\", \"\", \"\", \"\"), \"name_src\", \"\", \"\", \"\")",
+          "expr": "label_replace(label_replace(label_replace(label_join(label_replace(label_replace((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"})) * on() group_left(mb) count_values (\"mb\", round(max(redis_memory_max_bytes{event_id=\"$event\"}) / 1048576)), \"mb\", \"${1},${2}${3}\", \"mb\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"mb\", \"${1},${2}${3}\", \"mb\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"name_src\", \";\", \"mb\"), \"name\", \"Redis 메모리 · maxmemory ${1}MB\", \"name_src\", \"(.*)\"), \"mb\", \"\", \"\", \"\"), \"name_src\", \"\", \"\", \"\")",
           "legendFormat": "{{name}}",
           "instant": false,
           "range": true,
@@ -5020,14 +4994,14 @@
     },
     {
       "type": "timeseries",
-      "id": 44,
-      "title": "연결 · 오류 (OOM · 거부)",
-      "description": "연결된 클라이언트 수와 오류/s(오른쪽 축) = 메모리 부족(OOM) 명령 + 거부된 연결. err=ERR 는 exporter 자체 명령 오류라 뺐다. redis-exporter 가 없던 이벤트(10-28 전)도 빈 상태 글자 — 수집 여부는 오른쪽 아래 redis_up 칸",
+      "id": 43,
+      "title": "Redis 연결 · 오류",
+      "description": "연결된 클라이언트 수와 OOM · 거부 오류/s(오른쪽 축) = 메모리 부족(OOM) 명령 + 거부된 연결. err=ERR 는 exporter 자체 명령 오류라 뺐다. redis-exporter(10-28 부터 수집)가 없던 이벤트도 빈 상태 글자 — 수집 여부는 오른쪽 아래 redis_up 칸",
       "gridPos": {
         "h": 8,
         "w": 6,
         "x": 18,
-        "y": 77
+        "y": 75
       },
       "datasource": {
         "type": "prometheus",
@@ -5054,7 +5028,7 @@
           },
           "editorMode": "code",
           "expr": "sum(rate(redis_rejected_connections_total{event_id=\"$event\"}[$__rate_interval])) + (sum(rate(redis_errors_total{event_id=\"$event\",err=~\"OOM.*\"}[$__rate_interval])) or on() 0 * min(redis_up{event_id=\"$event\"}))",
-          "legendFormat": "오류 (OOM · 거부, /s)",
+          "legendFormat": "OOM · 거부",
           "instant": false,
           "range": true,
           "format": "time_series",
@@ -5103,7 +5077,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "오류 (OOM · 거부, /s)"
+              "options": "OOM · 거부"
             },
             "properties": [
               {
@@ -5152,14 +5126,14 @@
     },
     {
       "type": "stat",
-      "id": 45,
+      "id": 44,
       "title": "",
       "description": "범위 안 Redis 재시작(1 이상 주황) · redis_up(범위 안 가장 낮은 값, 0 이면 빨강 — Console '위험'과 같은 상황). 이벤트는 있는데 redis-exporter 가 없으면 redis_up 칸이 '수집 없음'",
       "gridPos": {
         "h": 2,
         "w": 6,
         "x": 18,
-        "y": 85
+        "y": 83
       },
       "datasource": {
         "type": "prometheus",
@@ -5220,7 +5194,7 @@
                 "match": "null+nan",
                 "result": {
                   "text": "이 구간에 이벤트 데이터 없음",
-                  "color": "#8e8e8e",
+                  "color": "#bcccdd",
                   "index": 0
                 }
               }
@@ -5287,26 +5261,26 @@
     },
     {
       "type": "row",
-      "title": "⑧ 엣지 · AWS — CloudWatch 1분(/분) · CloudFront · Function · WAF 는 us-east-1, ALB · RDS 는 서울 — 펼칠 때만 조회",
-      "id": 46,
+      "title": "⑧ 엣지 · AWS",
+      "id": 45,
       "collapsed": true,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 87
+        "y": 85
       },
       "panels": [
         {
           "type": "timeseries",
-          "id": 47,
-          "title": "CloudFront 요청",
+          "id": 46,
+          "title": "CloudFront 요청 (공용)",
           "description": "배포(tetra-dev-mt)가 받은 요청 수(1분 합) — 모든 테넌트 합(배포 하나를 같이 쓰고 이벤트 차원이 없다). 캐시 적중률은 CloudFront 추가 지표가 꺼져 있어 없다. CloudWatch us-east-1",
           "gridPos": {
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 88
+            "y": 86
           },
           "datasource": {
             "type": "cloudwatch",
@@ -5442,14 +5416,14 @@
         },
         {
           "type": "timeseries",
-          "id": 48,
-          "title": "api-gate Function · WAF Count",
+          "id": 47,
+          "title": "api-gate Function · WAF Count (공용)",
           "description": "api-gate(CloudFront Function) 실행 수 — 게이트(입장 닫힘 503 · 종료 404)와 시간 응답(/api/issuance/time)이 여기서 처리된다. Function 오류 · WAF Count(Count 모드 규칙에 걸린 요청, 규칙 합 — 막지 않고 센다)는 없으면 선이 없다. 모든 테넌트 합. CloudWatch us-east-1, 1분 합",
           "gridPos": {
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 88
+            "y": 86
           },
           "datasource": {
             "type": "cloudwatch",
@@ -5657,14 +5631,14 @@
         },
         {
           "type": "timeseries",
-          "id": 49,
-          "title": "발급 ALB — 대상 응답 시간 p99 · 5xx · healthy",
+          "id": 48,
+          "title": "ALB 대상 그룹 p99 · 5xx · 정상 대상",
           "description": "이 테넌트 발급 대상 그룹(대상 그룹 이름에 이벤트 id 가 없어 테넌트 토큰 + 시간 범위로 고른다 — 같은 테넌트 이벤트가 겹치면 섞임). 대상 p99(왼쪽) · 대상이 돌려준 5xx(1분 합) · 정상 대상 수(오른쪽 축). 앱 p99(④)보다 크면 Tomcat 앞에서 기다린 시간이 있다는 뜻. CloudWatch 서울",
           "gridPos": {
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 88
+            "y": 86
           },
           "datasource": {
             "type": "cloudwatch",
@@ -5885,14 +5859,14 @@
         },
         {
           "type": "timeseries",
-          "id": 50,
-          "title": "RDS — CPU · 연결 수",
+          "id": 49,
+          "title": "RDS CPU · 연결 (공용) · 기준 80%",
           "description": "tetra-dev-mysql CPU 사용률(왼쪽 축 %, 점선 = Console 주의 80%)과 연결 수(오른쪽 축) — 발급 INSERT 가 몰리는 시각에 같이 본다. 공용 DB(모든 테넌트). CloudWatch 서울 1분",
           "gridPos": {
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 96
+            "y": 94
           },
           "datasource": {
             "type": "cloudwatch",
@@ -5916,7 +5890,7 @@
               "period": "60",
               "matchExact": true,
               "expression": "",
-              "label": "CPU (기준 80%)",
+              "label": "CPU",
               "metricQueryType": 0,
               "metricEditorMode": 0,
               "sqlExpression": "",
@@ -5970,7 +5944,7 @@
               {
                 "matcher": {
                   "id": "byName",
-                  "options": "CPU (기준 80%)"
+                  "options": "CPU"
                 },
                 "properties": [
                   {
@@ -6064,14 +6038,14 @@
         },
         {
           "type": "timeseries",
-          "id": 51,
-          "title": "ALB 가 넘긴 요청 vs 앱이 받은 요청 (/분)",
-          "description": "ALB = 이 테넌트 발급 대상 그룹 RequestCount(1분 합, 같은 테넌트 이벤트가 겹치면 섞임). 앱 = http_server_requests 1분 증가(health · actuator 제외 — ALB 상태 검사는 RequestCount 에 없다). 차이가 계속 벌어지면 ALB 와 Pod 사이에서 요청이 사라진 것(연결 거부 · 시간 초과)",
+          "id": 50,
+          "title": "ALB 요청 · 앱 요청",
+          "description": "ALB 가 넘긴 요청 vs 앱이 받은 요청(/분). ALB = 이 테넌트 발급 대상 그룹 RequestCount(1분 합, 같은 테넌트 이벤트가 겹치면 섞임). 앱 = http_server_requests 1분 증가(health · actuator 제외 — ALB 상태 검사는 RequestCount 에 없다). 차이가 계속 벌어지면 ALB 와 Pod 사이에서 요청이 사라진 것(연결 거부 · 시간 초과)",
           "gridPos": {
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 96
+            "y": 94
           },
           "datasource": {
             "type": "datasource",
@@ -6090,7 +6064,7 @@
               "period": "60",
               "matchExact": true,
               "expression": "SUM(SEARCH('{AWS/ApplicationELB,LoadBalancer,TargetGroup} MetricName=\"RequestCount\" LoadBalancer=\"app/tetra-dev-issuance-alb/4533c28a8dac4993\" $tg', 'Sum', 60))",
-              "label": "ALB 대상 그룹 요청/분",
+              "label": "ALB 요청/분",
               "metricQueryType": 0,
               "metricEditorMode": 1,
               "sqlExpression": "",
@@ -6103,7 +6077,7 @@
               },
               "editorMode": "code",
               "expr": "sum(increase(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]))",
-              "legendFormat": "앱이 받은 요청/분",
+              "legendFormat": "앱 요청/분",
               "instant": false,
               "range": true,
               "format": "time_series",
@@ -6137,7 +6111,7 @@
               {
                 "matcher": {
                   "id": "byName",
-                  "options": "ALB 대상 그룹 요청/분"
+                  "options": "ALB 요청/분"
                 },
                 "properties": [
                   {
@@ -6156,7 +6130,7 @@
               {
                 "matcher": {
                   "id": "byName",
-                  "options": "앱이 받은 요청/분"
+                  "options": "앱 요청/분"
                 },
                 "properties": [
                   {
@@ -6234,14 +6208,14 @@
         },
         {
           "type": "text",
-          "id": 52,
-          "title": "이 대시보드에서 다른 화면으로",
-          "description": "이 테넌트 · 이벤트를 다른 대시보드에서 — 지금 시간 범위를 그대로 넘긴다",
+          "id": 51,
+          "title": "다른 화면",
+          "description": "이 테넌트 · 이벤트를 다른 대시보드에서 — 지금 시간 범위를 그대로 넘긴다. Tetra / 플랫폼 = 애드온 · 자동화 · RDS, Kubernetes / Pods = 이 테넌트 네임스페이스의 Pod",
           "gridPos": {
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 96
+            "y": 94
           },
           "fieldConfig": {
             "defaults": {},
@@ -6249,7 +6223,7 @@
           },
           "options": {
             "mode": "markdown",
-            "content": "- [Tetra / 플랫폼](/d/tetra-platform?${__url_time_range}) — 애드온 · 자동화 · RDS\n- [Kubernetes / Views / Pods](/d/k8s_views_pods?var-namespace=tenant-${tenant}&${__url_time_range}) — 이 테넌트 네임스페이스의 Pod",
+            "content": "- [Tetra / 플랫폼](/d/tetra-platform?${__url_time_range})\n- [Kubernetes / Pods · 이 테넌트](/d/k8s_views_pods?var-namespace=tenant-${tenant}&${__url_time_range})",
             "code": {
               "language": "plaintext",
               "showLineNumbers": false,

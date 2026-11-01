@@ -85,7 +85,7 @@ dashboards:check:
     - if: $CI_PIPELINE_SOURCE == "schedule"
       when: never
     - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      changes: [platform/grafana-dashboards/**/*, ci/gen-dashboards.py, .gitlab-ci.yml]
+      changes: [platform/grafana-dashboards/**/*, ci/gen-dashboards.py, .gitlab-ci.yml, platform/kube-prometheus-stack/values.yaml] # 플러그인 버전 비교
   script:
     - python3 platform/grafana-dashboards/tetra/build.py --check
     - python3 ci/gen-dashboards.py --check

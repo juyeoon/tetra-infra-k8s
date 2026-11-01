@@ -3,8 +3,10 @@
 #   python3 platform/grafana-dashboards/tetra/build.py          json/ 을 다시 만든다 → 이어서 python3 ci/gen-dashboards.py
 #   python3 platform/grafana-dashboards/tetra/build.py --check  쓰지 않고 검사만 (CI dashboards:check)
 #     다시 만든 결과 = 커밋 · 두 번 만들어도 같다 · 패널 id 중복 · gridPos(폭 24 안, 같은 줄 묶음 안에서 겹침)
-#     · 데이터 소스 허용 목록(grafana.DATASOURCE_UIDS) · 기본 패널만 · 패널마다 설명, 제목은 투명 패널 · strip 만 비울 수 있다
-#     · Canvas 가 읽는 필드 이름이 쿼리에 있다 · /d/<uid> 링크가 dashboards.yaml 에 있다 · 대시보드 uid = dashboards.yaml
+#     · 데이터 소스 허용 목록(grafana.DATASOURCE_UIDS) · 기본 패널 또는 허용한 패널 플러그인(grafana.PLUGIN_PANELS — 버전이
+#       kube-prometheus-stack values.yaml 의 preinstall 과 같다) · 패널마다 설명, 제목은 투명 패널 · strip 만 비울 수 있다
+#     · HTML graphics 의 JS · HTML 은 tetra/ 아래 파일({"$file": 경로})을 넣는다 — 금지어(네트워크 · eval · innerHTML · 외부 주소) 없음
+#     · Canvas 가 읽는 필드 이름이 쿼리(또는 SQL 식의 AS 이름)에 있다 · /d/<uid> 링크가 dashboards.yaml 에 있다 · 대시보드 uid = dashboards.yaml
 #     · 변수: 데이터 소스 허용 목록 안(데이터 소스 변수는 두지 않는다) · 쿼리 · 링크의 $변수 가 대시보드에 있다($__ 내장 제외)
 # 표준 라이브러리만, 시각 · 난수 없음
 import sys
@@ -17,16 +19,41 @@ import re  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)  # python -I 로 돌려도 같은 폴더 모듈을 읽는다
 import dash_event_graph  # noqa: E402
+import dash_event_infra  # noqa: E402
 import dash_platform  # noqa: E402
 import grafana  # noqa: E402
 
-DASHBOARDS = {"platform": dash_platform, "event-graph": dash_event_graph}  # 이름 → 모듈. json/<이름>.json = dashboards.yaml 의 source
+DASHBOARDS = {"platform": dash_platform, "event-graph": dash_event_graph,
+              "event-infra": dash_event_infra}  # 이름 → 모듈. json/<이름>.json = dashboards.yaml 의 source
 OUT = os.path.join(HERE, "json")
 LIST = os.path.join(HERE, "..", "dashboards.yaml")
+VALUES = os.path.join(HERE, "..", "..", "kube-prometheus-stack", "values.yaml")  # grafana.ini plugins.preinstall
+FORBIDDEN_JS = re.compile(r"\beval\b|\bFunction\s*\(|\bfetch\b|XMLHttpRequest|WebSocket|EventSource|sendBeacon|\bimport\b|innerHTML|"
+                          r"outerHTML|insertAdjacentHTML|document\.write|https?:|setTimeout\s*\(\s*['\"`]")  # HTML graphics JS 금지어
+FORBIDDEN_HTML = re.compile(r"<script|<iframe|<object|<embed|\son[a-z]+\s*=|\b(?:src|href)\s*=|https?:|@import|url\s*\(")  # HTML · CSS
+
+
+def inline_files(o):
+    """{"$file": tetra/ 기준 경로} → 그 파일 글자 (HTML graphics 의 HTML · CSS · JS)"""
+    if isinstance(o, dict):
+        if set(o) == {"$file"}:
+            with open(os.path.join(HERE, o["$file"]), encoding="utf-8") as f:
+                return f.read()
+        return {k: inline_files(v) for k, v in o.items()}
+    if isinstance(o, list):
+        return [inline_files(v) for v in o]
+    return o
 
 
 def render(module):
-    return (json.dumps(module.build(), ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    return (json.dumps(inline_files(module.build()), ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+
+def preinstalled():
+    """values.yaml grafana.ini plugins.preinstall → {플러그인 id: 버전}"""
+    with open(VALUES, encoding="utf-8") as f:
+        m = re.search(r"^\s+preinstall:\s*(\S+)\s*$", f.read(), re.M)
+    return dict(p.split("@", 2)[:2] for p in m.group(1).split(",")) if m else {}
 
 
 def list_uids():
@@ -63,6 +90,8 @@ def canvas_fields(p):
     known = {"Value", "Series"}
     for t in p.get("targets") or []:
         known.update(re.findall(r'"([A-Za-z_][A-Za-z0-9_]*)"', t.get("expr", "")))
+        if t.get("type") == "sql":  # SQL 서버 식 — 결과 열 = AS 이름
+            known.update(re.findall(r"\bAS\s+([A-Za-z_][A-Za-z0-9_]*)\b", t.get("expression", "")))
     used = {v["field"] for _, k, v in walk(p.get("options", {})) if k in ("text", "color") and isinstance(v, dict) and v.get("field")}
     return sorted(used - known)
 
@@ -122,6 +151,7 @@ def check_variables(dash):
 
 def check(name, dash, by_source, uids):
     errs = check_variables(dash)
+    plugins = preinstalled()
     src = f"tetra/json/{name}.json"
     if by_source.get(src) != dash.get("uid"):
         errs.append(f"uid {dash.get('uid')!r} 가 dashboards.yaml 의 {src} uid {by_source.get(src)!r} 와 다르다")
@@ -139,8 +169,17 @@ def check(name, dash, by_source, uids):
             if p.get("id") in ids:
                 errs.append(f"{where}: 패널 id 가 겹친다")
             ids.add(p.get("id"))
-            if p.get("type") not in grafana.CORE_PANELS:
-                errs.append(f"{where}: 기본 패널이 아니다({p.get('type')}) — 플러그인은 쓰지 않는다")
+            if p.get("type") in grafana.PLUGIN_PANELS:
+                want = grafana.PLUGIN_PANELS[p["type"]]
+                if p.get("pluginVersion") != want or plugins.get(p["type"]) != want:
+                    errs.append(f"{where}: 플러그인 {p['type']} 버전 — 패널 {p.get('pluginVersion')} · grafana.py {want} · "
+                                f"values.yaml preinstall {plugins.get(p['type'])} 가 같아야 한다")
+                if p["type"] == "gapit-htmlgraphics-panel":
+                    for k, rx in (("html", FORBIDDEN_HTML), ("css", FORBIDDEN_HTML), ("onInit", FORBIDDEN_JS), ("onRender", FORBIDDEN_JS)):
+                        for m in rx.finditer(str((p.get("options") or {}).get(k, ""))):
+                            errs.append(f"{where}: HTML graphics {k} 에 금지어 {m.group(0)!r} — 패널 데이터만 쓴다")
+            elif p.get("type") not in grafana.CORE_PANELS:
+                errs.append(f"{where}: 기본 패널도 허용한 플러그인도 아니다({p.get('type')}) — grafana.PLUGIN_PANELS")
             if p.get("type") != "row" and not p.get("description"):
                 errs.append(f"{where}: 설명(i)이 없다 — 패널마다 한 줄 해석")
             if p.get("type") != "row" and not p.get("title") and not (p.get("transparent") or grafana.is_strip(p)):

@@ -1,0 +1,42 @@
+/* Tetra / 이벤트 인프라 · 트래픽 라이브 — 시안 FinalOps 색(남색 바탕 · 파랑 요청 · 빨강 Redis · 보라 RDS)
+   글자 크기는 onInit 이 패널 폭에 맞춰 --fs-* 로 정한다(1600px 화면에서 머리 숫자 26 · 상자 값 24 · 상자 이름 14 · 앞쪽 상자 20 · 12 ·
+   Pod 13 · 작은 글자 13px). 선 굵기 --sw = 2.25px(화면) */
+.lf { position: relative; width: 100%; height: 100%; font-family: Inter, "Noto Sans KR", sans-serif; }
+.lf-svg { display: block; width: 100%; height: 100%; }
+text { fill: #e6ecf5; font-size: var(--fs-small, 13px); }
+.lf-time { fill: #bcccdd; font-size: var(--fs-time, 14px); }
+.lf-head { font-size: var(--fs-head, 26px); font-weight: 600; }
+.lf-rps { fill: #5794f2; }
+.lf-lv0 { fill: #73bf69; }
+.lf-lv1 { fill: #ff9830; }
+.lf-lv2 { fill: #fade2a; }
+.lf-lv3 { fill: #f2495c; }
+.lf-white { fill: #ffffff; }
+.lf-group { fill: none; stroke: #404d6b; stroke-dasharray: 5 5; }
+.lf-caption { fill: #8e9bb3; font-size: var(--fs-small, 13px); }
+.lf-box rect { fill: #182036; stroke: #404d6b; stroke-width: 1.5; }
+.lf-shared rect { stroke-dasharray: 7 5; }
+.lf-redis rect { stroke: #f2495c; }
+.lf-rds rect { stroke: #b877d9; stroke-dasharray: 7 5; }
+.lf-label { fill: #bcccdd; font-size: var(--fs-label, 14px); }
+.lf-value { fill: #ffffff; font-size: var(--fs-value, 24px); font-weight: 600; }
+.lf-front .lf-label { font-size: var(--fs-flabel, 12px); }
+.lf-front .lf-value { font-size: var(--fs-fvalue, 20px); }
+.lf-err { fill: #f2495c; font-size: var(--fs-small, 13px); }
+.lf-note { fill: #bcccdd; font-size: var(--fs-small, 13px); }
+.lf-link { fill: none; stroke: #3d71b8; stroke-width: var(--sw, 2.25px); opacity: 0.8; }
+.lf-link-redis { stroke: #f2495c; }
+.lf-link-rds { stroke: #b877d9; stroke-dasharray: 6 5; }
+.lf-dot { fill: #5794f2; }
+.lf-dot-redis { fill: #f2495c; }
+.lf-pod rect { fill: #12192e; stroke: #73bf69; stroke-width: 1.5; }
+.lf-pod.busy rect { stroke: #fade2a; }
+.lf-pod.starting rect { stroke: #8e9bb3; stroke-dasharray: 5 4; }
+.lf-pod text { font-size: var(--fs-pod, 13px); }
+.lf-pod .lf-pod-name { fill: #bcccdd; }
+.lf-bar { stroke: #73bf69; stroke-linecap: round; }
+.lf-legend { fill: #8e9bb3; font-size: var(--fs-small, 13px); }
+.lf-empty { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; }
+.lf-empty span { padding: 10px 20px; border: 1px solid #404d6b; border-radius: 6px; background: #12192e; color: #bcccdd; font-size: 16px; }
+.lf.is-empty .lf-empty { display: flex; }
+.lf.is-empty .lf-svg { opacity: 0.15; }

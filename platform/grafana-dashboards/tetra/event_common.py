@@ -2,8 +2,9 @@
 # 쿼리는 Console OPS-05(tetra-mvp-operations-console-api TrafficQueries)와 같게. 이벤트 = 변수 $tenant · $event (API 는 $api)
 # 앱 · Redis 지표는 event_id 라벨(Micrometer 태그 · PodMonitor relabel). cAdvisor · kube-state-metrics 에는 없어서 Pod 이름
 # (issuance-<id>-… · redis-<id>-…) 또는 kube_pod_labels{label_tetra_io_event_id} 로 거른다. 네임스페이스 = tenant-<tenant_id>
-from grafana import (BLUE, GRAY, ORANGE, TEXT, column_link, custom_var, hidden_column, markdown_cell, number_cell,
-                     pill_cell, prom, query_var, row_highlight, steps, table, text_labels, text_map)
+from grafana import (BLUE, GRAY, GREEN, HEAT_ORANGE, ORANGE, RED, TEXT, YELLOW, bar_buckets, column_link, custom_var, heatmap,
+                     hidden_column, markdown_cell, number_cell, pill_cell, prom, query_var, row_highlight, steps, table, text_labels,
+                     text_map)
 
 # ---------- 이벤트 시작 · 끝 — 값 목록은 보존 기간(14일) 안, 시간 범위와 상관없이 ----------
 SPAN = "[28d] offset -14d"  # 시간 범위 끝의 앞뒤 14일 — 지난 이벤트를 보고 있어도 그 뒤 이벤트까지 나온다
@@ -43,7 +44,7 @@ VARIABLES = [
     query_var("event", "이벤트", "query_result(sort_desc(" + event_text('tenant_id="$tenant"') + "))",
               regex='/event_id="(?<value>[^"]+)"|text="(?<text>[^"]+)"/g',
               description="이 테넌트의 14일 안 이벤트 — 번호 · 시작 시각(api 앱이 뜬 시각, 한국). 최근 이벤트가 기본"),
-    custom_var("api", "API", APIS, description="③ API별 RPS · ④ API별 p95 를 거른다"),
+    custom_var("api", "API", APIS, description="③ API별 요청량 · ④ API별 p95 를 거른다"),
     query_var("tg", "발급 ALB 대상 그룹 토큰",
               'query_result(label_replace(label_replace(vector(1), "x", "$tenant", "", ""), "tg", "tenant$1", "x", "(..).*"))',
               regex='/tg="(?<value>[^"]+)"/', hide=True,
@@ -145,6 +146,57 @@ APP_NODES = '(count(kube_node_labels{label_tetra_io_pool="app"}) or vector(0))' 
 REDIS_UP = f"min(redis_up{{{EV}}})"
 REDIS_EXPORTER_UP = f'min(up{{job=~".*redis.*",{EV}}})'
 
+# ---------- 대상 · 기준 · 식 (F1 그래프 상세 · F2 이벤트 인프라가 같이 쓴다) ----------
+CF = {"DistributionId": "E4Z6V7C21VKLY", "Region": "Global"}  # 멀티테넌트 배포 하나(tetra-dev-mt) — 이벤트 차원이 없다
+API_GATE = {"FunctionName": "tetra-dev-api-gate", "Region": "Global"}
+RDS = "tetra-dev-mysql"
+RDS_MAX_CONNECTIONS = 630  # max_connections(db.m7g.large 공식값 — issuance-api values-dev 주석). CloudWatch 에 없어 상수
+P95_WARN, P95_DANGER = 0.5, 2.0  # Console TrafficRules — 주의 500ms · 위험 2초
+P95 = steps(GREEN, (P95_WARN, YELLOW), (P95_DANGER, RED))
+ERR_WARN, ERR_DANGER = 0.01, 0.02  # Console TrafficRules — 5xx 비율 주의 1% · 위험 2%
+TOMCAT_THREADS = 200  # Pod 당 최대 스레드 — Spring server.tomcat.threads.max 기본값(tomcat_threads_config_max_threads 가 바뀌면 같이)
+CLAIM_P95 = quantile(0.95, f"{EV},{CLAIM}", "1m")  # 발급 p95, 창 1m — 새로 생긴 버킷 시리즈도 센다(Console 과 같다)
+THROTTLE = (f'max(sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{{{NS},{API_POD},container="api"}}[1m])) '
+            f'/ sum by (pod) (rate(container_cpu_cfs_periods_total{{{NS},{API_POD},container="api"}}[1m])))')  # 가장 높은 Pod
+SESSIONS = f"max(tetra_event_sessions_active{{{EV}}})"
+REDIS_MEM = f"max(redis_memory_used_bytes{{{EV}}}) / max(redis_memory_max_bytes{{{EV}}})"
+RESTARTS_SEL = f"kube_pod_container_status_restarts_total{{{NS},{APP_PODS}}}"  # api · redis 컨테이너
+OOM_SEL = f'kube_pod_container_status_last_terminated_reason{{{NS},{APP_PODS},reason="OOMKilled"}}'
+
+
+def redis_errors(window):
+    """Redis 오류/s = 메모리 부족(OOM) 명령 + 거부된 연결. err=ERR 는 exporter 자체 명령 오류라 뺀다. OOM 시리즈는 생길 때만 있다"""
+    return (f"sum(rate(redis_rejected_connections_total{{{EV}}}[{window}])) + "
+            f'(sum(rate(redis_errors_total{{{EV},err=~"OOM.*"}}[{window}])) or on() 0 * {REDIS_UP})')
+
+
+def startup_dist(title, w):
+    """Pod 기동 시간 분포 (Bar chart) — 시간 범위 안 api Pod 마다 생성 → Ready(kube_pod_status_ready_time − kube_pod_created)를 구간별로
+    ~30 · 30~60초 초록 · 60~90초 노랑 · 90초~ 빨강"""
+    started = (f"((max by (pod) (last_over_time(kube_pod_status_ready_time{{{NS}}}[$__range])) - max by (pod) "
+               f"(last_over_time(kube_pod_created{{{NS}}}[$__range]))) and on(pod) last_over_time({pods('api')}[$__range]))")
+    buckets = [("~30초", f"{started} < 30", GREEN), ("30~60초", f"({started} >= 30) < 60", GREEN),
+               ("60~90초", f"({started} >= 60) < 90", YELLOW), ("90초~", f"{started} >= 90", RED)]
+    return bar_buckets(title, "시간 범위 안 api Pod 마다 생성 → Ready 까지 걸린 시간(kube_pod_status_ready_time − "
+                       "kube_pod_created)을 구간별로 센다", w,
+                       [prom(f"count({e}) or on() {present(over_range=True)}", n, instant=True) for n, e, _ in buckets],
+                       {n: c for n, _, c in buckets}, empty=EMPTY)
+
+
+def startup_max():
+    """범위 안 api Pod 기동(생성 → Ready) 시간 중 가장 긴 것(초) — 확장 칸 판정"""
+    return (f"max((max by (pod) (last_over_time(kube_pod_status_ready_time{{{NS}}}[$__range])) - max by (pod) "
+            f"(last_over_time(kube_pod_created{{{NS}}}[$__range]))) and on(pod) last_over_time({pods('api')}[$__range]))")
+
+
+def claim_heatmap(title, w, scheme=HEAT_ORANGE):
+    """발급 응답 시간 히트맵 — 1분마다 /coupons/claim 요청이 든 응답 시간 칸(Console 과 같은 버킷 증가)"""
+    return heatmap(title, "발급(/coupons/claim) 요청이 1분마다 어느 응답 시간 칸에 들었나 — 색이 진할수록 많다. "
+                   "칸 = 25 · 50 · 100 · 200 · 300 · 400 · 500 · 800ms · 1 · 2 · 5초 · 그 위(+Inf). 꼬리가 위(느린 쪽)로 번지는 시각을 찾는다. "
+                   "요청이 없으면 Grafana 기본 글자(No data) — 히트맵은 빈 상태 글자를 바꿀 수 없다", w, [
+                       prom(f"sum by (le) ({bucket_increase(f'{EV},{CLAIM}', '$__interval')})", "{{le}}", interval="1m", heatmap=True)],
+                   scheme=scheme)
+
 # ---------- 발급 ALB 대상 그룹 (CloudWatch 서울) ----------
 ISSUANCE_ALB = "app/tetra-dev-issuance-alb/4533c28a8dac4993"  # infra-aws 발급 ALB(이벤트 Ingress 가 group 으로 같이 쓴다)
 
@@ -169,17 +221,17 @@ KEDA_MAX = ('max by (event_id) (label_replace(max_over_time(kube_horizontalpodau
             '"keda-hpa-issuance-([0-9]+)"))')
 POD_RATIO = f"({READY_MAX} / {KEDA_MAX} + {KEDA_MAX} * 1e-9)"  # Ready ÷ KEDA 최대 — 1e-9 × 최대로 6/12 와 2/4 를 가른다(글자 매핑 열쇠)
 RPS_MAX = (f'max by (event_id) (max_over_time((sum by (event_id) (rate(http_server_requests_seconds_count{{uri!~"{EXCL}"}}[1m])))'
-           '[28d:15s] offset -14d))')  # ① RPS 칸과 같은 식(rate 1m, 15초 간격)의 14일 최대 — 1분 간격이면 1분 안 급증을 놓친다(12: 6.5 vs 28.9)
+           '[28d:15s] offset -14d))')  # ① 요청량 칸과 같은 식(rate 1m, 15초 간격)의 14일 최대 — 1분 간격이면 1분 안 급증을 놓친다(12: 6.5 vs 28.9)
 # 발급 p95 최대 열은 뺐다 — Console 식(새 버킷 포함) 14일 × 1분이 1.8초(표 전체 1초 안을 넘는다). rate 식은 0.5초지만 첫 요청을
 # 놓쳐(이벤트 13: 없음) ① 발급 p95 칸과 달라진다
 
 
 def event_list(uid, w):
     """이벤트 고르기 보조 표 — 14일 안 이벤트(모든 테넌트, 최근이 위): 이벤트(번호 굵게 · 날짜 · 요일) · 상태(진행 중 · 끝남 배지) ·
-    데이터 구간(시작 – 끝 · 길이) · 최대 RPS · Pod(최대 Ready / KEDA 최대, 닿으면 주황 글자), 숫자만. 열은 패널 폭을 똑같이
+    데이터 구간(시작 – 끝 · 길이) · 최대 요청량 · Ready Pod(최대 Ready / KEDA 최대, 닿으면 주황 글자), 숫자만. 열은 패널 폭을 똑같이
     나눈다. 지금 고른 이벤트 줄은 배경색. 이벤트 칸만 링크 — 같은 대시보드의 그 이벤트 구간(앞뒤 5분) + 변수로. 테넌트 ·
     from_ms · to_ms 열은 숨기고 링크에만 쓴다. 표 응답은 1초 안 — 시작 · 끝은 서브쿼리 없는 범위 벡터(first_seen · last_seen),
-    가장 무거운 열은 최대 RPS"""
+    가장 무거운 열은 최대 요청량"""
     f, l = first_seen(), last_seen()
 
     def kst(e):
@@ -202,16 +254,16 @@ def event_list(uid, w):
                        by="event_id")
     url = (f"/d/{uid}?var-tenant=${{__data.fields.tenant_id}}&var-event=${{__data.fields.event_id}}"
            "&from=${__data.fields.from_ms}&to=${__data.fields.to_ms}")
-    return table("이벤트 목록 — 번호를 누르면 그 구간으로", "보존 기간(14일) 안 이벤트(모든 테넌트, 최근이 위). 데이터 구간 = "
+    return table("이벤트 목록", "보존 기간(14일) 안 이벤트(모든 테넌트, 최근이 위). 데이터 구간 = "
                  "이벤트 시작 · 종료가 아니라 앱 지표가 있는 구간(api 앱이 처음 뜬 시각 – 마지막으로 수집된 시각 · 길이). 상태 = "
-                 f"마지막 데이터가 {LIVE[:-1]}분 안이면 진행 중. 최대 RPS = ① RPS 칸과 같은 식의 14일 최대, Pod = 최대 Ready / "
-                 "KEDA 최대 Pod(닿으면 주황). 지금 고른 이벤트 줄은 배경색. 이벤트 번호를 누르면 그 이벤트 구간(앞뒤 5분)과 테넌트 · "
+                 f"마지막 데이터가 {LIVE[:-1]}분 안이면 진행 중. 최대 요청량 = ① 요청량 칸과 같은 식의 14일 최대(req/s), Ready Pod = "
+                 "최대 Ready / KEDA 최대 Pod(닿으면 주황). 지금 고른 이벤트 줄은 배경색. 이벤트 번호를 누르면 그 이벤트 구간(앞뒤 5분)과 테넌트 · "
                  "이벤트 변수로 다시 연다", w,
                  [prom(text, instant=True, table=True), prom(picked, instant=True, table=True),
                   prom(RPS_MAX, instant=True, table=True), prom(POD_RATIO, instant=True, table=True),
                   prom(pods, instant=True, table=True)],
-                 rename={"ev": "이벤트", "state": "상태", "span": "데이터 구간", "Value #C": "최대 RPS", "Value #D": "Pod"},
-                 order=["이벤트", "상태", "데이터 구간", "최대 RPS", "Pod"], exclude=("Value #A", "wd"),
+                 rename={"ev": "이벤트", "state": "상태", "span": "데이터 구간", "Value #C": "최대 요청량", "Value #D": "Ready Pod"},
+                 order=["이벤트", "상태", "데이터 구간", "최대 요청량", "Ready Pod"], exclude=("Value #A", "wd"),
                  cell_height="md", align="left",  # no_value 는 빈 칸마다 찍혀 두지 않는다(빈 칸은 '–')
                  before=[text_map("Value #D", "E", "Value #E", "t"),
                          {"id": "joinByField", "options": {"byField": "event_id", "mode": "outerTabular"}},
@@ -221,5 +273,5 @@ def event_list(uid, w):
                          {"id": "sortBy", "options": {"fields": {}, "sort": [{"field": "from_ms", "desc": True}]}}],
                  overrides=[hidden_column(n) for n in ("tenant_id", "event_id", "from_ms", "to_ms")] + [
                      row_highlight("Value #B", PICKED), markdown_cell("이벤트"), column_link("이벤트", "이 이벤트 구간으로", url),
-                     pill_cell("상태", {"진행 중": BLUE, "끝남": GRAY}), number_cell("최대 RPS", unit="reqps"),
-                     number_cell("Pod", thresholds=steps(TEXT, (0.9999, ORANGE)), empty=None)])
+                     pill_cell("상태", {"진행 중": BLUE, "끝남": GRAY}), number_cell("최대 요청량", unit="reqps"),
+                     number_cell("Ready Pod", thresholds=steps(TEXT, (0.9999, ORANGE)), empty=None)])
