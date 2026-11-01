@@ -3,6 +3,7 @@
 # 패널 함수는 dict 를 돌려준다(w = 폭, 24칸 기준). 줄은 line(높이, 패널…), 한 칸에 위아래로 쌓을 때 stack(폭, (높이, 패널)…),
 # 칸 여러 개를 cols 개씩 접을 때 grid(cols, 높이, 패널…), 줄 묶음은 row(제목, [줄…], collapsed). 제목 없는 패널은 투명(tile · stat_tile · text_panel)과
 # strip(카드 배경 한 줄)만 — 마우스를 올리면 (i). 변수는 query_var · custom_var(데이터 소스는 uid 고정, 데이터 소스 변수는 두지 않는다)
+import json
 
 # ---------- 데이터 소스 (kube-prometheus-stack values.yaml 에서 uid 를 고정했다) ----------
 PROM = {"type": "prometheus", "uid": "prometheus"}
@@ -10,10 +11,13 @@ AM = {"type": "alertmanager", "uid": "alertmanager"}
 CW_SEOUL = {"type": "cloudwatch", "uid": "cloudwatch-seoul"}
 CW_USE1 = {"type": "cloudwatch", "uid": "cloudwatch-use1"}
 MIXED = {"type": "datasource", "uid": "-- Mixed --"}  # 한 패널에 데이터 소스가 둘 이상일 때 (패널 자리에만)
-DATASOURCE_UIDS = ("prometheus", "alertmanager", "cloudwatch-seoul", "cloudwatch-use1")
+EXPR = {"type": "__expr__", "uid": "__expr__"}  # Grafana 서버 식(SQL) — 다른 쿼리 결과(refId 가 표 이름)를 합친다
+DATASOURCE_UIDS = ("prometheus", "alertmanager", "cloudwatch-seoul", "cloudwatch-use1", "__expr__")
 DATASOURCE_NAMES = {"prometheus": "Prometheus"}  # Alert list 는 데이터 소스를 이름으로 저장한다
 CORE_PANELS = ("row", "stat", "bargauge", "table", "timeseries", "state-timeline", "alertlist", "text", "barchart", "canvas",
                "heatmap")
+PLUGIN_PANELS = {"gapit-htmlgraphics-panel": "2.2.3", "grafana-polystat-panel": "2.1.16"}  # 패널 플러그인 → 버전
+# kube-prometheus-stack values.yaml grafana.ini plugins.preinstall 과 같아야 한다(build.py 가 비교)
 
 # ---------- 색 · 임계값 — 정상 초록 · 주의 노랑(이벤트 · 변화는 주황) · 위험 빨강 ----------
 GREEN, YELLOW, RED, BLUE, GRAY, TEXT = "green", "yellow", "red", "blue", "#8e8e8e", "text"
@@ -21,6 +25,8 @@ ORANGE, PURPLE, TRANSPARENT = "orange", "purple", "transparent"
 TILE_SHADE = {GREEN: "dark-green", YELLOW: "#C4802A", ORANGE: "#C4802A", RED: "dark-red", BLUE: "dark-blue",
               PURPLE: "#5A4A8C", GRAY: "#5a5a5a"}  # 요약 칸 배경 — 흰 글자가 읽히는 진한 색(주의는 차분한 주황)
 # 보라는 시안 app 노드 칸 색 — Grafana dark-purple(#8F3BB8)은 시안보다 밝다. 추이선은 배경에서 나온다(흰 40% · 선은 밝게)
+EMPTY_TEXT = "#bcccdd"  # 빈 상태 글자(stat · LCD) — sapphiredusk text.secondary, 시계열 · 히트맵의 빈 문구와 같은 색
+EMPTY_BG = "panel-bg"  # 빈 요약 칸 배경 — Grafana 이름 색(테마 background.primary, sapphiredusk #12192e). 칸 글자는 Stat 이 흰색으로 고정한다
 
 
 def steps(base, *pairs):
@@ -132,14 +138,6 @@ def ref_line(name, color=GRAY, right=False):
     return series(name, color, dashed=True, fill=0, right=right, no_stack=True)
 
 
-TOGGLE_HINT = " (눌러서 보기)"
-
-
-def toggle_name(name):
-    """timeseries(toggles=…) 계열의 범례 이름 '<name> (눌러서 보기)' — 쿼리 범례에 쓴다"""
-    return name + TOGGLE_HINT
-
-
 def _hidden_by_default(names):
     """Grafana 범례 숨김 규칙(hideSeriesFrom)을 미리 저장 — names 만 숨긴다(include). 범례를 그냥 누르면 Grafana 가 이 규칙을 지워
     모두 보인다(새로 고치면 다시 숨는다). 설정 덮어쓰기(custom.hideFrom)로 숨기면 범례를 눌러도 보이지 않는다"""
@@ -149,35 +147,63 @@ def _hidden_by_default(names):
 
 
 # ---------- 쿼리 ----------
-def prom(expr, legend="", instant=False, table=False, interval=None, heatmap=False):
-    """heatmap = 히스토그램 버킷(le)을 누적 → 칸별로 바꿔 받는다(heatmap 패널)"""
+def _hidden(t, hide):
+    if hide:
+        t["hide"] = True  # 그림에서 빠진다 — SQL 식이 읽으면 그래도 실행된다
+    return t
+
+
+def prom(expr, legend="", instant=False, table=False, interval=None, heatmap=False, hide=False):
+    """heatmap = 히스토그램 버킷(le)을 누적 → 칸별로 바꿔 받는다(heatmap 패널). hide = SQL 식의 재료로만"""
     t = {"datasource": PROM, "editorMode": "code", "expr": expr, "legendFormat": legend,
          "instant": instant, "range": not instant, "format": "heatmap" if heatmap else "table" if table else "time_series"}
     if interval:
         t["interval"] = interval  # 최소 간격 = 막대 하나의 폭 ($__interval)
-    return t
+    return _hidden(t, hide)
 
 
-def cw(namespace, metric, dims, stat, label, period="3600", ds=CW_SEOUL):
+def cw(namespace, metric, dims, stat, label, period="3600", ds=CW_SEOUL, hide=False):
     """CloudWatch 지표 하나 (ds = CW_SEOUL · CW_USE1). label 은 범례 · 값 이름"""
-    return {"datasource": ds, "queryMode": "Metrics", "region": "default", "id": "", "namespace": namespace,
-            "metricName": metric, "dimensions": dims, "statistic": stat, "period": period, "matchExact": True,
-            "expression": "", "label": label, "metricQueryType": 0, "metricEditorMode": 0, "sqlExpression": ""}
+    return _hidden({"datasource": ds, "queryMode": "Metrics", "region": "default", "id": "", "namespace": namespace,
+                    "metricName": metric, "dimensions": dims, "statistic": stat, "period": period, "matchExact": True,
+                    "expression": "", "label": label, "metricQueryType": 0, "metricEditorMode": 0, "sqlExpression": ""}, hide)
 
 
-def cw_expr(expression, label, period="3600", ds=CW_SEOUL):
+def cw_expr(expression, label, period="3600", ds=CW_SEOUL, hide=False):
     """CloudWatch 식 (SEARCH · SUM 등, ds = CW_SEOUL · CW_USE1). 요금은 SEARCH 가 찾은 지표 수만큼
-    SEARCH 가 아무것도 못 찾으면 SUM(SEARCH) 는 빈 결과, FILL(SUM(SEARCH), 0) 은 오류"""
-    return {"datasource": ds, "queryMode": "Metrics", "region": "default", "id": "", "namespace": "",
-            "period": period, "matchExact": True, "expression": expression, "label": label,
-            "metricQueryType": 0, "metricEditorMode": 1, "sqlExpression": ""}
+    SEARCH 가 아무것도 못 찾으면 SUM(SEARCH) 는 빈 결과, FILL(SUM(SEARCH), 0) 은 오류
+    hide(SQL 식의 재료)면 statistic 을 넣는다 — 식에는 쓰이지 않지만 서버가 없으면 거절한다(브라우저 패널은 기본값을 채운다)"""
+    t = {"datasource": ds, "queryMode": "Metrics", "region": "default", "id": "", "namespace": "",
+         "period": period, "matchExact": True, "expression": expression, "label": label,
+         "metricQueryType": 0, "metricEditorMode": 1, "sqlExpression": ""}
+    if hide:
+        t["statistic"] = "Average"
+    return _hidden(t, hide)
+
+
+def sql(expression):
+    """Grafana 서버 식(SQL, MySQL 문법) — 같은 패널 쿼리를 refId 로 읽는다(hide 한 재료 쿼리도 실행된다). 시계열은 time · __value__ ·
+    라벨 열, Prometheus instant 표는 라벨 열 · __value__. 재료가 0행이면 집계가 NULL — COALESCE 로 채운다. 결과는 표 하나(열 이름 = AS)
+    재료 쿼리의 refId 는 dashboard() 가 차례로 매긴다(A, B, …) — 식 안 이름은 sql_refs 로 맞춘다"""
+    return {"datasource": EXPR, "type": "sql", "expression": expression}
+
+
+def sql_refs(*targets):
+    """쿼리 목록의 refId(A, B, …) — SQL 식 안에서 재료 표 이름으로 쓴다. dashboard() 와 같은 규칙"""
+    return [_ref(i) for i in range(len(targets))]
+
+
+def ref_at(i):
+    """i 번째(0 부터) 쿼리의 refId — 다음에 붙일 쿼리를 가리킬 때(of_max 의 ref_id 등)"""
+    return _ref(i)
 
 
 # ---------- 글자 라벨 (PromQL) — 숫자를 문장으로: Canvas 칸 · 표 열 · 범례 ----------
-def text_labels(value, nums, texts, by="", keep=(), pad=(), commas=()):
+def text_labels(value, nums, texts, by="", keep=(), pad=(), commas=(), dash=()):
     """값 식(value)에 글자 라벨을 붙인다. 값은 그대로
     nums  = [(이름, 식)]: 식의 값(정수)을 라벨 이름="값" 으로 옮긴다(count_values). 식은 by 묶음마다 값 하나
     pad · commas = nums 이름 중 두 자리로 채울 것(5 → 05) · 천 단위 쉼표를 넣을 것(1743 → 1,743, 정수만)
+    dash = nums 이름 중 값 -1 을 '–' 로(식 끝에 'or on() vector(-1)' — 지표가 없어도 다른 글자는 나오게)
     texts = [(라벨, [재료 라벨…], [(정규식, 틀)…])]: 재료를 ';' 로 이은 글자에 정규식을 차례로 대 맞으면 라벨 = 틀.
             정규식은 전체 일치, 틀의 묶음은 ${1} 처럼 중괄호로(바로 뒤 한글이 이름으로 읽힌다). 뒤에 맞은 것이 이긴다 — 일반 → 특수 순서로
     재료 라벨(nums 이름 · 이은 글자)은 끝에 지운다 — keep 에 든 이름만 남긴다"""
@@ -190,6 +216,8 @@ def text_labels(value, nums, texts, by="", keep=(), pad=(), commas=()):
     for name in commas:  # 두 번 — 999,999,999 까지
         for _ in range(2):
             e = f'label_replace({e}, "{name}", "${{1}},${{2}}${{3}}", "{name}", "([0-9]+)([0-9]{{3}})(,.*)?")'
+    for name in dash:
+        e = f'label_replace({e}, "{name}", "–", "{name}", "-1")'
     for dst, srcs, rules in texts:
         j = f"{dst}_src"
         e = f'label_join({e}, "{j}", ";", {", ".join(chr(34) + s + chr(34) for s in srcs)})'
@@ -255,9 +283,9 @@ def _panel(kind, title, desc, w, targets=None, unit=None, thresholds=None, mappi
 
 
 def gray_empty(text):
-    """값이 없을 때(null · NaN) 값 자리 글자 = text, 회색 — stat · bar gauge 는 값 없음 글자도 임계값 색(초록 등)으로 칠한다
-    시계열 · 표는 no_value 만으로 작은 회색 글자(패널 가운데)"""
-    return {"type": "special", "options": {"match": "null+nan", "result": {"text": text, "color": GRAY, "index": 0}}}
+    """값이 없을 때(null · NaN) 값 자리 글자 = text, 빈 상태 색(EMPTY_TEXT) — stat · bar gauge 는 값 없음 글자도 임계값 색(초록 등)으로
+    칠한다. 시계열 · 표는 no_value 만으로 작은 회색 글자(패널 가운데)"""
+    return {"type": "special", "options": {"match": "null+nan", "result": {"text": text, "color": EMPTY_TEXT, "index": 0}}}
 
 
 def stat(title, desc, w, targets, unit=None, thresholds=NEUTRAL, calc="lastNotNull", no_value="0", name=True,
@@ -362,13 +390,13 @@ TILE_EMPTY = "–"  # 요약 칸 값 없음 — 큰 글자 대신 줄표, 배경
 def stat_tile(desc, w, targets, unit=None, thresholds=NEUTRAL, decimals=0, minmax=None, transformations=None, calc="max"):
     """요약 칸 (Stat) — 칸 전체 배경색(값 색, TILE_SHADE 로 진하게) · 이름 줄(라벨 name) · 큰 값 · 아래 추이선
     큰 값 = 시간 범위 안 최대(calc max — 끝난 이벤트도 마지막 0 이 아니라 최대, 색도 최대 기준). 이름 줄은 peak_label
-    ('최대 시각 · 지금 값'). 쿼리는 tile_target — 값이 없으면 회색 배경에 '–'(이유는 이름 줄)
+    ('최대 시각 · 지금 값'). 쿼리는 tile_target — 값이 없으면 패널 바탕색(EMPTY_BG)에 '–'(이유는 이름 줄)
     점은 TILE_STEP 마다(maxDataPoints 를 크게 — 칸이 좁으면 Grafana 가 간격을 넓혀 최대를 놓친다)
     제목 없는 투명 패널 — 설명은 마우스를 올리면 (i). 이름 줄이 칸보다 길면 두 줄로 접힌다"""
     p = _panel("stat", "", desc, w, targets, unit, _shade(thresholds), decimals=decimals, minmax=minmax,
                   no_value=TILE_EMPTY, transparent=True, transformations=transformations,
                   mappings=[{"type": "special", "options": {"match": "null+nan",
-                                                            "result": {"text": TILE_EMPTY, "color": TILE_SHADE[GRAY], "index": 0}}}],
+                                                            "result": {"text": TILE_EMPTY, "color": EMPTY_BG, "index": 0}}}],
                   options={"reduceOptions": {"values": False, "calcs": [calc], "fields": ""}, "orientation": "auto",
                            "textMode": "value_and_name", "colorMode": "background_solid", "graphMode": "area",
                            "justifyMode": "auto", "wideLayout": True, "showPercentChange": False,
@@ -377,28 +405,34 @@ def stat_tile(desc, w, targets, unit=None, thresholds=NEUTRAL, decimals=0, minma
     return p
 
 
-def of_max(expr, ref_id="B"):
-    """요약 칸 큰 값을 '<값> / <최대>'로(예: Pod Ready 6 / 12) — expr(값 하나, 예: KEDA 최대 Pod)를 칸의 최대(max)와 단위 꼬리
+def of_max(expr, ref_id="B", field=None, match="byName"):
+    """요약 칸 큰 값을 '<값> / <최대>'로(예: Ready Pod 6 / 12) — expr(값 하나, 예: KEDA 최대 Pod)를 칸의 최대(max)와 단위 꼬리
     (suffix: / <최대>)로. 임계값 percentage 와 같이 쓰면 색 = 값 ÷ 최대. (쿼리, 변환) 을 돌려준다 — 쿼리는 칸의 ref_id 번째
-    (instant 표: 라벨 max · unit 이 열이 된다, configFromData 는 열 이름으로 맞춘다)이고 그림에서 빠진다"""
+    (instant 표: 라벨 max · unit 이 열이 된다, configFromData 는 열 이름으로 맞춘다)이고 그림에서 빠진다
+    field = 이 값에만(막대 여러 개 중 한 줄, match = byName · byRegexp '/…/') — 없으면 모든 값"""
     q = prom(text_labels(expr, [("max", expr)], [("unit", ["max"], [("(.*)", "suffix: / ${1}")])], keep=("max",)),
              instant=True, table=True)
-    return q, {"id": "configFromData", "options": {"configRefId": ref_id, "mappings": [
+    opts = {"configRefId": ref_id, "mappings": [
         {"fieldName": "max", "handlerKey": "max", "reducerId": "lastNotNull"},
-        {"fieldName": "unit", "handlerKey": "unit", "reducerId": "lastNotNull"}]}}
+        {"fieldName": "unit", "handlerKey": "unit", "reducerId": "lastNotNull"}]}
+    if field:
+        opts["applyTo"] = {"id": match, "options": field}
+    return q, {"id": "configFromData", "options": opts}
 
 
 def bar_lcd(title, desc, w, targets, unit="percentunit", thresholds=USAGE, minmax=(0, 1), decimals=0,
-            name_placement="auto", vertical=False, no_value="0", links=None, overrides=None, display_name=None):
+            name_placement="auto", vertical=False, no_value="0", links=None, overrides=None, display_name=None, calc="lastNotNull",
+            transformations=None):
     """막대 게이지 (Retro LCD) — 비율을 주의 · 위험 칸으로. name_placement top = 이름을 막대 위에,
     vertical = 세로 막대(값 위 · 이름 아래). 값이 없을 때 글자만 보이려면 lcd_placeholder
-    막대가 하나면 Grafana 가 이름을 숨긴다 — 하나여도 보이려면 display_name(예: "${__field.labels.short}")"""
+    막대가 하나면 Grafana 가 이름을 숨긴다 — 하나여도 보이려면 display_name(예: "${__field.labels.short}")
+    calc = 계열 하나를 값 하나로(lastNotNull · max — CloudWatch 처럼 범위 계열이면 max 가 범위 최대)"""
     return _panel("bargauge", title, desc, w, targets, unit, thresholds, overrides=overrides, no_value=no_value,
-                  decimals=decimals, minmax=minmax, links=links, display_name=display_name,
+                  decimals=decimals, minmax=minmax, links=links, display_name=display_name, transformations=transformations,
                   options={"displayMode": "lcd", "orientation": "vertical" if vertical else "horizontal",
                            "showUnfilled": True, "valueMode": "color", "namePlacement": name_placement,
                            "sizing": "auto", "minVizHeight": 16, "minVizWidth": 8, "maxVizHeight": 300,
-                           "reduceOptions": {"values": False, "calcs": ["lastNotNull"], "fields": ""}})
+                           "reduceOptions": {"values": False, "calcs": [calc], "fields": ""}})
 
 
 def lcd_placeholder(label, text):
@@ -408,7 +442,7 @@ def lcd_placeholder(label, text):
     return (f' or on() label_replace(vector(NaN), "{label}", "{text}", "", "")',
             by_name(text, ("displayName", " "), ("color", {"mode": "thresholds"}), ("thresholds", steps(TRANSPARENT)),
                     ("mappings", [{"type": "special", "options": {"match": "null+nan",
-                                                                   "result": {"text": text, "color": GRAY, "index": 0}}}])))
+                                                                   "result": {"text": text, "color": EMPTY_TEXT, "index": 0}}}])))
 
 
 def bar_buckets(title, desc, w, targets, colors, unit="none", empty="0"):
@@ -428,12 +462,16 @@ def bar_buckets(title, desc, w, targets, colors, unit="none", empty="0"):
                            "tooltip": {"mode": "single", "sort": "none"}})
 
 
-def heatmap(title, desc, w, targets, unit="s"):
+HEAT_ORANGE = ("Oranges", "dark-orange")  # (색 구성, 채움) — F1 그래프 상세
+HEAT_BLUE = ("Blues", "dark-blue")  # F2 이벤트 인프라 시안
+
+
+def heatmap(title, desc, w, targets, unit="s", scheme=HEAT_ORANGE):
     """히스토그램 버킷 히트맵 — 쿼리는 prom(..., heatmap=True)(범례 {{le}}), 칸 색이 진할수록 요청이 많다. y 축 = 버킷 상한(unit)
     값이 없을 때 글자는 Grafana 기본('No data', 화면 언어를 따른다) — heatmap 은 No value 옵션이 없어 저장해도 지워진다"""
     return _panel("heatmap", title, desc, w, targets, options={
         "calculate": False, "cellGap": 1, "cellValues": {"unit": "short", "decimals": 0},
-        "color": {"mode": "scheme", "scheme": "Oranges", "fill": "dark-orange", "scale": "exponential", "exponent": 0.5,
+        "color": {"mode": "scheme", "scheme": scheme[0], "fill": scheme[1], "scale": "exponential", "exponent": 0.5,
                   "steps": 64, "reverse": False},
         "exemplars": {"color": "rgba(255,0,255,0.7)"}, "filterValues": {"le": 1e-9},
         "legend": {"show": True}, "rowsFrame": {"layout": "auto"}, "selectionMode": "x", "showValue": "never",
@@ -495,6 +533,19 @@ def number_cell(name, unit=None, thresholds=None, empty="–"):
     return by_name(name, *props)
 
 
+LEVEL_MARKS = (("!", RED), ("~", YELLOW), ("=", GREEN))  # 글자 앞 표시 → 칸 색(위험 · 주의 · 정상) — SQL 식이 붙이고 표가 지운다
+
+
+def marked_cell(name, text=False):
+    """글자 칸 배경 = 글자 맨 앞 표시(LEVEL_MARKS: '!' 위험 · '~' 주의 · '=' 정상)의 색, 표시는 지우고 나머지 글자만
+    — 줄마다 단위 · 기준이 다른 표(계층별 오류 · 지연)에서 SQL 식이 판정해 붙인다. 표시가 없으면 배경 없음
+    text = 배경 대신 글자 색 — SQL 이 만든 글자 막대('▮▮▮▯▯ 30%')에. 표 게이지 칸은 값이 없어도 빈 막대를 그려 '–' 만 둘 수 없다"""
+    shade = {RED: RED, YELLOW: YELLOW, GREEN: GREEN} if text else {RED: "dark-red", YELLOW: TILE_SHADE[YELLOW], GREEN: "dark-green"}
+    cell = {"type": "color-text"} if text else {"type": "color-background", "mode": "basic"}
+    return by_name(name, ("custom.cellOptions", cell), ("color", {"mode": "fixed", "fixedColor": TEXT if text else TRANSPARENT}),
+                   ("mappings", regex_map(*[(f"^\\{m}(.*)$", "$1", shade[c]) for m, c in LEVEL_MARKS])))
+
+
 def column_link(name, title, url):
     """이 열의 칸만 링크(글자에 밑줄) — 표 links 는 모든 열에 걸린다. url 은 ${__data.fields.<원래 열 이름>} 으로 그 줄의 값"""
     return by_name(name, ("links", [data_link(title, url)]))
@@ -542,8 +593,8 @@ def timeseries(title, desc, w, targets, unit=None, bars=False, stack=False, thre
                minmax=None, links=None, overrides=None, decimals=None, no_value=None, step=False, by_value=False, soft_max=None,
                transformations=None, count=False, toggles=()):
     """by_value = 선 색을 값에 따라 thresholds 구간 색으로(같은 선이 1초 파랑 → 3초 노랑 …). 그때 계열 색 덮어쓰기는 쓰지 않는다
-    toggles = 처음엔 숨길 기준선 이름들 — 범례에만 흐리게 '<이름> (눌러서 보기)'(쿼리 범례 = toggle_name), 범례를 누르면 점선으로
-    그린다(새로 고치면 다시 숨는다). 숨긴 선은 축 범위에 들지 않는다 — Pod 수에 따라 바뀌는 처리 가능 최대처럼 값이 커서 다른 선을
+    toggles = 처음엔 숨길 기준선 이름들(쿼리 범례와 같게) — 범례에만 흐리게, 범례를 누르면 점선으로 그린다(새로 고치면 다시
+    숨는다 — 누르면 보인다는 안내는 패널 설명에). 숨긴 선은 축 범위에 들지 않는다 — Pod 수에 따라 바뀌는 처리 가능 최대처럼 값이 커서 다른 선을
     바닥에 붙이는 선(고정 숫자 기준은 thresholds 점선). Ctrl+누르기는 쓰지 않는다 — Grafana 가 다른 선을 모두 숨긴다
     축은 자동 — 기준 임계선(threshold_lines)까지 늘리지 않는다(soft_max 가 기준 이상이면 오류, below_thresholds). 값이 작으면 선이
     바닥에 붙어 안 보이므로 기준값은 패널 제목 · 범례 글자로 남기고, 점선은 값이 기준에 가까워지면 보인다.
@@ -561,7 +612,7 @@ def timeseries(title, desc, w, targets, unit=None, bars=False, stack=False, thre
     overrides = [{"matcher": {"id": "byFrameRefID", "options": r}, "properties": [
         {"id": "custom.hideFrom", "value": {"viz": False, "legend": True, "tooltip": False}}]} for r in pods] + (overrides or [])
     if toggles:  # 범례 숨김 규칙은 패널에 하나 — 맨 끝(Grafana 가 범례를 누를 때 쓰는 자리)
-        names = [toggle_name(n) for n in toggles]
+        names = list(toggles)
         overrides += [ref_line(n) for n in names] + [_hidden_by_default(names)]
     custom = {"drawStyle": "bars" if bars else "line", "lineWidth": 1, "fillOpacity": 80 if bars else 10,
               "lineInterpolation": "stepAfter" if step else "linear", "showPoints": "never", "spanNulls": False,
@@ -593,10 +644,13 @@ def drop_empty_series():
             {"id": "renameByRegex", "options": {"regex": "/^(.+?) (?:\\{.*\\}|\\1)$/", "renamePattern": "$1"}}]
 
 
-def timeline(title, desc, w, targets, mappings, show_value="never"):
+def timeline(title, desc, w, targets, mappings, show_value="never", overrides=None, no_value=None):
     """상태 띠 — 값(숫자)을 mappings 로 글자 · 색(매핑 밖은 회색). show_value auto = 띠 안에 글자(자리가 있을 때)
-    색은 고정 — 임계값 색이면 상태 띠가 값을 임계값 구간 글자(-∞+)로 바꿔 매핑을 건너뛴다"""
+    색은 고정 — 임계값 색이면 상태 띠가 값을 임계값 구간 글자(-∞+)로 바꿔 매핑을 건너뛴다. 줄마다 다른 매핑은 overrides(by_name)
+    no_value = 빈 상태 글자 — 상태 띠는 빈 프레임(필드 없음)이 있으면 'Data does not have a time field' 를 내고 프레임이 하나도 없을
+    때만 no_value 를 쓴다 → drop_empty_series 로 빈 프레임을 없앤다(Prometheus 도 결과가 없으면 빈 프레임을 돌려준다)"""
     return _panel("state-timeline", title, desc, w, targets, color={"mode": "fixed", "fixedColor": GRAY}, mappings=mappings,
+                  overrides=overrides, no_value=no_value, transformations=drop_empty_series() if no_value else None,
                   custom={"lineWidth": 0, "fillOpacity": 80},
                   options={"mergeValues": True, "showValue": show_value, "alignValue": "left", "rowHeight": 0.85,
                            "legend": {"showLegend": False, "displayMode": "list", "placement": "bottom"},
@@ -645,8 +699,97 @@ def tile(title, desc, w, target, value="Value", sub="", sub_field=None, threshol
                            "tooltip": {"mode": "none", "disableForOneClick": False}, "root": root})
 
 
+# ---------- 계층 상태 칸 (Canvas) — 왼쪽 색 띠 · 칸 이름 · 상태 · 부제 한 줄 ----------
+LEVELS = ((0, "정상", GREEN), (1, "진행 중", BLUE), (2, "주의", YELLOW), (3, "위험", RED))  # 클수록 나쁘다 — 가장 나쁜 값 = max
+
+
+def worst(warn=(), danger=(), progress=()):
+    """조건들 → 가장 나쁜 단계(LEVELS: 0 정상 · 1 진행 중 · 2 주의 · 3 위험), 라벨 없는 값 하나(PromQL)
+    조건 = 비교로 걸러 값이 남으면 참인 식('max_over_time(x[…]) >= 0.02' 등) — 비거나 지표가 없으면 거짓"""
+    parts = ["vector(0)"]
+    for level, conds in ((1, progress), (2, warn), (3, danger)):
+        for c in conds:  # 조건마다 라벨 c 를 달리해야 or 가 앞 조각을 지우지 않는다
+            parts.append(f'(label_replace(vector({level}), "c", "{len(parts)}", "", "") and on() ({c}))')
+    return f"max({' or '.join(parts)})"
+
+
+STATUS_TEXT = (12, 22, 11)  # 계층 상태 칸 글자 — 칸 이름 · 상태 · 부제 px
+
+
+def status_tile(title, desc, w, targets, value="Value", sub="sub", transformations=None):
+    """계층 상태 칸 (Canvas, 높이 3) — 왼쪽 색 띠(단계 색) · 칸 이름(고정 글자) · 상태(값 필드 value 의 단계 → LEVELS 글자) · 부제 한 줄
+    (글자 필드 sub). 단계는 worst(PromQL) 또는 SQL 식. 값이 없으면(이벤트 밖) 띠 회색 · 상태 '–'. 칸 바탕은 패널 바탕색(EMPTY_BG)
+    제목 없는 투명 패널 — 설명은 마우스를 올리면 (i)"""
+    name_px, state_px, sub_px = STATUS_TEXT
+    band = {"type": "rectangle", "name": "띠", "config": {"text": {"mode": "fixed", "fixed": ""}, "color": {"fixed": TRANSPARENT},
+                                                         "size": 12, "align": "center", "valign": "middle"},
+            "constraint": {"horizontal": "left", "vertical": "topbottom"},
+            "placement": {"left": 0, "width": 5, "top": 0, "bottom": 0, "rotation": 0},
+            "background": {"color": {"field": value, "fixed": GRAY}}, "border": {"color": {"fixed": TRANSPARENT}}}
+    texts = [_canvas_text("칸 이름", 7, 18, name_px, {"mode": "fixed", "fixed": title}, EMPTY_TEXT),
+             _canvas_text("상태", 25, 34, state_px, {"mode": "field", "field": value, "fixed": TILE_EMPTY}, "#ffffff"),
+             _canvas_text("부제", 62, 34, sub_px, {"mode": "field", "field": sub, "fixed": ""}, EMPTY_TEXT, valign="top")]
+    for t in texts:
+        t["placement"]["left"] = 14  # 띠 오른쪽
+    root = {"type": "frame", "name": "칸", "elements": [band] + texts, "background": {"color": {"fixed": EMPTY_BG}},
+            "border": {"color": {"fixed": TRANSPARENT}, "radius": 4}}
+    mappings = value_map(*LEVELS) + [{"type": "special", "options": {"match": "null+nan",
+                                                                      "result": {"text": TILE_EMPTY, "color": GRAY, "index": len(LEVELS)}}}]
+    return _panel("canvas", "", desc, w, targets, mappings=mappings, no_value=TILE_EMPTY, decimals=0, transparent=True,
+                  transformations=transformations, color={"mode": "fixed", "fixedColor": GRAY},
+                  options={"inlineEditing": False, "panZoom": False, "zoomToContent": False, "showAdvancedTypes": False,
+                           "tooltip": {"mode": "none", "disableForOneClick": False}, "root": root})
+
+
+# ---------- 패널 플러그인 (PLUGIN_PANELS — values.yaml 에서 버전 고정 설치) ----------
+def polystat(title, desc, w, targets, steps_, mappings=None, unit="percentunit", decimals=0, operator="max", radius=54, columns=7,
+             text_px=(13, 18), chars=8):
+    """벌집 (grafana-polystat-panel) — 계열마다 육각형 하나(이름 = 범례), 값 = 범위 안 operator(max · lastNotNull 등)
+    steps_ = [(이 값 이상, 색)…] 낮은 값부터 — 가장 낮은 칸보다 작은 값도 첫 칸 색(값 매핑 -1 → '기동' 등).
+    색은 플러그인이 그대로 칠한다(Grafana 이름 색이 아니라 #hex). 글자 색은 육각형마다 자동(밝은 칸 검정 · 어두운 칸 흰색)
+    크기는 고정 — radius = 육각형 반지름 px(가로 = √3 × radius), 한 줄 columns 개(넘치면 다음 줄), 글자 text_px = (이름, 값) px,
+    이름이 chars 자를 넘으면 말줄임. 값과 단위 사이 공백('1 %')은 플러그인이 늘 넣는다(바꿀 옵션 없음)"""
+    thresholds = [{"value": v, "state": 1 if i == len(steps_) - 1 else 0, "color": c} for i, (v, c) in enumerate(steps_)]
+    p = _panel("grafana-polystat-panel", title, desc, w, targets, unit=unit, decimals=decimals, mappings=mappings, options={
+        "autoSizeColumns": False, "autoSizeRows": True, "autoSizePolygons": False, "layoutNumColumns": columns, "layoutNumRows": 8,
+        "layoutDisplayLimit": 100, "globalPolygonSize": str(radius), "globalPolygonBorderSize": 2,
+        "globalPolygonBorderColor": "rgba(0, 0, 0, 0)", "globalTextFontFamily": "Inter", "globalAutoScaleFonts": False,
+        "globalLabelFontSize": text_px[0], "globalValueFontSize": text_px[1], "globalCompositeValueFontSize": text_px[1],
+        "globalTextFontAutoColorEnabled": True, "globalTextFontColor": "#000000", "ellipseEnabled": True, "ellipseCharacters": chars, "sortByDirection": 7, "sortByField": "name",  # 7 = 자연 정렬(오름차순)
+        "globalTooltipsEnabled": True, "globalTooltipsFontFamily": "Inter", "globalTooltipsShowTimestampEnabled": False,
+        "globalTooltipsShowValueEnabled": True, "globalShowTooltipColumnHeadersEnabled": True, "tooltipDisplayMode": "all",
+        "tooltipDisplayTextTriggeredEmpty": "OK", "tooltipPrimarySortDirection": 2, "tooltipPrimarySortByField": "thresholdLevel",
+        "tooltipSecondarySortDirection": 2, "tooltipSecondarySortByField": "value", "globalDisplayMode": "all",
+        "globalDisplayTextTriggeredEmpty": "OK", "globalShowValueEnabled": True, "globalShowTimestampEnabled": False,
+        "globalShowTimestampFormat": "YYYY-MM-DD HH:mm:ss", "globalShowTimestampFontSize": 12, "globalShowTimestampPosition": "below",
+        "globalShowTimestampYOffset": 0, "globalShape": "hexagon_pointed_top", "globalGradientsEnabled": False,
+        "globalFillColor": steps_[0][1], "globalUnitFormat": unit, "globalOperator": operator, "globalDecimals": decimals,
+        "globalThresholdsConfig": thresholds, "globalClickthrough": "", "globalClickthroughSanitizedEnabled": True,
+        "globalClickthroughNewTabEnabled": False, "globalClickthroughCustomTargetEnabled": False, "globalClickthroughCustomTarget": "",
+        "globalRegexPattern": "", "overrideConfig": {"overrides": []}, "compositeGlobalAliasingEnabled": False,
+        "compositeConfig": {"composites": [], "enabled": False, "animationSpeed": "1500"}})
+    p["pluginVersion"] = PLUGIN_PANELS["grafana-polystat-panel"]
+    return p
+
+
+def html_graphics(title, desc, w, targets, files, code_data):
+    """HTML graphics (gapit-htmlgraphics-panel) — 패널 안 HTML · CSS · JS. files = {html · css · onInit · onRender: tetra/ 기준 파일 경로}
+    — 여기에는 {"$file": 경로} 만 두고 build.py 가 파일 글자를 넣는다(JS 금지어 검사도 build.py). code_data = JS 가 읽는 설정(JSON)
+    JS 는 패널 데이터(data.series)만 쓴다 — 외부 스크립트 · 네트워크 · eval 없음, 데이터 글자는 textContent 로만
+    onInitOnResize — 패널 크기가 바뀌면 onInit 을 다시 돌린다(그림을 패널 비율에 맞춰 다시 그린다)"""
+    p = _panel("gapit-htmlgraphics-panel", title, desc, w, targets, options={
+        "html": {"$file": files["html"]}, "css": {"$file": files["css"]}, "onInit": {"$file": files["onInit"]},
+        "onRender": {"$file": files["onRender"]}, "rootCSS": "", "codeData": json.dumps(code_data, ensure_ascii=False, sort_keys=True),
+        "add100Percentage": True, "centerAlignContent": True, "overflow": "hidden", "useGrafanaScrollbar": False, "SVGBaseFix": True,
+        "renderOnMount": True, "panelupdateOnMount": True, "dynamicData": False, "dynamicFieldDisplayValues": False,
+        "dynamicProps": False, "dynamicHtmlGraphics": False, "onInitOnResize": True, "importedPanelOptions": "",
+        "calcsMutation": "none", "reduceOptions": {"values": False, "calcs": ["lastNotNull"], "fields": ""}})
+    p["pluginVersion"] = PLUGIN_PANELS["gapit-htmlgraphics-panel"]
+    return p
+
+
 def text_panel(desc, w, content, title=""):
-    """글 (markdown) — 제목이 없으면 투명(대시보드 맨 위 설명 문장 등). 글 안의 $변수 는 바뀌어 보인다(링크 목록 등)"""
+    """글 (markdown) — 제목이 없으면 투명. 글 안의 $변수 는 바뀌어 보인다(링크 목록 등). 대시보드에 설명 글은 두지 않는다 — 설명은 패널 (i)"""
     return _panel("text", title, desc, w, transparent=not title, options={
         "mode": "markdown", "content": content, "code": {"language": "plaintext", "showLineNumbers": False, "showMiniMap": False}})
 
@@ -660,11 +803,12 @@ def alert_list(title, desc, w, datasource, label_filter=""):
         "stateFilter": {"firing": True, "pending": True, "recovering": True, "noData": False, "normal": False, "error": True}})
 
 
-def link(uid, title, query=""):
-    """대시보드 위 링크 — 지금 시간 범위를 그대로 넘긴다. query = 덧붙일 주소 인자(var-namespace=tenant-$tenant 등, $변수 가능)"""
+def link(uid, title, query="", keep_time=True, tooltip=""):
+    """대시보드 위 링크 — 지금 시간 범위를 그대로 넘긴다. query = 덧붙일 주소 인자(var-namespace=tenant-$tenant 등, $변수 가능)
+    keep_time=False = 시간 범위는 query 의 from · to 로(숨은 변수가 계산한 ms 등)"""
     return {"title": title, "type": "link", "url": f"/d/{uid}" + (f"?{query}" if query else ""), "icon": "dashboard",
-            "tooltip": "", "targetBlank": False,
-            "asDropdown": False, "includeVars": False, "keepTime": True, "tags": []}
+            "tooltip": tooltip, "targetBlank": False,
+            "asDropdown": False, "includeVars": False, "keepTime": keep_time, "tags": []}
 
 
 def data_link(title, url):
@@ -732,9 +876,11 @@ def _ref(i):
     return chr(ord("A") + i) if i < 26 else chr(ord("A") + i // 26 - 1) + chr(ord("A") + i % 26)
 
 
-def dashboard(uid, title, description, rows, links, tags, time_from="now-24h", refresh="1m", head=(), variables=()):
+def dashboard(uid, title, description, rows, links, tags, time_from="now-24h", refresh="1m", head=(), variables=(),
+              quick_ranges=()):
     """줄 묶음 → Grafana 대시보드 JSON (스키마 42). 패널 id · refId · gridPos · 패널 데이터 소스를 매긴다
-    head = 첫 줄 묶음 위에 두는 줄들(맨 위 설명 문장 등), variables = query_var · custom_var (위에 보이는 순서), refresh "" = 끔"""
+    head = 첫 줄 묶음 위에 두는 줄들(이벤트 목록 등), variables = query_var · custom_var (위에 보이는 순서), refresh "" = 끔
+    quick_ranges = 시간 선택의 대시보드별 빠른 범위 [(글자, from)…](to 는 now) — 고정 글자라 이벤트 구간은 대시보드 링크로"""
     panels, pid, y = [], 0, 0
 
     def place(p, x, y, w, h, out):
@@ -783,7 +929,8 @@ def dashboard(uid, title, description, rows, links, tags, time_from="now-24h", r
         bottom = place_lines(r["lines"], y, rp["panels"] if r["collapsed"] else panels)
         if not r["collapsed"]:
             y = bottom  # 접힌 줄의 패널은 펼칠 때 자리를 잡는다 — 다음 줄은 바로 아래
+    timepicker = {"quick_ranges": [{"display": t, "from": f, "to": "now"} for t, f in quick_ranges]} if quick_ranges else {}
     return {"uid": uid, "title": title, "description": description, "tags": list(tags), "timezone": "browser",
-            "editable": False, "graphTooltip": 1, "time": {"from": time_from, "to": "now"}, "timepicker": {},
+            "editable": False, "graphTooltip": 1, "time": {"from": time_from, "to": "now"}, "timepicker": timepicker,
             "refresh": refresh, "schemaVersion": 42, "fiscalYearStartMonth": 0, "liveNow": False, "weekStart": "",
             "annotations": {"list": []}, "templating": {"list": list(variables)}, "links": list(links), "panels": panels}

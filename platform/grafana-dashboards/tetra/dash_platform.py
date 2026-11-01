@@ -5,7 +5,7 @@
 from grafana import (ANY_RED, ANY_YELLOW, AT_LEAST_ONE, BLUE, GRAY, GREEN, ORANGE, OVER_100, PROM, PURPLE, RED,
                      TRANSPARENT, USAGE_PCT, alert_list, bar_lcd, by_name, combined_map, cw, cw_expr, dashboard, data_link,
                      divide, grid, kst_hhmm, lcd_placeholder, line, link, prom, regex_map, row, series, series_matrix, stack, steps,
-                     strip, table, text_labels, text_panel, tile, timeline, timeseries, value_map)
+                     strip, table, text_labels, tile, timeline, timeseries, value_map)
 
 UID = "tetra-platform"
 ABOUT = "플랫폼이 이벤트를 받을 준비가 돼 있나 — 애드온 · 모니터링 자체 · 노드 · GitOps · 자동화 · DB. 이벤트와 무관하게 하루 단위로 본다"
@@ -135,10 +135,14 @@ def by_addon(expr):
     return f"sum by (namespace, addon) ({expr})"
 
 
+SYSTEM_READY = ('(count(kube_node_labels{label_tetra_io_pool="system"} * on(node) group_left() '
+                '(kube_node_status_condition{condition="Ready",status="true"} == 1)) or vector(0))')  # Ready system 노드 수
 EVENTS_RUNNING = ('count(sum by (label_tetra_io_event_id) (kube_pod_labels{label_tetra_io_component="api"} '
                   '* on(namespace,pod) group_left() kube_pod_status_ready{condition="true"}) > 0) or vector(0)')
 EVENTS_ENDED = ('count(count by (name) (last_over_time(argocd_app_info{project="events"}[24h])) '
                 'unless on(name) count by (name) (argocd_app_info{project="events"})) or vector(0)')  # 24시간 안에 사라진 이벤트 앱
+NODE_CPU = ('(1 - avg by (nodename) (rate(node_cpu_seconds_total{mode="idle"}[5m]) * on(instance) group_left(nodename) '
+            'node_uname_info))')  # 노드별 CPU 실사용(node-exporter, 모든 코어 대비) — ② 노드 막대 · 이벤트 인프라 노드 벌집
 TSDB_BYTES = ("max(prometheus_tsdb_storage_blocks_bytes + prometheus_tsdb_wal_storage_size_bytes "
               "+ prometheus_tsdb_head_chunks_storage_size_bytes)")
 
@@ -148,26 +152,25 @@ def summary():
     def pool(p):
         return f'(count(kube_node_labels{{label_tetra_io_pool="{p}"}}) or vector(0))'
 
-    ready = ('(count(kube_node_labels{label_tetra_io_pool="system"} * on(node) group_left() '
-             '(kube_node_status_condition{condition="Ready",status="true"} == 1)) or vector(0))')
-    nodes = tile("system 노드 Ready", "system 노드 Ready / 전체 — Ready 2대 이상이어야 초록(노드 그룹 최소 2 · 최대 3). 아래는 app · redis "
-                 "노드 수 — 이벤트 때만 Karpenter 가 띄운다(평소 0 이 정상)", 4,
+    ready = SYSTEM_READY
+    nodes = tile("system 노드 Ready", "system 노드 Ready / 전체 — Ready 2대 이상이어야 초록(노드 그룹 최소 2 · 최대 3). 아래는 app 노드 · "
+                 "redis 노드 수 — 이벤트 때만 Karpenter 가 띄운다(평소 0 이 정상, 둘 다 0 이면 '이벤트 없음')", 4,
                  prom(text_labels(ready, [("r", ready), ("t", pool("system")), ("a", pool("app")), ("d", pool("redis"))], [
                      ("big", ["r", "t"], [("(.*);(.*)", "${1} / ${2}")]),
-                     ("sub", ["a", "d"], [("(.*);(.*)", "app ${1} · redis ${2}"), ("0;0", "app 0 · redis 0 (이벤트 없음)")])]),
+                     ("sub", ["a", "d"], [("(.*);(.*)", "app 노드 ${1} · redis 노드 ${2}"), ("0;0", "app 노드 0 · redis 노드 0 · 이벤트 없음")])]),
                       instant=True, table=True),
                  value="big", sub_field="sub", thresholds=steps(RED, (2, GREEN)))
     addons = tile("애드온", "KEDA · Karpenter · AWS LB Controller · External Secrets · ArgoCD · Prometheus 중 구성 요소가 모두 "
                   "Ready 인 것의 수. 6 / 6 이 아니면 빨강 — ③ 애드온 가용 표에서 어느 것인지 본다", 4,
-                  prom(ADDONS_OK, "정상", instant=True, table=True), sub="KEDA · Karpenter · LBC · ESO · ArgoCD · Prometheus",
+                  prom(ADDONS_OK, "정상", instant=True, table=True), sub="애드온 6개 · 자세히 ③",
                   thresholds=steps(RED, (6, GREEN)),
                   mappings=value_map((6, "6 / 6 정상", GREEN), *[(k, f"{k} / 6", RED) for k in range(6)]))
     events = tile("진행 중 이벤트", "진행 중 = api Ready Pod 가 있는 이벤트. 오늘 종료 = 24시간 안에 사라진 ArgoCD 이벤트 앱(종료 때 지워진다). "
                   "다음 이벤트 일정은 Console OPS-05 에서", 4,
                   prom(text_labels(EVENTS_RUNNING, [("n", EVENTS_ENDED)],
-                                   [("sub", ["n"], [("(.*)", "오늘 종료 ${1} · 다음 일정은 Console")])]), instant=True, table=True),
+                                   [("sub", ["n"], [("(.*)", "오늘 종료 ${1}")])]), instant=True, table=True),
                   sub_field="sub", thresholds=steps(BLUE))
-    failed = tile("자동화 실패 (24h)", "상태 머신 5개(WF1-2 · WF2-1 · WF2-2 · WF4 · WF5)의 실패 · 시간 초과 · 중단 합(지난 24시간, "
+    failed = tile("자동화 실패 · 24h", "상태 머신 5개(WF1-2 · WF2-1 · WF2-2 · WF4 · WF5)의 실패 · 시간 초과 · 중단 합(지난 24시간, "
                   "CloudWatch 서울). 1 이상이면 빨강 — ⑥ 에서 어느 상태 머신인지 보고, 어디서 멈췄나는 Console OPS-05 실행 상세", 4,
                   cw_expr(failed_search(*[s for s, _ in STATE_MACHINES], period=86400), "실패", period="86400"),
                   sub="상태 머신 5개 · 자세히 ⑥", thresholds=ANY_RED, time_from="24h")
@@ -180,7 +183,7 @@ def summary():
               f'"who", "$1", "member", "(?:[a-z]+-)?kube-prometheus-stack-(.+)"))')  # 가장 최근에 뜬 Pod → grafana · prometheus …
     hhmm_nums, hhmm_text = kst_hhmm(latest, "sub", before=["who"])
     with_pod = text_labels(f"({count}) + on() group_left(who) (0 * {latest})", hhmm_nums, [hhmm_text])
-    monitoring = tile("모니터링 재시작 (24h)", "monitoring 네임스페이스 컨테이너 재시작 수 + 새로 뜬 Pod 수(DaemonSet · Job 제외). 아래는 "
+    monitoring = tile("모니터링 재시작 · 24h", "monitoring 네임스페이스 컨테이너 재시작 수 + 새로 뜬 Pod 수(DaemonSet · Job 제외). 아래는 "
                       "가장 최근에 새로 뜬 구성 요소와 시각(한국 시각) — 컨테이너 재시작만 있으면 시각 없이 '컨테이너 재시작'. "
                       "대시보드 · 설정 변경 직후 재생성은 정상, 매일 찍히면 ③ 에서 본다", 4,
                       prom(f'{with_pod} or on() label_replace(({count}) > 0, "sub", "컨테이너 재시작", "", "") '
@@ -210,25 +213,25 @@ def capacity():
         has = text_labels(f'{pool_ratio("cpu")} and on(label_tetra_io_pool) {pool_nodes(pool)}', [("nodes", pool_nodes(pool))],
                           [], by="label_tetra_io_pool", keep=("nodes",))
         return prom(f'{has} or on() label_replace(label_replace(vector(0), "label_tetra_io_pool", "{pool}", "", ""), "nodes", "0", "", "")',
-                    "{{label_tetra_io_pool}} · 노드 {{nodes}}", instant=True)
+                    "{{label_tetra_io_pool}} 풀 · 노드 {{nodes}}개", instant=True)
 
-    pools = bar_lcd("풀별 Requests (CPU)", "노드 풀(label_tetra_io_pool)별 Running Pod CPU 요청 ÷ 그 풀의 할당 가능. app · redis 는 "
-                    "이벤트 때만 노드가 있다(없으면 0 · 노드 0). 메모리는 참고/Kubernetes 노드 화면", 8,
+    pools = bar_lcd("풀별 CPU Requests", "노드 풀(label_tetra_io_pool)별 Running Pod CPU 요청 ÷ 그 풀의 할당 가능(이벤트 인프라 '자원 "
+                    "한계'의 app 풀 CPU Requests 와 같은 식). app · redis 는 이벤트 때만 노드가 있다(없으면 0 · 노드 0개). 메모리는 "
+                    "참고/Kubernetes 노드 화면", 8,
                     [pool_req(p) for p in ("system", "app", "redis")], name_placement="top")
 
     def node_cpu(pool, w):
-        expr = ('label_replace((1 - avg by (nodename) (rate(node_cpu_seconds_total{mode="idle"}[5m]) * on(instance) '
-                'group_left(nodename) node_uname_info)) * on(nodename) group_left() '
+        expr = (f'label_replace({NODE_CPU} * on(nodename) group_left() '
                 f'label_replace(kube_node_labels{{label_tetra_io_pool="{pool}"}}, "nodename", "$1", "node", "(.*)"), '
                 '"short", "$1", "nodename", "ip-([0-9-]+)[.].*")')
         empty, empty_override = lcd_placeholder("short", "노드 없음")
-        return bar_lcd(f"{pool} 풀", f"{pool} 풀 노드별 CPU 실사용(node-exporter, Console 과 같다). 이름 = 노드 IP, 노드가 없으면 "
-                       "'노드 없음'. 막대를 누르면 참고/Kubernetes 노드 화면", w, [prom(expr + empty, "{{short}}", instant=True)],
+        return bar_lcd(f"{pool} 풀 · 노드 CPU", f"{pool} 풀 노드별 CPU 실사용 = 1 − idle(node-exporter, 5분 rate — 모든 코어 대비, Console "
+                       "과 같다). 값 = 범위 끝. 이름 = 노드 IP, 노드가 없으면 '노드 없음'. 막대를 누르면 참고/Kubernetes 노드 화면", w, [prom(expr + empty, "{{short}}", instant=True)],
                        vertical=True, overrides=[empty_override], display_name="${__field.labels.short}",
                        links=[data_link("노드 보기 (Kubernetes / Views / Nodes)",
                                         "/d/k8s_views_nodes?var-node=${__field.labels.nodename}&${__url_time_range}")])
 
-    return row("② 클러스터 용량 — 노드가 왜 늘었나 · Karpenter 는 Requests 로 노드를 늘린다(칸 막대 = Bar gauge Retro LCD)", [
+    return row("② 클러스터 용량", [
         line(7, usage("CPU", "cpu", '1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m]))'),
              usage("메모리", "memory", "1 - sum(node_memory_MemAvailable_bytes) / sum(node_memory_MemTotal_bytes)"), pools),
         line(6, node_cpu("app", 14), node_cpu("redis", 4), node_cpu("system", 6))])
@@ -243,18 +246,19 @@ def addons_self():
         ("rr", ["rs", "rc"], [("(.*);(.*)", "● 재시작 ${1} · 재생성 ${2}"), ("0;(.*)", "● 재생성 ${1}"),
                               ("(.*);0", "● 재시작 ${1}"), ("0;0", "● 0")])], by="namespace, addon")
     addon_table = table("애드온 가용", "애드온별 Ready / 전체(Deployment · StatefulSet 합). 모자라면 줄 전체 빨강. 재시작 · 재생성(24h, "
-                        "DaemonSet · Job 제외)이 있으면 주황 — 무엇이 언제인지는 참고/Kubernetes Pods", 8,
+                        "DaemonSet · Job 제외)이 있으면 주황 — 무엇이 언제인지는 참고/Kubernetes Pods. 재생성을 여기서 본다(10-28 Grafana 가 "
+                        "매일 다시 떠도 몰랐던 일)", 8,
                         [prom(rows, instant=True, table=True)],
-                        rename={"addon": "애드온", "namespace": "네임스페이스", "ready": "Ready / 전체", "rr": "재시작 · 재생성 24h"},
-                        order=["애드온", "네임스페이스", "Ready / 전체", "재시작 · 재생성 24h"], exclude=("Time", "Value"),
+                        rename={"addon": "애드온", "namespace": "네임스페이스", "ready": "Ready / 전체", "rr": "재시작 · 재생성"},
+                        order=["애드온", "네임스페이스", "Ready / 전체", "재시작 · 재생성"], exclude=("Time", "Value"),
                         sort=[("애드온", False)], widths={"애드온": 130, "네임스페이스": 120, "Ready / 전체": 90},
                         overrides=[by_name("애드온", ("mappings", regex_map(("^[0-9]+ (.*)$", "$1")))),
                                    by_name("Ready / 전체", ("color", {"mode": "thresholds"}), ("thresholds", steps(TRANSPARENT)),
                                            ("mappings", regex_map(("부족", None, RED))),
                                            ("custom.cellOptions", {"type": "color-background", "mode": "basic", "applyToRow": True})),
-                                   by_name("재시작 · 재생성 24h", ("custom.cellOptions", {"type": "color-text"}),
+                                   by_name("재시작 · 재생성", ("custom.cellOptions", {"type": "color-text"}),
                                            ("mappings", regex_map(("^● 0$", None, GREEN), ("^● .+", None, ORANGE))))])
-    recreate_bars = timeseries("애드온 Pod 재생성 (시간당)", "애드온 네임스페이스 5개(keda · kube-system · external-secrets · argocd · "
+    recreate_bars = timeseries("시간당 애드온 Pod 재생성", "애드온 네임스페이스 5개(keda · kube-system · external-secrets · argocd · "
                                "monitoring)에 새로 뜬 Pod 수 합(DaemonSet · Job 제외, kube_pod_created). 배포 · 설정 변경 때 잠깐 찍히면 "
                                "정상, 매일 · 계속 찍히면 재시작 반복", 8, [
                                    prom(f"count({new_pods(PLATFORM_NS, '$__interval', '$__interval_ms / 1000')})",
@@ -277,18 +281,18 @@ def addons_self():
                             "보존 {{days}}일 · 지금", instant=True)],
                    unit="suffix:일", decimals=1,
                    overrides=[by_name("수집 대상 DOWN", ("unit", "none"), ("decimals", 0), ("thresholds", ANY_RED))])
-    return row("③ 애드온 · 모니터링 자체 — 재생성 · 재시작을 여기서 본다(10-28 Grafana 가 매일 다시 떠도 몰랐던 일)", [
+    return row("③ 애드온 · 모니터링", [
         line(10, addon_table, recreate_bars, stack(8, (8, storage), (2, scrape)))])
 
 
 def nodes_karpenter():
-    pools = timeseries("풀별 노드 수", "app 은 이벤트 때 Karpenter 가 늘리고 끝나면 정리한다. redis 는 이벤트마다 1대. system 은 2대(최대 3, "
-                       "노드 그룹 고정)", 12, [prom(f"count by (label_tetra_io_pool) (kube_node_labels){ZERO_POOLS}",
+    pools = timeseries("풀별 노드 수", "app 노드는 이벤트 때 Karpenter 가 늘리고 끝나면 정리한다. redis 노드는 이벤트마다 1대(Karpenter). "
+                       "system 노드는 2대(최대 3, 노드 그룹 고정)", 12, [prom(f"count by (label_tetra_io_pool) (kube_node_labels){ZERO_POOLS}",
                                                "{{label_tetra_io_pool}}")],
                        decimals=0, step=True, overrides=[
-                           series("system", BLUE, "system (고정)"), series("app", GREEN, "app (Karpenter)"),
-                           series("redis", RED, "redis (Karpenter)")])
-    claims = timeseries("NodeClaim 생성 · 종료 · 정리 (시간당)", "Karpenter 가 노드를 만들고(생성) 지우고(종료), 비거나 덜 쓰인 노드를 "
+                           series("system", BLUE, "system 노드"), series("app", GREEN, "app 노드"),
+                           series("redis", RED, "redis 노드")])
+    claims = timeseries("시간당 NodeClaim 생성 · 종료 · 정리", "Karpenter 가 노드를 만들고(생성) 지우고(종료), 비거나 덜 쓰인 노드를 "
                         "줄인 것(정리 = disrupted). 이벤트 중 정리가 찍히면 이상", 12, [
                             prom(f"round(sum(increase(karpenter_nodeclaims_{m}_total[$__interval])))", t, interval="1h")
                             for m, t in (("created", "생성"), ("terminated", "종료"), ("disrupted", "정리"))],
@@ -322,14 +326,14 @@ def gitops():
                             f"({worst_first('health_status', (('Degraded', 4), ('Missing', 5), ('Unknown', 6), ('Progressing', 2), ('Suspended', 3), ('Healthy', 1)))})",
                             "{{name}}")],
                       combined_map(SYNC, HEALTH, sync_health_color), show_value="auto")
-    syncs = timeseries("sync 횟수 · 실패 (시간당)", "argocd_app_sync_total(job argocd-application-controller-metrics). 파랑 = 성공, "
+    syncs = timeseries("시간당 sync 성공 · 실패", "argocd_app_sync_total(job argocd-application-controller-metrics). 파랑 = 성공, "
                        "빨강 = 실패(Failed · Error)", 8, [
                            prom('round(sum(increase(argocd_app_sync_total{phase="Succeeded"}[$__interval])))', "sync 성공", interval="1h"),
                            prom('round(sum(increase(argocd_app_sync_total{phase=~"Failed|Error"}[$__interval]))) or vector(0)',
                                 "sync 실패", interval="1h")],
                        bars=True, stack=True, decimals=0, no_value="0",
                        overrides=[series("sync 성공", BLUE), series("sync 실패", RED)])
-    return row("⑤ GitOps(ArgoCD)", [line(8, states, syncs)])
+    return row("⑤ GitOps", [line(8, states, syncs)])
 
 
 def automation():
@@ -340,7 +344,7 @@ def automation():
                    for m in ("ExecutionsFailed", "ExecutionsTimedOut", "ExecutionsAborted")]
                 + [cw("AWS/States", "ExecutionTime", d, "Average", "평균 실행 시간", period="86400")])
 
-    sm_table = table("상태 머신별 실행 (24h)", "지난 24시간 상태 머신별 성공 · 실패(실패 + 시간 초과 + 중단) · 평균 실행 시간(CloudWatch 서울, "
+    sm_table = table("상태 머신별 실행 · 24h", "지난 24시간 상태 머신별 성공 · 실패(실패 + 시간 초과 + 중단) · 평균 실행 시간(CloudWatch 서울, "
                      "하루 한 칸). 실패 1 이상이면 빨강 — 어디서 멈췄나는 Console OPS-05 실행 상세. WF2-2 는 오픈 시각을 기다리는 "
                      "동안도 실행 시간에 든다", 12, [q for s, _ in STATE_MACHINES for q in per_sm(s)],
                      rename={"StateMachineArn\\Series": "상태 머신", "평균 실행 시간 (초)": "평균 실행 시간"},
@@ -355,22 +359,23 @@ def automation():
                          by_name("평균 실행 시간", ("unit", "dthms"), ("noValue", "-"),
                                  ("mappings", value_map((0, "-", GRAY))))])
     week = strip("상태 머신 5개의 실패 · 시간 초과 · 중단 합(지난 7일). 1 이상이면 빨강", 12,
-                 [cw_expr(failed_search(*[s for s, _ in STATE_MACHINES]), "실패 · 시간 초과 · 중단 7일 (상태 머신 5개)")],
+                 [cw_expr(failed_search(*[s for s, _ in STATE_MACHINES]), "실패 · 시간 초과 · 중단 · 7일")],
                  thresholds=ANY_RED, calc="sum", time_from="7d")
     dlq = timeseries("SQS DLQ 메시지 · 처리 지연", "DLQ 5개에 쌓인 메시지 수 합(초록)과 가장 오래 쌓인 메시지의 나이(분, 주황) — "
-                     "5분마다 최대값. 1 이상이면 결과 메시지를 처리하지 못했다(큐는 ops-workflows)", 12, [
+                     "5분마다 최대값. 1 이상이면 결과 메시지를 처리하지 못했다(큐는 ops-workflows). CloudWatch 서울", 12, [
                          cw_expr(f"SUM({dlq_search('ApproximateNumberOfMessagesVisible', 300)})", "DLQ 메시지", period="300"),
-                         cw_expr(f"MAX({dlq_search('ApproximateAgeOfOldestMessage', 300)}) / 60", "가장 오래된 메시지 나이(분)",
+                         cw_expr(f"MAX({dlq_search('ApproximateAgeOfOldestMessage', 300)}) / 60", "가장 오래된 메시지 나이 (분)",
                                  period="300")],
                      decimals=0, minmax=(0, None), no_value="0",
-                     overrides=[series("DLQ 메시지", GREEN), series("가장 오래된 메시지 나이(분)", ORANGE)])
-    return row("⑥ 자동화(Step Functions · SQS) — CloudWatch 서울, 펼칠 때만 조회", [
+                     overrides=[series("DLQ 메시지", GREEN), series("가장 오래된 메시지 나이 (분)", ORANGE)])
+    return row("⑥ 자동화", [
         line(10, stack(12, (8, sm_table), (2, week)), dlq)], collapsed=True)
 
 
 def rds_web():
     rds = {"DBInstanceIdentifier": RDS}
-    graph = timeseries("RDS — CPU · 연결", f"{RDS} CPU 사용률(왼쪽 축 %, 점선 = 주의 70% · 위험 85%)과 연결 수(오른쪽 축), 5분 단위", 12, [
+    graph = timeseries("RDS CPU · 연결", f"{RDS} CPU 사용률(왼쪽 축 %, 점선 = 주의 70% · 위험 85%)과 연결 수(오른쪽 축), 5분 단위. "
+                       "CloudWatch 서울", 12, [
                            cw("AWS/RDS", "CPUUtilization", rds, "Average", "CPU", period="300"),
                            cw("AWS/RDS", "DatabaseConnections", rds, "Maximum", "연결", period="300")],
                        overrides=[series("CPU", PURPLE, unit="percent", minmax=(0, 100), thresholds=USAGE_PCT, threshold_lines=True),
@@ -383,17 +388,17 @@ def rds_web():
                       overrides=[by_name("연결", ("unit", "none"), ("decimals", 0), ("thresholds", AT_LEAST_ONE))])
     lbs = " OR ".join(f'LoadBalancer="{lb}"' for _, lb, _ in WEB)
     tgs = " OR ".join(f'TargetGroup="{tg}"' for _, _, tg in WEB)
-    web = timeseries("Portal · Console — 5xx · 정상 대상", "5xx = ALB 가 만든 5xx(ELB, 대상이 없거나 응답 없음) + 대상(ECS)이 돌려준 5xx "
+    web = timeseries("Portal · Console 5xx · 정상 대상", "5xx = ALB 가 만든 5xx(ELB, 대상이 없거나 응답 없음) + 대상(ECS)이 돌려준 5xx "
                      "합(5분마다, 없으면 0). 정상 대상 = ALB 정상 대상 수(HealthyHostCount) 중 Portal · Console 의 적은 쪽 — 0 이면 화면이 열리지 "
                      "않는다", 12, [
                          cw_expr("FILL(SUM(SEARCH('{AWS/ApplicationELB,LoadBalancer} (MetricName=\"HTTPCode_ELB_5XX_Count\" OR "
-                                 f"MetricName=\"HTTPCode_Target_5XX_Count\") ({lbs})', 'Sum', 300)), 0)", "5xx (ALB + 대상)",
+                                 f"MetricName=\"HTTPCode_Target_5XX_Count\") ({lbs})', 'Sum', 300)), 0)", "5xx",
                                  period="300"),  # 5xx 가 없으면 지표에 점이 없다 — 0 으로 채워 선을 그린다
                          cw_expr(f"MIN(SEARCH('{{AWS/ApplicationELB,LoadBalancer,TargetGroup}} MetricName=\"HealthyHostCount\" ({tgs})', "
-                                 "'Minimum', 300))", "정상 대상 (적은 쪽)", period="300")],
+                                 "'Minimum', 300))", "정상 대상", period="300")],
                      decimals=0, minmax=(0, None), no_value="0",
-                     overrides=[series("5xx (ALB + 대상)", RED), series("정상 대상 (적은 쪽)", GREEN)])
-    return row("⑦ RDS · Portal · Console — CloudWatch 서울, 펼칠 때만 조회", [
+                     overrides=[series("5xx", RED), series("정상 대상", GREEN)])
+    return row("⑦ RDS · Portal · Console", [
         line(9, stack(12, (7, graph), (2, rds_strip)), web)], collapsed=True)
 
 
@@ -405,5 +410,4 @@ def build():
                link("k8s_views_nodes", "Kubernetes / Nodes"), link("k8s_views_pods", "Kubernetes / Pods"),
                link("asdasd8rvmMxdVk", "KEDA"), link("ta8I9Q67Z", "Karpenter Capacity"),
                link("fdusq1f2alerke", "Karpenter Performance")],
-        tags=["tetra", "platform"],
-        head=[line(2, text_panel("이 대시보드가 답하는 질문. 줄 제목 뒤는 그 줄을 읽는 법 — 패널마다 (i) 에 한 줄 해석", 24, ABOUT + "."))])
+        tags=["tetra", "platform"])
