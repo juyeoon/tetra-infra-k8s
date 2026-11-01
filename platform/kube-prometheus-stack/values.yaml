@@ -57,6 +57,10 @@ grafana:
     existingSecret: grafana-admin
     userKey: admin-user
     passwordKey: admin-password
+  # 기본 테마 — 시안 남색 톤에 맞춘 내장 테마(사용자 정의 색은 13.2.3 에서 불가). DB 가 emptyDir 라 org 설정이 아니라 grafana.ini 로
+  grafana.ini:
+    users:
+      default_theme: sapphiredusk
   # CloudWatch — 자격 증명은 Pod Identity(30-eks tetra-dev-pod-grafana, CloudWatchReadOnlyAccess). 기본 데이터 소스는 Prometheus 그대로 — isDefault 를 넣지 않는다
   additionalDataSources:
     - name: CloudWatch ap-northeast-2
