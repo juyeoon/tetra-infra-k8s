@@ -47,7 +47,7 @@ Grafana 사이드카가 라벨 `grafana_dashboard: "1"`인 ConfigMap을 읽어 �
 ```
 platform/grafana-dashboards/
 ├─ application.yaml   ArgoCD 앱 grafana-dashboards (wave 1) — manifests/ 만 올린다
-├─ dashboards.yaml    목록: name · kind(ref 공개 / tetra 자체) · folder · source · url · version · license · sha256 · uid · vars
+├─ dashboards.yaml    목록: name · kind(ref 공개 / tetra 자체) · folder · source · url · version · license · sha256 · uid · vars · add_vars · datasources · refresh
 ├─ sources/           공개 대시보드 원본 JSON — 내려받은 그대로, 고치지 않는다
 ├─ tetra/             자체 대시보드 생성 스크립트(표준 라이브러리만)
 │  ├─ build.py        dash_*.py → json/<name>.json, --check
@@ -61,7 +61,11 @@ platform/grafana-dashboards/
 └─ manifests/         생성 파일(ConfigMap grafana-dashboard-<kind>-<name>, 키 <kind>-<name>.json) — 손으로 고치지 않는다
 ```
 
-- 공개 대시보드(`kind: ref`)는 버전을 고정하고 패널은 고치지 않는다. 바꿀 수 있는 것은 데이터 소스 · 변수(`vars`) · 메타 필드(id · uid · current)뿐 — `--check`가 원본과 비교해 그 밖이 바뀌면 실패한다. 데이터 소스 바꾸기(`${DS_*}`)와 새 변수 추가는 아직 스크립트에 없다 — 필요할 때 같이 고친다.
+- 공개 대시보드(`kind: ref`)는 버전을 고정하고 패널은 고치지 않는다. 바꿀 수 있는 것은 데이터 소스(`datasources` — 가져오기 입력 `${DS_*}` · 작성자 환경 uid → 우리 uid) · 변수(`vars` 필드 덮어쓰기 · `add_vars` 새 변수) · 메타 필드(id · uid · current) · 자동 새로고침(`refresh`)뿐 — `--check`가 원본과 비교해 그 밖이 바뀌면 실패한다. 데이터 소스가 우리 uid · 변수(`$…`) · Grafana 내장 밖이면(남은 `${DS_*}` · 작성자 uid) 실패하고, CloudWatch를 쓰는 대시보드는 자동 새로고침이 꺼져 있어야 한다(새로고침마다 요금).
+  - 참고 폴더: `참고/Kubernetes` · `참고/오토스케일·GitOps`(KEDA · Karpenter · Argo CD) · `참고/JVM·Spring` · `참고/Redis` · `참고/AWS`(CloudWatch) · `참고/kube-prometheus-stack`. 원본 언어(영어) 그대로 둔다.
+  - Argo CD는 application-controller 지표만 수집한다 — Tetra / 플랫폼이 쓰는 앱 상태 · sync(`argocd_app_*`)가 여기 있어서다. server · repo-server · applicationset 패널 21곳은 비어 있다(원본 그대로).
+  - JVM · Spring · Redis는 `event` 변수(라벨 `event_id`, Tetra 대시보드와 같은 이름)로 이벤트를 고른다(`/d/<uid>?var-event=<이벤트 id>`) — instance(Pod) 목록을 그 이벤트로 좁히고, 패널 쿼리는 원본 그대로. 앱에 `application` 태그가 없어 `application` 변수는 숨긴 상수 `""`(라벨 없는 시계열과 맞는다).
+  - AWS는 원본의 데이터 소스 변수 현재 값을 우리 uid로(CloudFront는 cloudwatch-use1), ALB 첫 화면은 발급 ALB. 와일드카드 · SEARCH 패널은 최근 2주에 있었던 리소스 지표를 모두 요청한다 — 노드 · 볼륨이 자주 바뀌는 EC2 · EBS는 한 번 열 때 수백 개(11-02 기준 EC2 243 · EBS 820)라 오래 띄워 두지 않는다.
 - 자체 대시보드(`kind: tetra`)는 `tetra/dash_*.py`로만 고친다 → `tetra/build.py`가 `tetra/json/`을 만들고, 그 JSON이 목록의 `source`(url · version · license · sha256은 없어도 된다). 폴더는 `Tetra`.
   - uid는 dash_*.py와 목록이 같아야 한다(gen-dashboards가 덮어쓰지 않고 비교만 한다). 데이터 소스 uid를 고정한다(prometheus · alertmanager · cloudwatch-seoul · cloudwatch-use1) — 데이터 소스 변수는 두지 않는다. 변수는 `query_var` · `custom_var`로(값 목록은 쿼리 순서 그대로).
   - 패널은 grafana.py 도우미로 만든다(기본 패널 + 허용한 패널 플러그인 `grafana.PLUGIN_PANELS` — HTML graphics 2.2.3 · polystat 2.1.16, 버전은 kube-prometheus-stack values.yaml `preinstall`과 같게. 패널마다 설명, 제목은 투명 패널(요약 칸 `tile`(Canvas) · `stat_tile` · `text_panel`)과 덧붙이는 한 줄 `strip`(카드 배경)만 비운다). 배치는 `line(높이, 패널…)` — 한 줄 폭 합 24 이하, 한 칸에 위아래로 쌓을 때 `stack(폭, (높이, 패널 또는 [패널…])…)`, 칸 여러 개를 cols 개씩 접을 때 `grid(cols, 높이, 패널…)`(예: 왼쪽 칸 3 × 2 + 오른쪽 경보), 줄 묶음은 `row(제목, [줄…], collapsed)`.
@@ -84,11 +88,11 @@ platform/grafana-dashboards/
 - 대시보드를 추가 · 삭제 · 폴더 이동해도 Grafana는 다시 뜨지 않는다(사이드카가 바로 반영). 비게 된 폴더는 Grafana가 다음에 뜰 때까지 남는다.
 - 생성 · 검사(저장소 루트, Python 3 표준 라이브러리만) — Tetra 를 고쳤으면 `tetra/build.py` 먼저:
   - `python3 ci/gen-dashboards.py` — manifests/를 다시 만든다(목록에 없는 manifests/*.yaml은 지운다)
-  - `python3 ci/gen-dashboards.py --check` — 원본 sha256 · 다시 만든 결과 = 커밋 · 원본 대비 패널 그대로 · 크기(900KiB) · name · uid 중복 (CI `dashboards:check`)
+  - `python3 ci/gen-dashboards.py --check` — 원본 sha256 · 다시 만든 결과 = 커밋 · 원본 대비 패널 그대로 · ref 데이터 소스(우리 uid · 변수 · 내장만) · CloudWatch 자동 새로고침 꺼짐 · 크기(900KiB) · name · uid 중복 (CI `dashboards:check`)
 
 공개 대시보드 추가:
 1. 고정 버전 URL(GitHub 태그 파일 · grafana.com `/api/dashboards/<id>/revisions/<rev>/download`)에서 받아 `sources/<name>.json`에 그대로 둔다.
-2. `dashboards.yaml`에 항목을 넣는다 — sha256은 `sha256sum sources/<name>.json`, uid는 원본 값(없거나 겹치면 새로). 데이터 소스 · 변수를 맞춰야 하면 `vars`(원본은 그대로).
+2. `dashboards.yaml`에 항목을 넣는다 — sha256은 `sha256sum sources/<name>.json`, uid는 원본 값(없거나 겹치면 새로). 가져오기 입력 `${DS_*}` · 작성자 uid는 `datasources`, 데이터 소스 변수 · 변수 값은 `vars`, 없는 변수는 `add_vars`(원본은 그대로).
 3. `python3 ci/gen-dashboards.py` → `python3 ci/gen-dashboards.py --check` → sources/ · dashboards.yaml · manifests/를 같이 커밋한다.
 
 ## 첫 설치 (bootstrap) — 런북 7-A
