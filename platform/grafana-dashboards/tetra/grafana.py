@@ -342,15 +342,18 @@ def named(expr, name):
     return f'label_replace({expr}, "name", "{name}", "", "")'
 
 
-def tile_target(expr, title, labeled=None, alive=None, idle=""):
+def tile_target(expr, title, labeled=None, alive=None, idle="", idle_out=False):
     """요약 칸 쿼리 — expr 에 이름 줄 라벨 name(labeled = peak_label 등이 만든 식, 없으면 title 그대로)
     범위 안에 값이 하나도 없으면 값 NaN 한 계열 — 칸은 회색 '–'(stat_tile), 이름 줄은 title.
     alive(범위 끝에 한 번 계산하는 식, 예: 이벤트 앱 up)가 있는데 값이 없으면 이름 줄 = '<title> · <idle>'(요청 없음 · 수집 없음)
+    idle_out = alive 가 없어도(범위에 이벤트가 없어도) 이름 줄 '<title> · <idle>'
     labeled 가 비어도(라벨 식의 어느 조각이 빈 결과) 값과 이름 title 은 나온다 — 칸이 '–' 만 남지 않게"""
     x = nan_free(expr)
     seen = f"count_over_time({x}{RANGE_STEP})"
     blank = f'({named("vector(NaN)", title)} unless on() {seen})'
-    if alive:
+    if idle_out:
+        blank = f'({named("vector(NaN)", f"{title} · {idle}")} unless on() {seen})'
+    elif alive:
         blank = f'({named("vector(NaN)", f"{title} · {idle}")} unless on() {seen} and on() {alive}) or on() {blank}'
     value = f"{labeled} or on() {named(x, title)}" if labeled else named(x, title)
     return prom(f"{value} or on() {blank}", "{{name}}", interval=TILE_STEP)
@@ -424,11 +427,15 @@ def of_max(expr, ref_id="B", field=None, match="byName"):
     return q, {"id": "configFromData", "options": opts}
 
 
-def level_color(level, ref_id, field=None, match="byName"):
+IDLE_LEVEL = -1  # level_color 단계 — 범위에 고른 이벤트가 없어 판정하지 않는다(칸 값은 0) → 빈 칸 바탕(EMPTY_BG)
+
+
+def level_color(level, ref_id, field=None, match="byName", idle=False):
     """요약 칸 배경색을 값이 아니라 단계(level — LEVELS 의 0 · 2 · 3, PromQL 값 하나)로 — 지금 값과 기준이 여러 개인 칸(실제 입장 ·
     Ready Pod 등). (쿼리, 변환) 을 돌려준다 — 쿼리는 칸의 ref_id 번째(instant 표: 라벨 color = TILE_SHADE 색), configFromData 가
-    필드 색을 고정색으로 바꾼다(임계값은 쓰이지 않는다). 값이 없으면(빈 칸) 매핑의 회색이 이긴다. field · match = of_max 와 같다"""
-    rules = [(str(v), TILE_SHADE.get(c, c)) for v, _, c in LEVELS]
+    필드 색을 고정색으로 바꾼다(임계값은 쓰이지 않는다). 값이 없으면(빈 칸) 매핑의 회색이 이긴다. field · match = of_max 와 같다
+    idle = 단계 IDLE_LEVEL 도 받는다(칸 값이 0 인데 초록 · 빨강으로 보이면 안 될 때)"""
+    rules = [(str(v), TILE_SHADE.get(c, c)) for v, _, c in LEVELS] + ([(str(IDLE_LEVEL), EMPTY_BG)] if idle else [])
     q = prom(text_labels("vector(1)", [("lv", level)], [("color", ["lv"], rules)]), instant=True, table=True)
     opts = {"configRefId": ref_id, "mappings": [{"fieldName": "color", "handlerKey": "color", "reducerId": "lastNotNull"}]}
     if field:
@@ -794,14 +801,15 @@ def status_tile(title, desc, w, targets, value="Value", sub="sub", transformatio
 # ---------- 계층 판정 칸 (Canvas) — 배지(원인 · 의심 · 정상) · 계층 이름 · 기준 항목 줄(이름 · 지금 값) ----------
 VERDICTS = ((0, "정상", GREEN), (1, "의심", YELLOW), (2, "원인", RED))  # 기준을 넘은 항목 수 0 · 1 · 2 이상
 NO_DATA, NUMBER_ONLY = -1, 9  # 판정 값 — 이벤트는 있는데 항목이 모두 비었다('수집 없음') · 판정하지 않는 숫자(항목 글자 색 = 회색)
+NO_VERDICT = -2  # 판정 값 — 범위에 고른 이벤트가 없다('판정 없음', 회색)
 ITEM_ROW = 22  # 항목 줄 간격 px
 
 
 def _verdict_map(shade):
     """판정 값 → 글자 · 색. shade = 배지 배경(TILE_SHADE 진한 색) / 아니면 항목 글자 색(밝은 색)"""
     items = [(v, t, TILE_SHADE.get(c, c) if shade else c) for v, t, c in VERDICTS]
-    return value_map(*items, (NO_DATA, "수집 없음", GRAY), (NUMBER_ONLY, "", EMPTY_TEXT)) + [
-        {"type": "special", "options": {"match": "null+nan", "result": {"text": TILE_EMPTY, "color": GRAY, "index": len(items) + 2}}}]
+    return value_map(*items, (NO_DATA, "수집 없음", GRAY), (NUMBER_ONLY, "", EMPTY_TEXT), (NO_VERDICT, "판정 없음", GRAY)) + [
+        {"type": "special", "options": {"match": "null+nan", "result": {"text": TILE_EMPTY, "color": GRAY, "index": len(items) + 3}}}]
 
 
 def verdict_cell(title, desc, w, targets, items, level="lv"):
@@ -817,9 +825,9 @@ def verdict_cell(title, desc, w, targets, items, level="lv"):
              "config": {"text": {"mode": "field", "field": level, "fixed": TILE_EMPTY}, "color": {"fixed": "#ffffff"}, "size": 12,
                         "align": "center", "valign": "middle"},
              "constraint": {"horizontal": "left", "vertical": "top"},
-             "placement": {"left": 10, "top": 9, "width": 46, "height": 22, "rotation": 0},
+             "placement": {"left": 10, "top": 9, "width": 58, "height": 22, "rotation": 0},  # 58 = '판정 없음' · '수집 없음' 한 줄
              "background": {"color": {"field": level, "fixed": GRAY}}, "border": {"color": {"fixed": TRANSPARENT}, "radius": 3}}
-    elements = [badge, text("계층", {"left": 64, "right": 8, "top": 8, "height": 24}, "leftright", 14,
+    elements = [badge, text("계층", {"left": 76, "right": 8, "top": 8, "height": 24}, "leftright", 14,
                             {"mode": "fixed", "fixed": title}, {"fixed": "#ffffff"})]
     for i, name in enumerate(items, 1):
         top = 40 + (i - 1) * ITEM_ROW
@@ -886,8 +894,9 @@ def polystat(title, desc, w, targets, steps_, mappings=None, unit="percentunit",
 
 
 def html_graphics(title, desc, w, targets, files, code_data):
-    """HTML graphics (gapit-htmlgraphics-panel) — 패널 안 HTML · CSS · JS. files = {html · css · onInit · onRender: tetra/ 기준 파일 경로}
-    — 여기에는 {"$file": 경로} 만 두고 build.py 가 파일 글자를 넣는다(JS 금지어 검사도 build.py). code_data = JS 가 읽는 설정(JSON)
+    """HTML graphics (gapit-htmlgraphics-panel) — 패널 안 HTML · CSS · JS. files = {html · css · onInit · onRender: tetra/ 기준 파일 경로
+    (경로 목록이면 차례로 잇는다 — onRender 앞에 event_range.js 등)} — 여기에는 {"$file": 경로} 만 두고 build.py 가 파일 글자를 넣는다
+    (JS 금지어 검사도 build.py). code_data = JS 가 읽는 설정(JSON)
     JS 는 패널 데이터(data.series)만 쓴다 — 외부 스크립트 · 네트워크 · eval 없음, 데이터 글자는 textContent 로만
     onInitOnResize — 패널 크기가 바뀌면 onInit 을 다시 돌린다(그림을 패널 비율에 맞춰 다시 그린다)"""
     p = _panel("gapit-htmlgraphics-panel", title, desc, w, targets, options={

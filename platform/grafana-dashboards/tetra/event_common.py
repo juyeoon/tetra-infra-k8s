@@ -233,10 +233,16 @@ def startup_dist(title, w):
                        {n: c for n, _, c in buckets}, empty=EMPTY)
 
 
-def startup_max():
-    """범위 안 api Pod 기동(생성 → Ready) 시간 중 가장 긴 것(초) — 확장 칸 판정"""
-    return (f"max((max by (pod) (last_over_time(kube_pod_status_ready_time{{{NS}}}[$__range])) - max by (pod) "
-            f"(last_over_time(kube_pod_created{{{NS}}}[$__range]))) and on(pod) last_over_time({pods('api')}[$__range]))")
+def startup_scaled():
+    """범위 안 확장 api Pod 마다 기동(생성 → Ready) 시간(초) — 확장 칸 판정 · 부제
+    확장 Pod = 생성 순서로 앞의 HPA 최소 복제 수만큼(준비 WF2-2 때 먼저 뜬 Pod)을 뺀 나머지. 'KEDA 목표 > 최소일 때 생긴 Pod'는
+    kube-state-metrics 가 목표를 늦게 적어(이벤트 13: Pod 생성 14:47:01, 목표 6 은 14:47:46) 시각 여유를 둬야 해서 쓰지 않는다
+    준비 Pod 는 같은 초에 한꺼번에 생겨 순서가 갈리지 않고, 죽어서 다시 뜬 Pod 는 확장 Pod 로 센다(이벤트 중에 뜬 Pod)"""
+    api = f"last_over_time({pods('api')}[$__range])"
+    created = f"(max by (pod) (last_over_time(kube_pod_created{{{NS}}}[$__range])) and on(pod) {api})"
+    ready = f"max by (pod) (last_over_time(kube_pod_status_ready_time{{{NS}}}[$__range]))"
+    min_pods = f"scalar(max(last_over_time(kube_horizontalpodautoscaler_spec_min_replicas{{{HPA}}}[$__range])) or on() vector(0))"
+    return f"(({ready} - {created}) unless on(pod) bottomk({min_pods}, {created}))"
 
 
 def range_max_label(expr, title, tail="", scale=1, suffix="", step=1, small=False, extra=()):

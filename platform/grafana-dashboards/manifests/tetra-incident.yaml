@@ -14,7 +14,7 @@ data:
     {
       "uid": "tetra-incident",
       "title": "Tetra / 이벤트 장애 대응",
-      "description": "경보가 울렸을 때 여는 화면(인프라 운영팀). ① 사용자에게 무엇이 깨졌나 · 울리는 경보 · 수집 상태 → ② 계층마다 판정 칸(늘 보인다) + 그래프 줄(빨강 · 노랑인 계층의 줄만 열면 된다). 시간 범위: 최근 15분 · 10초 갱신, 지난 이벤트는 위 링크 '이벤트 전체' · '장애 구간'",
+      "description": "경보가 울렸을 때 여는 화면(인프라 운영팀). ① 사용자에게 무엇이 깨졌나 · 울리는 경보 · 수집 상태 → ② 계층마다 판정 칸(늘 보인다) + 그래프 줄(빨강 · 노랑인 계층의 줄만 열면 된다). 시간 범위: 최근 15분 · 10초 갱신, 지난 이벤트는 위 링크 '이벤트 전체' · '장애 구간'. 범위에 고른 이벤트가 없으면 횟수 · 개수는 0(칸 · 0 선, 회색), 지연 · 비율은 비우고(칸 '요청 없음 –'), 판정은 '판정 없음'",
       "tags": [
         "tetra",
         "event"
@@ -141,7 +141,7 @@ data:
               "refId": "ev_from-Variable-Query"
             },
             "definition": "query_result((vector(1)) * on() group_left(ms) count_values (\"ms\", round((min by (tenant_id, event_id) (min_over_time(process_start_time_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d)) - 300) * 1000)))",
-            "regex": "/ms=\"(?<value>[0-9]+)\"/",
+            "regex": "/ms=\"(?<value>[0-9]+|now)\"/",
             "sort": 0,
             "refresh": 1,
             "hide": 2,
@@ -155,17 +155,17 @@ data:
             "type": "query",
             "name": "ev_to",
             "label": "이벤트 끝(ms)",
-            "description": "이벤트 데이터 구간 끝 + 5분",
+            "description": "이벤트 데이터 구간 끝 + 5분 — 진행 중(마지막 데이터가 지금에서 2분 안)이면 now",
             "datasource": {
               "type": "prometheus",
               "uid": "prometheus"
             },
             "query": {
-              "query": "query_result((vector(1)) * on() group_left(ms) count_values (\"ms\", round((max by (tenant_id, event_id) (last_over_time(process_start_time_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d) + last_over_time(process_uptime_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d)) + 300) * 1000)))",
+              "query": "query_result(((vector(1)) * on() group_left(ms) count_values (\"ms\", round((max by (tenant_id, event_id) (last_over_time(process_start_time_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d) + last_over_time(process_uptime_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d)) + 300) * 1000)) unless on() ((scalar(max(last_over_time(prometheus_tsdb_head_max_time[28d] offset -14d)) / 1000) - max by (tenant_id, event_id) (last_over_time(process_start_time_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d) + last_over_time(process_uptime_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d))) < 120)) or on() (label_replace(vector(1), \"ms\", \"now\", \"\", \"\") and on() ((scalar(max(last_over_time(prometheus_tsdb_head_max_time[28d] offset -14d)) / 1000) - max by (tenant_id, event_id) (last_over_time(process_start_time_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d) + last_over_time(process_uptime_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d))) < 120)))",
               "refId": "ev_to-Variable-Query"
             },
-            "definition": "query_result((vector(1)) * on() group_left(ms) count_values (\"ms\", round((max by (tenant_id, event_id) (last_over_time(process_start_time_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d) + last_over_time(process_uptime_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d)) + 300) * 1000)))",
-            "regex": "/ms=\"(?<value>[0-9]+)\"/",
+            "definition": "query_result(((vector(1)) * on() group_left(ms) count_values (\"ms\", round((max by (tenant_id, event_id) (last_over_time(process_start_time_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d) + last_over_time(process_uptime_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d)) + 300) * 1000)) unless on() ((scalar(max(last_over_time(prometheus_tsdb_head_max_time[28d] offset -14d)) / 1000) - max by (tenant_id, event_id) (last_over_time(process_start_time_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d) + last_over_time(process_uptime_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d))) < 120)) or on() (label_replace(vector(1), \"ms\", \"now\", \"\", \"\") and on() ((scalar(max(last_over_time(prometheus_tsdb_head_max_time[28d] offset -14d)) / 1000) - max by (tenant_id, event_id) (last_over_time(process_start_time_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d) + last_over_time(process_uptime_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d))) < 120)))",
+            "regex": "/ms=\"(?<value>[0-9]+|now)\"/",
             "sort": 0,
             "refresh": 1,
             "hide": 2,
@@ -189,7 +189,7 @@ data:
               "refId": "inc_from-Variable-Query"
             },
             "definition": "query_result((vector(1)) * on() group_left(ms) count_values (\"ms\", round((min_over_time((timestamp(((((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\",status=~\"5..\"}[1m]))) or on() 0 * sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]))) / sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]))) >= 0.02) or ((histogram_quantile(0.95, sum by (le) ((increase(http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"}[1m]) unless (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)) or (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)))) >= 2.0)))[28d:1m] offset -14d) - 300) * 1000)) or on() (vector(1)) * on() group_left(ms) count_values (\"ms\", round((min by (tenant_id, event_id) (min_over_time(process_start_time_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d)) - 300) * 1000)))",
-            "regex": "/ms=\"(?<value>[0-9]+)\"/",
+            "regex": "/ms=\"(?<value>[0-9]+|now)\"/",
             "sort": 0,
             "refresh": 1,
             "hide": 2,
@@ -209,11 +209,11 @@ data:
               "uid": "prometheus"
             },
             "query": {
-              "query": "query_result((vector(1)) * on() group_left(ms) count_values (\"ms\", round((max_over_time((timestamp(((((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\",status=~\"5..\"}[1m]))) or on() 0 * sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]))) / sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]))) >= 0.02) or ((histogram_quantile(0.95, sum by (le) ((increase(http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"}[1m]) unless (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)) or (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)))) >= 2.0)))[28d:1m] offset -14d) + 300) * 1000)) or on() (vector(1)) * on() group_left(ms) count_values (\"ms\", round((max by (tenant_id, event_id) (last_over_time(process_start_time_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d) + last_over_time(process_uptime_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d)) + 300) * 1000)))",
+              "query": "query_result((vector(1)) * on() group_left(ms) count_values (\"ms\", round((max_over_time((timestamp(((((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\",status=~\"5..\"}[1m]))) or on() 0 * sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]))) / sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]))) >= 0.02) or ((histogram_quantile(0.95, sum by (le) ((increase(http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"}[1m]) unless (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)) or (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)))) >= 2.0)))[28d:1m] offset -14d) + 300) * 1000)) or on() ((vector(1)) * on() group_left(ms) count_values (\"ms\", round((max by (tenant_id, event_id) (last_over_time(process_start_time_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d) + last_over_time(process_uptime_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d)) + 300) * 1000)) unless on() ((scalar(max(last_over_time(prometheus_tsdb_head_max_time[28d] offset -14d)) / 1000) - max by (tenant_id, event_id) (last_over_time(process_start_time_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d) + last_over_time(process_uptime_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d))) < 120)) or on() (label_replace(vector(1), \"ms\", \"now\", \"\", \"\") and on() ((scalar(max(last_over_time(prometheus_tsdb_head_max_time[28d] offset -14d)) / 1000) - max by (tenant_id, event_id) (last_over_time(process_start_time_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d) + last_over_time(process_uptime_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d))) < 120)))",
               "refId": "inc_to-Variable-Query"
             },
-            "definition": "query_result((vector(1)) * on() group_left(ms) count_values (\"ms\", round((max_over_time((timestamp(((((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\",status=~\"5..\"}[1m]))) or on() 0 * sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]))) / sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]))) >= 0.02) or ((histogram_quantile(0.95, sum by (le) ((increase(http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"}[1m]) unless (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)) or (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)))) >= 2.0)))[28d:1m] offset -14d) + 300) * 1000)) or on() (vector(1)) * on() group_left(ms) count_values (\"ms\", round((max by (tenant_id, event_id) (last_over_time(process_start_time_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d) + last_over_time(process_uptime_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d)) + 300) * 1000)))",
-            "regex": "/ms=\"(?<value>[0-9]+)\"/",
+            "definition": "query_result((vector(1)) * on() group_left(ms) count_values (\"ms\", round((max_over_time((timestamp(((((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\",status=~\"5..\"}[1m]))) or on() 0 * sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]))) / sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]))) >= 0.02) or ((histogram_quantile(0.95, sum by (le) ((increase(http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"}[1m]) unless (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)) or (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)))) >= 2.0)))[28d:1m] offset -14d) + 300) * 1000)) or on() ((vector(1)) * on() group_left(ms) count_values (\"ms\", round((max by (tenant_id, event_id) (last_over_time(process_start_time_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d) + last_over_time(process_uptime_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d)) + 300) * 1000)) unless on() ((scalar(max(last_over_time(prometheus_tsdb_head_max_time[28d] offset -14d)) / 1000) - max by (tenant_id, event_id) (last_over_time(process_start_time_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d) + last_over_time(process_uptime_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d))) < 120)) or on() (label_replace(vector(1), \"ms\", \"now\", \"\", \"\") and on() ((scalar(max(last_over_time(prometheus_tsdb_head_max_time[28d] offset -14d)) / 1000) - max by (tenant_id, event_id) (last_over_time(process_start_time_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d) + last_over_time(process_uptime_seconds{job=~\"issuance-[0-9]+\",tenant_id=\"$tenant\",event_id=\"$event\"}[28d] offset -14d))) < 120)))",
+            "regex": "/ms=\"(?<value>[0-9]+|now)\"/",
             "sort": 0,
             "refresh": 1,
             "hide": 2,
@@ -255,7 +255,7 @@ data:
           "type": "link",
           "url": "/d/tetra-incident?var-tenant=${tenant}&var-event=${event}&from=${ev_from}&to=${ev_to}",
           "icon": "dashboard",
-          "tooltip": "이 이벤트 데이터 구간(앞뒤 5분)으로",
+          "tooltip": "이 이벤트 데이터 구간(앞뒤 5분, 진행 중이면 지금까지)으로",
           "targetBlank": false,
           "asDropdown": false,
           "includeVars": false,
@@ -293,7 +293,7 @@ data:
           "type": "stat",
           "id": 2,
           "title": "",
-          "description": "발급(/coupons/claim) p95, 창 1m — 새로 생긴 버킷 시리즈도 센다(Console 과 같다). 주의 500ms · 위험 2초(Console · F2). 발급 요청이 없으면 이름 줄에 '요청 없음'. 큰 값 = 지금(범위 안 마지막 값 — 관제라서 F1 그래프 상세와 반대), 이름 줄 = 범위 최대 · 기준",
+          "description": "발급(/coupons/claim) p95, 창 1m — 새로 생긴 버킷 시리즈도 센다(Console 과 같다). 주의 500ms · 위험 2초(Console · F2). 발급 요청이 없으면 이름 줄에 '요청 없음'. 큰 값 = 지금(범위 안 마지막 값 — 관제라서 F1 그래프 상세와 반대), 이름 줄 = 범위 최대 · 기준. 범위에 고른 이벤트가 없으면 횟수 · 개수는 0(회색), 지연 · 비율은 '요청 없음'",
           "gridPos": {
             "h": 4,
             "w": 4,
@@ -311,7 +311,7 @@ data:
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "label_replace(label_replace(label_replace(label_join(label_replace(label_replace((((histogram_quantile(0.95, sum by (le) ((increase(http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"}[1m]) unless (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)) or (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)))) >= 0)) * on() group_left(pk) count_values (\"pk\", round((max_over_time(((histogram_quantile(0.95, sum by (le) ((increase(http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"}[1m]) unless (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)) or (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)))) >= 0)[$__range:15s] @ end()) * 1000))), \"pk\", \"${1},${2}${3}\", \"pk\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"pk\", \"${1},${2}${3}\", \"pk\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"name_src\", \";\", \"pk\"), \"name\", \"발급 p95 · 최대 ${1}ms · 기준 500ms\", \"name_src\", \"(.*)\"), \"pk\", \"\", \"\", \"\"), \"name_src\", \"\", \"\", \"\") or on() label_replace(((histogram_quantile(0.95, sum by (le) ((increase(http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"}[1m]) unless (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)) or (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)))) >= 0), \"name\", \"발급 p95\", \"\", \"\") or on() (label_replace(vector(NaN), \"name\", \"발급 p95 · 요청 없음\", \"\", \"\") unless on() count_over_time(((histogram_quantile(0.95, sum by (le) ((increase(http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"}[1m]) unless (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)) or (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)))) >= 0)[$__range:15s] @ end()) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) or on() (label_replace(vector(NaN), \"name\", \"발급 p95\", \"\", \"\") unless on() count_over_time(((histogram_quantile(0.95, sum by (le) ((increase(http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"}[1m]) unless (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)) or (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)))) >= 0)[$__range:15s] @ end()))",
+              "expr": "label_replace(label_replace(label_replace(label_join(label_replace(label_replace((((histogram_quantile(0.95, sum by (le) ((increase(http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"}[1m]) unless (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)) or (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)))) >= 0)) * on() group_left(pk) count_values (\"pk\", round((max_over_time(((histogram_quantile(0.95, sum by (le) ((increase(http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"}[1m]) unless (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)) or (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)))) >= 0)[$__range:15s] @ end()) * 1000))), \"pk\", \"${1},${2}${3}\", \"pk\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"pk\", \"${1},${2}${3}\", \"pk\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"name_src\", \";\", \"pk\"), \"name\", \"발급 p95 · 최대 ${1}ms · 기준 500ms\", \"name_src\", \"(.*)\"), \"pk\", \"\", \"\", \"\"), \"name_src\", \"\", \"\", \"\") or on() label_replace(((histogram_quantile(0.95, sum by (le) ((increase(http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"}[1m]) unless (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)) or (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)))) >= 0), \"name\", \"발급 p95\", \"\", \"\") or on() (label_replace(vector(NaN), \"name\", \"발급 p95 · 요청 없음\", \"\", \"\") unless on() count_over_time(((histogram_quantile(0.95, sum by (le) ((increase(http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"}[1m]) unless (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)) or (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)))) >= 0)[$__range:15s] @ end()))",
               "legendFormat": "{{name}}",
               "instant": false,
               "range": true,
@@ -388,7 +388,7 @@ data:
           "type": "stat",
           "id": 3,
           "title": "",
-          "description": "앱 5xx ÷ 요청(health · actuator 제외, 1m — Console 과 같다). 주의 1% · 위험 2%. 큰 값 = 지금(범위 안 마지막 값 — 관제라서 F1 그래프 상세와 반대), 이름 줄 = 범위 최대 · 기준",
+          "description": "앱 5xx ÷ 요청(health · actuator 제외, 1m — Console 과 같다). 주의 1% · 위험 2%. 큰 값 = 지금(범위 안 마지막 값 — 관제라서 F1 그래프 상세와 반대), 이름 줄 = 범위 최대 · 기준. 범위에 고른 이벤트가 없으면 횟수 · 개수는 0(회색), 지연 · 비율은 '요청 없음'",
           "gridPos": {
             "h": 4,
             "w": 4,
@@ -406,7 +406,7 @@ data:
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "label_replace(label_replace(label_replace(label_join(label_replace(label_replace((((((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\",status=~\"5..\"}[1m]))) or on() 0 * sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]))) / sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]))) >= 0)) * on() group_left(pk) count_values (\"pk\", round((max_over_time(((((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\",status=~\"5..\"}[1m]))) or on() 0 * sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]))) / sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]))) >= 0)[$__range:15s] @ end()) * 100), 0.1)), \"pk\", \"${1},${2}${3}\", \"pk\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"pk\", \"${1},${2}${3}\", \"pk\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"name_src\", \";\", \"pk\"), \"name\", \"5xx 비율 · 최대 ${1}% · 기준 1%\", \"name_src\", \"(.*)\"), \"pk\", \"\", \"\", \"\"), \"name_src\", \"\", \"\", \"\") or on() label_replace(((((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\",status=~\"5..\"}[1m]))) or on() 0 * sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]))) / sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]))) >= 0), \"name\", \"5xx 비율\", \"\", \"\") or on() (label_replace(vector(NaN), \"name\", \"5xx 비율 · 요청 없음\", \"\", \"\") unless on() count_over_time(((((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\",status=~\"5..\"}[1m]))) or on() 0 * sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]))) / sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]))) >= 0)[$__range:15s] @ end()) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) or on() (label_replace(vector(NaN), \"name\", \"5xx 비율\", \"\", \"\") unless on() count_over_time(((((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\",status=~\"5..\"}[1m]))) or on() 0 * sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]))) / sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]))) >= 0)[$__range:15s] @ end()))",
+              "expr": "label_replace(label_replace(label_replace(label_join(label_replace(label_replace((((((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\",status=~\"5..\"}[1m]))) or on() 0 * sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]))) / sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]))) >= 0)) * on() group_left(pk) count_values (\"pk\", round((max_over_time(((((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\",status=~\"5..\"}[1m]))) or on() 0 * sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]))) / sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]))) >= 0)[$__range:15s] @ end()) * 100), 0.1)), \"pk\", \"${1},${2}${3}\", \"pk\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"pk\", \"${1},${2}${3}\", \"pk\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"name_src\", \";\", \"pk\"), \"name\", \"5xx 비율 · 최대 ${1}% · 기준 1%\", \"name_src\", \"(.*)\"), \"pk\", \"\", \"\", \"\"), \"name_src\", \"\", \"\", \"\") or on() label_replace(((((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\",status=~\"5..\"}[1m]))) or on() 0 * sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]))) / sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]))) >= 0), \"name\", \"5xx 비율\", \"\", \"\") or on() (label_replace(vector(NaN), \"name\", \"5xx 비율 · 요청 없음\", \"\", \"\") unless on() count_over_time(((((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\",status=~\"5..\"}[1m]))) or on() 0 * sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]))) / sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]))) >= 0)[$__range:15s] @ end()))",
               "legendFormat": "{{name}}",
               "instant": false,
               "range": true,
@@ -483,7 +483,7 @@ data:
           "type": "stat",
           "id": 4,
           "title": "",
-          "description": "번호표(/ticket) 5xx ÷ 번호표 요청(1m). 409(시작 전 · 종료 · 이미 발급) · 401 · 403(세션 · 토큰)은 앱이 정한 정상 거절이라 넣지 않는다 — Console 에 번호표 기준이 없어 5xx 비율과 같은 주의 1% · 위험 2%. 큰 값 = 지금(범위 안 마지막 값 — 관제라서 F1 그래프 상세와 반대), 이름 줄 = 범위 최대 · 기준",
+          "description": "번호표(/ticket) 5xx ÷ 번호표 요청(1m). 409(시작 전 · 종료 · 이미 발급) · 401 · 403(세션 · 토큰)은 앱이 정한 정상 거절이라 넣지 않는다 — Console 에 번호표 기준이 없어 5xx 비율과 같은 주의 1% · 위험 2%. 큰 값 = 지금(범위 안 마지막 값 — 관제라서 F1 그래프 상세와 반대), 이름 줄 = 범위 최대 · 기준. 범위에 고른 이벤트가 없으면 횟수 · 개수는 0(회색), 지연 · 비율은 '요청 없음'",
           "gridPos": {
             "h": 4,
             "w": 4,
@@ -501,7 +501,7 @@ data:
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "label_replace(label_replace(label_replace(label_join(label_replace(label_replace((((((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri=~\".*/ticket\",status=~\"5..\"}[1m]))) or on() 0 * sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri=~\".*/ticket\"}[1m]))) / sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri=~\".*/ticket\"}[1m]))) >= 0)) * on() group_left(pk) count_values (\"pk\", round((max_over_time(((((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri=~\".*/ticket\",status=~\"5..\"}[1m]))) or on() 0 * sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri=~\".*/ticket\"}[1m]))) / sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri=~\".*/ticket\"}[1m]))) >= 0)[$__range:15s] @ end()) * 100), 0.1)), \"pk\", \"${1},${2}${3}\", \"pk\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"pk\", \"${1},${2}${3}\", \"pk\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"name_src\", \";\", \"pk\"), \"name\", \"번호표 실패 · 최대 ${1}% · 기준 1%\", \"name_src\", \"(.*)\"), \"pk\", \"\", \"\", \"\"), \"name_src\", \"\", \"\", \"\") or on() label_replace(((((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri=~\".*/ticket\",status=~\"5..\"}[1m]))) or on() 0 * sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri=~\".*/ticket\"}[1m]))) / sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri=~\".*/ticket\"}[1m]))) >= 0), \"name\", \"번호표 실패\", \"\", \"\") or on() (label_replace(vector(NaN), \"name\", \"번호표 실패 · 요청 없음\", \"\", \"\") unless on() count_over_time(((((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri=~\".*/ticket\",status=~\"5..\"}[1m]))) or on() 0 * sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri=~\".*/ticket\"}[1m]))) / sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri=~\".*/ticket\"}[1m]))) >= 0)[$__range:15s] @ end()) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) or on() (label_replace(vector(NaN), \"name\", \"번호표 실패\", \"\", \"\") unless on() count_over_time(((((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri=~\".*/ticket\",status=~\"5..\"}[1m]))) or on() 0 * sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri=~\".*/ticket\"}[1m]))) / sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri=~\".*/ticket\"}[1m]))) >= 0)[$__range:15s] @ end()))",
+              "expr": "label_replace(label_replace(label_replace(label_join(label_replace(label_replace((((((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri=~\".*/ticket\",status=~\"5..\"}[1m]))) or on() 0 * sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri=~\".*/ticket\"}[1m]))) / sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri=~\".*/ticket\"}[1m]))) >= 0)) * on() group_left(pk) count_values (\"pk\", round((max_over_time(((((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri=~\".*/ticket\",status=~\"5..\"}[1m]))) or on() 0 * sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri=~\".*/ticket\"}[1m]))) / sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri=~\".*/ticket\"}[1m]))) >= 0)[$__range:15s] @ end()) * 100), 0.1)), \"pk\", \"${1},${2}${3}\", \"pk\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"pk\", \"${1},${2}${3}\", \"pk\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"name_src\", \";\", \"pk\"), \"name\", \"번호표 실패 · 최대 ${1}% · 기준 1%\", \"name_src\", \"(.*)\"), \"pk\", \"\", \"\", \"\"), \"name_src\", \"\", \"\", \"\") or on() label_replace(((((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri=~\".*/ticket\",status=~\"5..\"}[1m]))) or on() 0 * sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri=~\".*/ticket\"}[1m]))) / sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri=~\".*/ticket\"}[1m]))) >= 0), \"name\", \"번호표 실패\", \"\", \"\") or on() (label_replace(vector(NaN), \"name\", \"번호표 실패 · 요청 없음\", \"\", \"\") unless on() count_over_time(((((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri=~\".*/ticket\",status=~\"5..\"}[1m]))) or on() 0 * sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri=~\".*/ticket\"}[1m]))) / sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri=~\".*/ticket\"}[1m]))) >= 0)[$__range:15s] @ end()))",
               "legendFormat": "{{name}}",
               "instant": false,
               "range": true,
@@ -578,7 +578,7 @@ data:
           "type": "stat",
           "id": 5,
           "title": "",
-          "description": "실제 입장 = min(서빙 커서, 번호표 끝)의 1분 기울기(명/s — Console 입장 그래프와 같은 식). 이름 줄 = 범위 최대 · 지금 대기(번호표 끝 − 커서). 주의 = 지금 < 범위 최대의 70% 이고 대기가 줄지 않음, 위험 = 50% 미만이고 대기가 줄지 않음 또는 Console '커서 1분 정지'(대기 · 재고가 있는데 커서가 1분 동안 그대로). 대기가 없으면 느려져도 정상. 큰 값 = 지금(범위 안 마지막 값 — 관제라서 F1 그래프 상세와 반대), 이름 줄 = 범위 최대 · 기준",
+          "description": "실제 입장 = min(서빙 커서, 번호표 끝)의 1분 기울기(명/s — Console 입장 그래프와 같은 식). 이름 줄 = 범위 최대 · 지금 대기(번호표 끝 − 커서). 주의 = 지금 < 범위 최대의 70% 이고 대기가 줄지 않음, 위험 = 50% 미만이고 대기가 줄지 않음 또는 Console '커서 1분 정지'(대기 · 재고가 있는데 커서가 1분 동안 그대로). 대기가 없으면 느려져도 정상. 큰 값 = 지금(범위 안 마지막 값 — 관제라서 F1 그래프 상세와 반대), 이름 줄 = 범위 최대 · 기준. 범위에 고른 이벤트가 없으면 횟수 · 개수는 0(회색), 지연 · 비율은 '요청 없음'",
           "gridPos": {
             "h": 4,
             "w": 4,
@@ -596,7 +596,7 @@ data:
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "label_replace(label_replace(label_replace(label_replace(label_join(label_replace(label_replace(label_replace(label_replace((((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s])) >= 0)) * on() group_left(pk) count_values (\"pk\", ((round(max_over_time(((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s])) >= 0)[$__range:15s] @ end())) and on() (max_over_time(((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s])) >= 0)[$__range:15s] @ end()) >= 10)) or on() round(max_over_time(((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s])) >= 0)[$__range:15s] @ end()), 0.01))) * on() group_left(w) count_values (\"w\", round(last_over_time((clamp_min(max(tetra_event_ticket_last{event_id=\"$event\"}) - max(tetra_event_cursor{event_id=\"$event\"}), 0))[$__range:15s] @ end()))), \"pk\", \"${1},${2}${3}\", \"pk\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"pk\", \"${1},${2}${3}\", \"pk\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"w\", \"${1},${2}${3}\", \"w\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"w\", \"${1},${2}${3}\", \"w\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"name_src\", \";\", \"pk\", \"w\"), \"name\", \"실제 입장 · 최대 ${1}/s · 대기 ${2}\", \"name_src\", \"(.*);(.*)\"), \"pk\", \"\", \"\", \"\"), \"w\", \"\", \"\", \"\"), \"name_src\", \"\", \"\", \"\") or on() label_replace(((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s])) >= 0), \"name\", \"실제 입장\", \"\", \"\") or on() (label_replace(vector(NaN), \"name\", \"실제 입장 · 수집 없음\", \"\", \"\") unless on() count_over_time(((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s])) >= 0)[$__range:15s] @ end()) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) or on() (label_replace(vector(NaN), \"name\", \"실제 입장\", \"\", \"\") unless on() count_over_time(((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s])) >= 0)[$__range:15s] @ end()))",
+              "expr": "label_replace(label_replace(label_replace(label_replace(label_join(label_replace(label_replace(label_replace(label_replace(((((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s])) or on() (vector(0) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))) >= 0)) * on() group_left(pk) count_values (\"pk\", ((round(max_over_time((((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s])) or on() (vector(0) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))) >= 0)[$__range:15s] @ end())) and on() (max_over_time((((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s])) or on() (vector(0) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))) >= 0)[$__range:15s] @ end()) >= 10)) or on() round(max_over_time((((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s])) or on() (vector(0) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))) >= 0)[$__range:15s] @ end()), 0.01))) * on() group_left(w) count_values (\"w\", round(last_over_time(((clamp_min(max(tetra_event_ticket_last{event_id=\"$event\"}) - max(tetra_event_cursor{event_id=\"$event\"}), 0)) or on() (vector(0) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))))[$__range:15s] @ end()))), \"pk\", \"${1},${2}${3}\", \"pk\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"pk\", \"${1},${2}${3}\", \"pk\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"w\", \"${1},${2}${3}\", \"w\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"w\", \"${1},${2}${3}\", \"w\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"name_src\", \";\", \"pk\", \"w\"), \"name\", \"실제 입장 · 최대 ${1}/s · 대기 ${2}\", \"name_src\", \"(.*);(.*)\"), \"pk\", \"\", \"\", \"\"), \"w\", \"\", \"\", \"\"), \"name_src\", \"\", \"\", \"\") or on() label_replace((((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s])) or on() (vector(0) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))) >= 0), \"name\", \"실제 입장\", \"\", \"\") or on() (label_replace(vector(NaN), \"name\", \"실제 입장 · 수집 없음\", \"\", \"\") unless on() count_over_time((((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s])) or on() (vector(0) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))) >= 0)[$__range:15s] @ end()) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) or on() (label_replace(vector(NaN), \"name\", \"실제 입장\", \"\", \"\") unless on() count_over_time((((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s])) or on() (vector(0) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))) >= 0)[$__range:15s] @ end()))",
               "legendFormat": "{{name}}",
               "instant": false,
               "range": true,
@@ -610,7 +610,7 @@ data:
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join((vector(1)) * on() group_left(lv) count_values (\"lv\", last_over_time(((max(vector(0) or (label_replace(vector(2), \"c\", \"1\", \"\", \"\") and on() (((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s])) < 0.7 * max_over_time((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s]))[$__range:15s] @ end())) and on() ((deriv((clamp_min(max(tetra_event_ticket_last{event_id=\"$event\"}) - max(tetra_event_cursor{event_id=\"$event\"}), 0))[2m:15s]) >= 0) and on() ((clamp_min(max(tetra_event_ticket_last{event_id=\"$event\"}) - max(tetra_event_cursor{event_id=\"$event\"}), 0)) > 0)))) or (label_replace(vector(3), \"c\", \"2\", \"\", \"\") and on() (((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s])) < 0.5 * max_over_time((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s]))[$__range:15s] @ end())) and on() ((deriv((clamp_min(max(tetra_event_ticket_last{event_id=\"$event\"}) - max(tetra_event_cursor{event_id=\"$event\"}), 0))[2m:15s]) >= 0) and on() ((clamp_min(max(tetra_event_ticket_last{event_id=\"$event\"}) - max(tetra_event_cursor{event_id=\"$event\"}), 0)) > 0)))) or (label_replace(vector(3), \"c\", \"3\", \"\", \"\") and on() ((max(changes(tetra_event_cursor{event_id=\"$event\"}[1m])) == 0) and on() ((clamp_min(max(tetra_event_ticket_last{event_id=\"$event\"}) - max(tetra_event_cursor{event_id=\"$event\"}), 0)) > 0) and on() (max(tetra_event_stock_remaining{event_id=\"$event\"}) > 0))))) and on() (deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s])))[$__range:15s])), \"color_src\", \";\", \"lv\"), \"color\", \"dark-green\", \"color_src\", \"0\"), \"color\", \"dark-blue\", \"color_src\", \"1\"), \"color\", \"#C4802A\", \"color_src\", \"2\"), \"color\", \"dark-red\", \"color_src\", \"3\"), \"lv\", \"\", \"\", \"\"), \"color_src\", \"\", \"\", \"\")",
+              "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join((vector(1)) * on() group_left(lv) count_values (\"lv\", ((last_over_time(((max(vector(0) or (label_replace(vector(2), \"c\", \"1\", \"\", \"\") and on() (((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s])) < 0.7 * max_over_time((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s]))[$__range:15s] @ end())) and on() ((deriv((clamp_min(max(tetra_event_ticket_last{event_id=\"$event\"}) - max(tetra_event_cursor{event_id=\"$event\"}), 0))[2m:15s]) >= 0) and on() ((clamp_min(max(tetra_event_ticket_last{event_id=\"$event\"}) - max(tetra_event_cursor{event_id=\"$event\"}), 0)) > 0)))) or (label_replace(vector(3), \"c\", \"2\", \"\", \"\") and on() (((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s])) < 0.5 * max_over_time((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s]))[$__range:15s] @ end())) and on() ((deriv((clamp_min(max(tetra_event_ticket_last{event_id=\"$event\"}) - max(tetra_event_cursor{event_id=\"$event\"}), 0))[2m:15s]) >= 0) and on() ((clamp_min(max(tetra_event_ticket_last{event_id=\"$event\"}) - max(tetra_event_cursor{event_id=\"$event\"}), 0)) > 0)))) or (label_replace(vector(3), \"c\", \"3\", \"\", \"\") and on() ((max(changes(tetra_event_cursor{event_id=\"$event\"}[1m])) == 0) and on() ((clamp_min(max(tetra_event_ticket_last{event_id=\"$event\"}) - max(tetra_event_cursor{event_id=\"$event\"}), 0)) > 0) and on() (max(tetra_event_stock_remaining{event_id=\"$event\"}) > 0))))) and on() (deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s])))[$__range:15s])) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) or on() (vector(-1) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))), \"color_src\", \";\", \"lv\"), \"color\", \"dark-green\", \"color_src\", \"0\"), \"color\", \"dark-blue\", \"color_src\", \"1\"), \"color\", \"#C4802A\", \"color_src\", \"2\"), \"color\", \"dark-red\", \"color_src\", \"3\"), \"color\", \"panel-bg\", \"color_src\", \"-1\"), \"lv\", \"\", \"\", \"\"), \"color_src\", \"\", \"\", \"\")",
               "legendFormat": "",
               "instant": true,
               "range": false,
@@ -692,7 +692,7 @@ data:
           "type": "stat",
           "id": 6,
           "title": "",
-          "description": "api Ready Pod / KEDA 최대 Pod(HPA max). 주의 = 지금 KEDA 최대에 닿음(Console 'Pod 최대'), 위험 = 최대에 5분 넘게 붙어 있음(더 늘리고 싶은데 막힘 — ② 확장 막힘). 이름 줄 = 최대에 닿아 있으면 이어진 시간(N분째), 아니면 범위 최대 Ready. 큰 값 = 지금(범위 안 마지막 값 — 관제라서 F1 그래프 상세와 반대), 이름 줄 = 범위 최대 · 기준",
+          "description": "api Ready Pod / KEDA 최대 Pod(HPA max). 주의 = 지금 KEDA 최대에 닿음(Console 'Pod 최대'), 위험 = 최대에 5분 넘게 붙어 있음(더 늘리고 싶은데 막힘 — ② 확장 막힘). 이름 줄 = 최대에 닿아 있으면 이어진 시간(N분째), 아니면 범위 최대 Ready. 큰 값 = 지금(범위 안 마지막 값 — 관제라서 F1 그래프 상세와 반대), 이름 줄 = 범위 최대 · 기준. 범위에 고른 이벤트가 없으면 횟수 · 개수는 0(회색), 지연 · 비율은 '요청 없음'",
           "gridPos": {
             "h": 4,
             "w": 4,
@@ -710,7 +710,7 @@ data:
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) * on() group_left(at) count_values (\"at\", last_over_time((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))[$__range:15s] @ end())) * on() group_left(mn) count_values (\"mn\", ceil((((max_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))))[$__range:15s] @ end())) - ((max_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"})) == 0))[$__range:15s] @ end()) or on() (min_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))))[$__range:15s] @ end()) - 15)))) / 60 * (last_over_time((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))[$__range:15s] @ end()))))) * on() group_left(rx) count_values (\"rx\", round(max_over_time((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))[$__range:15s] @ end()))), \"name_src\", \";\", \"at\", \"mn\", \"rx\"), \"name\", \"Ready Pod · 최대 ${3}\", \"name_src\", \"(.*);(.*);(.*)\"), \"name\", \"Ready Pod · 최대 도달 ${1}분째\", \"name_src\", \"1;(.*);(.*)\"), \"at\", \"\", \"\", \"\"), \"mn\", \"\", \"\", \"\"), \"rx\", \"\", \"\", \"\"), \"name_src\", \"\", \"\", \"\") or on() label_replace(((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) >= 0), \"name\", \"Ready Pod\", \"\", \"\") or on() (label_replace(vector(NaN), \"name\", \"Ready Pod\", \"\", \"\") unless on() count_over_time(((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) >= 0)[$__range:15s] @ end()))",
+              "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) or on() (vector(0) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))) * on() group_left(at) count_values (\"at\", (last_over_time((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))[$__range:15s] @ end())) or on() (vector(0) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))) * on() group_left(mn) count_values (\"mn\", (ceil((((max_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))))[$__range:15s] @ end())) - ((max_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"})) == 0))[$__range:15s] @ end()) or on() (min_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))))[$__range:15s] @ end()) - 15)))) / 60 * (last_over_time((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))[$__range:15s] @ end()))))) or on() (vector(0) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))) * on() group_left(rx) count_values (\"rx\", round(max_over_time(((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) or on() (vector(0) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))))[$__range:15s] @ end()))), \"name_src\", \";\", \"at\", \"mn\", \"rx\"), \"name\", \"Ready Pod · 최대 ${3}\", \"name_src\", \"(.*);(.*);(.*)\"), \"name\", \"Ready Pod · 최대 도달 ${1}분째\", \"name_src\", \"1;(.*);(.*)\"), \"at\", \"\", \"\", \"\"), \"mn\", \"\", \"\", \"\"), \"rx\", \"\", \"\", \"\"), \"name_src\", \"\", \"\", \"\") or on() label_replace((((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) or on() (vector(0) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))) >= 0), \"name\", \"Ready Pod\", \"\", \"\") or on() (label_replace(vector(NaN), \"name\", \"Ready Pod\", \"\", \"\") unless on() count_over_time((((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) or on() (vector(0) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))) >= 0)[$__range:15s] @ end()))",
               "legendFormat": "{{name}}",
               "instant": false,
               "range": true,
@@ -737,7 +737,7 @@ data:
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join((vector(1)) * on() group_left(lv) count_values (\"lv\", max(vector(0) or (label_replace(vector(2), \"c\", \"1\", \"\", \"\") and on() (last_over_time((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))[$__range:15s]) == 1)) or (label_replace(vector(3), \"c\", \"2\", \"\", \"\") and on() ((((max_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))))[$__range:15s])) - ((max_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"})) == 0))[$__range:15s]) or on() (min_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))))[$__range:15s]) - 15)))) / 60 * (last_over_time((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))[$__range:15s]))) >= 5)))), \"color_src\", \";\", \"lv\"), \"color\", \"dark-green\", \"color_src\", \"0\"), \"color\", \"dark-blue\", \"color_src\", \"1\"), \"color\", \"#C4802A\", \"color_src\", \"2\"), \"color\", \"dark-red\", \"color_src\", \"3\"), \"lv\", \"\", \"\", \"\"), \"color_src\", \"\", \"\", \"\")",
+              "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join((vector(1)) * on() group_left(lv) count_values (\"lv\", ((max(vector(0) or (label_replace(vector(2), \"c\", \"1\", \"\", \"\") and on() (last_over_time((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))[$__range:15s]) == 1)) or (label_replace(vector(3), \"c\", \"2\", \"\", \"\") and on() ((((max_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))))[$__range:15s])) - ((max_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"})) == 0))[$__range:15s]) or on() (min_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))))[$__range:15s]) - 15)))) / 60 * (last_over_time((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))[$__range:15s]))) >= 5)))) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) or on() (vector(-1) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))), \"color_src\", \";\", \"lv\"), \"color\", \"dark-green\", \"color_src\", \"0\"), \"color\", \"dark-blue\", \"color_src\", \"1\"), \"color\", \"#C4802A\", \"color_src\", \"2\"), \"color\", \"dark-red\", \"color_src\", \"3\"), \"color\", \"panel-bg\", \"color_src\", \"-1\"), \"lv\", \"\", \"\", \"\"), \"color_src\", \"\", \"\", \"\")",
               "legendFormat": "",
               "instant": true,
               "range": false,
@@ -838,7 +838,7 @@ data:
           "type": "canvas",
           "id": 7,
           "title": "",
-          "description": "② 계층 판정 칸과 같은 식 — 판정 값(정상 0 · 의심 1 · 원인 2)이 가장 큰 계층, 같으면 ② 순서가 앞인 계층. 모두 정상이면 '없음'(초록), 이벤트 밖이면 '–'. 부제 = 그 계층에서 기준을 넘은 항목 수",
+          "description": "② 계층 판정 칸과 같은 식 — 판정 값(정상 0 · 의심 1 · 원인 2)이 가장 큰 계층, 같으면 ② 순서가 앞인 계층. 모두 정상이면 '없음'(초록), 범위에 고른 이벤트가 없으면 '–' · '이 구간에 이벤트 없음'(회색 — 위 링크 '이벤트 전체'로). 부제 = 그 계층에서 기준을 넘은 항목 수",
           "gridPos": {
             "h": 4,
             "w": 4,
@@ -1359,7 +1359,7 @@ data:
                 "uid": "__expr__"
               },
               "type": "sql",
-              "expression": "SELECT CASE WHEN alive = 0 THEN NULL ELSE mx END AS Value, CASE WHEN alive = 0 THEN '–' WHEN mx = 0 THEN '없음' WHEN sc0 = mx THEN '앱 Pod 포화' WHEN sc1 = mx THEN '확장 막힘' WHEN sc2 = mx THEN 'ALB · 앞단' WHEN sc3 = mx THEN 'Redis' WHEN sc4 = mx THEN 'DB (공용)' WHEN sc5 = mx THEN '앱 오류 · 재시작' END AS top, CASE WHEN alive = 0 THEN '이 구간에 이벤트 데이터 없음' WHEN mx = 0 THEN '6계층 모두 정상' WHEN sc0 = mx THEN CONCAT('기준 4개 중 ', CAST(n0 AS CHAR), '개 넘음') WHEN sc1 = mx THEN CONCAT('기준 4개 중 ', CAST(n1 AS CHAR), '개 넘음') WHEN sc2 = mx THEN CONCAT('기준 4개 중 ', CAST(n2 AS CHAR), '개 넘음') WHEN sc3 = mx THEN CONCAT('기준 4개 중 ', CAST(n3 AS CHAR), '개 넘음') WHEN sc4 = mx THEN CONCAT('기준 2개 중 ', CAST(n4 AS CHAR), '개 넘음') WHEN sc5 = mx THEN CONCAT('기준 4개 중 ', CAST(n5 AS CHAR), '개 넘음') END AS sub FROM (SELECT alive, sc0, n0, sc1, n1, sc2, n2, sc3, n3, sc4, n4, sc5, n5, CASE WHEN sc0 = 2 OR sc1 = 2 OR sc2 = 2 OR sc3 = 2 OR sc4 = 2 OR sc5 = 2 THEN 2 WHEN sc0 = 1 OR sc1 = 1 OR sc2 = 1 OR sc3 = 1 OR sc4 = 1 OR sc5 = 1 THEN 1 ELSE 0 END AS mx FROM (SELECT alive, CASE WHEN n0 >= 2 THEN 2 ELSE n0 END AS sc0, n0, CASE WHEN n1 >= 2 THEN 2 ELSE n1 END AS sc1, n1, CASE WHEN n2 >= 2 THEN 2 ELSE n2 END AS sc2, n2, CASE WHEN n3 >= 2 THEN 2 ELSE n3 END AS sc3, n3, CASE WHEN n4 >= 2 THEN 2 ELSE n4 END AS sc4, n4, CASE WHEN n5 >= 2 THEN 2 ELSE n5 END AS sc5, n5 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, x1_1, x1_2, x1_3, x1_4, x2_1, x2_2, x2_3, x2_4, x3_1, x3_2, x3_3, x3_4, x3_5, x4_1, x4_2, x4_3, x5_1, x5_2, x5_3, x5_4, e0_1, e0_2, e0_3, e0_4, e1_1, e1_2, e1_3, e1_4, e2_1, e2_2, e2_3, e2_4, e3_1, e3_2, e3_3, e3_4, e3_5, e4_1, e4_2, e4_3, e5_1, e5_2, e5_3, e5_4, e0_1 + e0_2 + e0_3 + e0_4 AS n0, CASE WHEN x0_1 IS NULL AND x0_2 IS NULL AND x0_3 IS NULL AND x0_4 IS NULL THEN 1 ELSE 0 END AS none0, e1_1 + e1_2 + e1_3 + e1_4 AS n1, CASE WHEN x1_1 IS NULL AND x1_2 IS NULL AND x1_3 IS NULL AND x1_4 IS NULL THEN 1 ELSE 0 END AS none1, e2_1 + e2_2 + e2_3 + e2_4 AS n2, CASE WHEN x2_1 IS NULL AND x2_2 IS NULL AND x2_3 IS NULL AND x2_4 IS NULL THEN 1 ELSE 0 END AS none2, e3_1 + e3_2 + e3_3 + e3_4 + e3_5 AS n3, CASE WHEN x3_1 IS NULL AND x3_2 IS NULL AND x3_3 IS NULL AND x3_4 IS NULL AND x3_5 IS NULL THEN 1 ELSE 0 END AS none3, e4_1 + e4_2 + e4_3 AS n4, CASE WHEN x4_1 IS NULL AND x4_2 IS NULL AND x4_3 IS NULL THEN 1 ELSE 0 END AS none4, e5_1 + e5_2 + e5_3 + e5_4 AS n5, CASE WHEN x5_1 IS NULL AND x5_2 IS NULL AND x5_3 IS NULL AND x5_4 IS NULL THEN 1 ELSE 0 END AS none5 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, x1_1, x1_2, x1_3, x1_4, x2_1, x2_2, x2_3, x2_4, x3_1, x3_2, x3_3, x3_4, x3_5, x4_1, x4_2, x4_3, x5_1, x5_2, x5_3, x5_4, CASE WHEN x0_1 >= 0.5 THEN 1 ELSE 0 END AS e0_1, CASE WHEN x0_2 >= 200 THEN 1 ELSE 0 END AS e0_2, CASE WHEN x0_3 >= (SELECT MAX(NULLIF(__value__, -1)) FROM E) THEN 1 ELSE 0 END AS e0_3, CASE WHEN x0_4 > 0 THEN 1 ELSE 0 END AS e0_4, CASE WHEN (SELECT MAX(NULLIF(__value__, -1)) FROM I) = 1 THEN 1 ELSE 0 END AS e1_1, CASE WHEN x1_2 >= 1 THEN 1 ELSE 0 END AS e1_2, CASE WHEN x1_3 >= 0.7 THEN 1 ELSE 0 END AS e1_3, CASE WHEN (SELECT MAX(NULLIF(__value__, -1)) FROM M) >= 1 THEN 1 ELSE 0 END AS e1_4, CASE WHEN x2_1 >= 1 THEN 1 ELSE 0 END AS e2_1, CASE WHEN x2_2 >= 1 THEN 1 ELSE 0 END AS e2_2, CASE WHEN x2_3 >= 1 THEN 1 ELSE 0 END AS e2_3, CASE WHEN x2_4 >= 1 THEN 1 ELSE 0 END AS e2_4, CASE WHEN x3_1 >= 0.9 THEN 1 ELSE 0 END AS e3_1, CASE WHEN x3_2 >= 0.8 THEN 1 ELSE 0 END AS e3_2, CASE WHEN x3_3 >= 1 THEN 1 ELSE 0 END AS e3_3, CASE WHEN x3_4 >= 1 THEN 1 ELSE 0 END AS e3_4, 0 AS e3_5, CASE WHEN x4_1 >= 80 THEN 1 ELSE 0 END AS e4_1, CASE WHEN x4_2 >= 441 THEN 1 ELSE 0 END AS e4_2, 0 AS e4_3, CASE WHEN x5_1 >= 0.01 THEN 1 ELSE 0 END AS e5_1, CASE WHEN x5_2 >= 1 THEN 1 ELSE 0 END AS e5_2, CASE WHEN x5_3 >= 1 THEN 1 ELSE 0 END AS e5_3, CASE WHEN x5_4 >= 1 THEN 1 ELSE 0 END AS e5_4 FROM (SELECT (SELECT COUNT(*) FROM A) AS alive, (SELECT MAX(NULLIF(__value__, -1)) FROM B) AS x0_1, (SELECT MAX(NULLIF(__value__, -1)) FROM C) AS x0_2, (SELECT MAX(NULLIF(__value__, -1)) FROM D) AS x0_3, (SELECT MAX(NULLIF(__value__, -1)) FROM G) AS x0_4, (SELECT MAX(NULLIF(__value__, -1)) FROM H) AS x1_1, (SELECT MAX(NULLIF(__value__, -1)) FROM J) AS x1_2, (SELECT MAX(NULLIF(__value__, -1)) FROM K) AS x1_3, (SELECT MAX(NULLIF(__value__, -1)) FROM L) AS x1_4, COALESCE((SELECT MAX(__value__) FROM O WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM N) - 360), 0) AS x2_1, COALESCE((SELECT MAX(__value__) FROM P WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM N) - 360), 0) AS x2_2, (SELECT __value__ FROM R WHERE __value__ IS NOT NULL ORDER BY time DESC LIMIT 1) AS x2_3, COALESCE((SELECT MAX(__value__) FROM S WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM N) - 360), 0) AS x2_4, (SELECT MAX(NULLIF(__value__, -1)) FROM T) AS x3_1, (SELECT MAX(NULLIF(__value__, -1)) FROM U) AS x3_2, (SELECT MAX(NULLIF(__value__, -1)) FROM V) AS x3_3, (SELECT MAX(NULLIF(__value__, -1)) FROM W) AS x3_4, (SELECT MAX(NULLIF(__value__, -1)) FROM X) AS x3_5, (SELECT MAX(__value__) FROM Y WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM N) - 360) AS x4_1, (SELECT MAX(__value__) FROM Z WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM N) - 360) AS x4_2, (SELECT MAX(__value__) FROM AA WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM N) - 360) AS x4_3, (SELECT MAX(NULLIF(__value__, -1)) FROM AB) AS x5_1, (SELECT MAX(NULLIF(__value__, -1)) FROM AC) AS x5_2, (SELECT MAX(NULLIF(__value__, -1)) FROM AD) AS x5_3, (SELECT MAX(NULLIF(__value__, -1)) FROM AE) AS x5_4) v) e) s) t) u",
+              "expression": "SELECT CASE WHEN alive = 0 THEN NULL ELSE mx END AS Value, CASE WHEN alive = 0 THEN '–' WHEN mx = 0 THEN '없음' WHEN sc0 = mx THEN '앱 Pod 포화' WHEN sc1 = mx THEN '확장 막힘' WHEN sc2 = mx THEN 'ALB · 앞단' WHEN sc3 = mx THEN 'Redis' WHEN sc4 = mx THEN 'DB (공용)' WHEN sc5 = mx THEN '앱 오류 · 재시작' END AS top, CASE WHEN alive = 0 THEN '이 구간에 이벤트 없음 · 위⁠ ⁠''⁠이⁠벤⁠트⁠ ⁠전⁠체⁠''⁠로⁠ ⁠이⁠동' WHEN mx = 0 THEN '6계층 모두 정상' WHEN sc0 = mx THEN CONCAT('기준 4개 중 ', CAST(n0 AS CHAR), '개 넘음') WHEN sc1 = mx THEN CONCAT('기준 4개 중 ', CAST(n1 AS CHAR), '개 넘음') WHEN sc2 = mx THEN CONCAT('기준 4개 중 ', CAST(n2 AS CHAR), '개 넘음') WHEN sc3 = mx THEN CONCAT('기준 4개 중 ', CAST(n3 AS CHAR), '개 넘음') WHEN sc4 = mx THEN CONCAT('기준 2개 중 ', CAST(n4 AS CHAR), '개 넘음') WHEN sc5 = mx THEN CONCAT('기준 4개 중 ', CAST(n5 AS CHAR), '개 넘음') END AS sub FROM (SELECT alive, sc0, n0, sc1, n1, sc2, n2, sc3, n3, sc4, n4, sc5, n5, CASE WHEN sc0 = 2 OR sc1 = 2 OR sc2 = 2 OR sc3 = 2 OR sc4 = 2 OR sc5 = 2 THEN 2 WHEN sc0 = 1 OR sc1 = 1 OR sc2 = 1 OR sc3 = 1 OR sc4 = 1 OR sc5 = 1 THEN 1 ELSE 0 END AS mx FROM (SELECT alive, CASE WHEN n0 >= 2 THEN 2 ELSE n0 END AS sc0, n0, CASE WHEN n1 >= 2 THEN 2 ELSE n1 END AS sc1, n1, CASE WHEN n2 >= 2 THEN 2 ELSE n2 END AS sc2, n2, CASE WHEN n3 >= 2 THEN 2 ELSE n3 END AS sc3, n3, CASE WHEN n4 >= 2 THEN 2 ELSE n4 END AS sc4, n4, CASE WHEN n5 >= 2 THEN 2 ELSE n5 END AS sc5, n5 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, x1_1, x1_2, x1_3, x1_4, x2_1, x2_2, x2_3, x2_4, x3_1, x3_2, x3_3, x3_4, x3_5, x4_1, x4_2, x4_3, x5_1, x5_2, x5_3, x5_4, e0_1, e0_2, e0_3, e0_4, e1_1, e1_2, e1_3, e1_4, e2_1, e2_2, e2_3, e2_4, e3_1, e3_2, e3_3, e3_4, e3_5, e4_1, e4_2, e4_3, e5_1, e5_2, e5_3, e5_4, e0_1 + e0_2 + e0_3 + e0_4 AS n0, CASE WHEN x0_1 IS NULL AND x0_2 IS NULL AND x0_3 IS NULL AND x0_4 IS NULL THEN 1 ELSE 0 END AS none0, e1_1 + e1_2 + e1_3 + e1_4 AS n1, CASE WHEN x1_1 IS NULL AND x1_2 IS NULL AND x1_3 IS NULL AND x1_4 IS NULL THEN 1 ELSE 0 END AS none1, e2_1 + e2_2 + e2_3 + e2_4 AS n2, CASE WHEN x2_1 IS NULL AND x2_2 IS NULL AND x2_3 IS NULL AND x2_4 IS NULL THEN 1 ELSE 0 END AS none2, e3_1 + e3_2 + e3_3 + e3_4 + e3_5 AS n3, CASE WHEN x3_1 IS NULL AND x3_2 IS NULL AND x3_3 IS NULL AND x3_4 IS NULL AND x3_5 IS NULL THEN 1 ELSE 0 END AS none3, e4_1 + e4_2 + e4_3 AS n4, CASE WHEN x4_1 IS NULL AND x4_2 IS NULL AND x4_3 IS NULL THEN 1 ELSE 0 END AS none4, e5_1 + e5_2 + e5_3 + e5_4 AS n5, CASE WHEN x5_1 IS NULL AND x5_2 IS NULL AND x5_3 IS NULL AND x5_4 IS NULL THEN 1 ELSE 0 END AS none5 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, x1_1, x1_2, x1_3, x1_4, x2_1, x2_2, x2_3, x2_4, x3_1, x3_2, x3_3, x3_4, x3_5, x4_1, x4_2, x4_3, x5_1, x5_2, x5_3, x5_4, CASE WHEN x0_1 >= 0.5 THEN 1 ELSE 0 END AS e0_1, CASE WHEN x0_2 >= 200 THEN 1 ELSE 0 END AS e0_2, CASE WHEN x0_3 >= (SELECT MAX(NULLIF(__value__, -1)) FROM E) THEN 1 ELSE 0 END AS e0_3, CASE WHEN x0_4 > 0 THEN 1 ELSE 0 END AS e0_4, CASE WHEN (SELECT MAX(NULLIF(__value__, -1)) FROM I) = 1 THEN 1 ELSE 0 END AS e1_1, CASE WHEN x1_2 >= 1 THEN 1 ELSE 0 END AS e1_2, CASE WHEN x1_3 >= 0.7 THEN 1 ELSE 0 END AS e1_3, CASE WHEN (SELECT MAX(NULLIF(__value__, -1)) FROM M) >= 1 THEN 1 ELSE 0 END AS e1_4, CASE WHEN x2_1 >= 1 THEN 1 ELSE 0 END AS e2_1, CASE WHEN x2_2 >= 1 THEN 1 ELSE 0 END AS e2_2, CASE WHEN x2_3 >= 1 THEN 1 ELSE 0 END AS e2_3, CASE WHEN x2_4 >= 1 THEN 1 ELSE 0 END AS e2_4, CASE WHEN x3_1 >= 0.9 THEN 1 ELSE 0 END AS e3_1, CASE WHEN x3_2 >= 0.8 THEN 1 ELSE 0 END AS e3_2, CASE WHEN x3_3 >= 1 THEN 1 ELSE 0 END AS e3_3, CASE WHEN x3_4 >= 1 THEN 1 ELSE 0 END AS e3_4, 0 AS e3_5, CASE WHEN x4_1 >= 80 THEN 1 ELSE 0 END AS e4_1, CASE WHEN x4_2 >= 441 THEN 1 ELSE 0 END AS e4_2, 0 AS e4_3, CASE WHEN x5_1 >= 0.01 THEN 1 ELSE 0 END AS e5_1, CASE WHEN x5_2 >= 1 THEN 1 ELSE 0 END AS e5_2, CASE WHEN x5_3 >= 1 THEN 1 ELSE 0 END AS e5_3, CASE WHEN x5_4 >= 1 THEN 1 ELSE 0 END AS e5_4 FROM (SELECT (SELECT COUNT(*) FROM A) AS alive, (SELECT MAX(NULLIF(__value__, -1)) FROM B) AS x0_1, (SELECT MAX(NULLIF(__value__, -1)) FROM C) AS x0_2, (SELECT MAX(NULLIF(__value__, -1)) FROM D) AS x0_3, (SELECT MAX(NULLIF(__value__, -1)) FROM G) AS x0_4, (SELECT MAX(NULLIF(__value__, -1)) FROM H) AS x1_1, (SELECT MAX(NULLIF(__value__, -1)) FROM J) AS x1_2, (SELECT MAX(NULLIF(__value__, -1)) FROM K) AS x1_3, (SELECT MAX(NULLIF(__value__, -1)) FROM L) AS x1_4, COALESCE((SELECT MAX(__value__) FROM O WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM N) - 360), 0) AS x2_1, COALESCE((SELECT MAX(__value__) FROM P WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM N) - 360), 0) AS x2_2, (SELECT __value__ FROM R WHERE __value__ IS NOT NULL ORDER BY time DESC LIMIT 1) AS x2_3, COALESCE((SELECT MAX(__value__) FROM S WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM N) - 360), 0) AS x2_4, (SELECT MAX(NULLIF(__value__, -1)) FROM T) AS x3_1, (SELECT MAX(NULLIF(__value__, -1)) FROM U) AS x3_2, (SELECT MAX(NULLIF(__value__, -1)) FROM V) AS x3_3, (SELECT MAX(NULLIF(__value__, -1)) FROM W) AS x3_4, (SELECT MAX(NULLIF(__value__, -1)) FROM X) AS x3_5, (SELECT MAX(__value__) FROM Y WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM N) - 360) AS x4_1, (SELECT MAX(__value__) FROM Z WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM N) - 360) AS x4_2, (SELECT MAX(__value__) FROM AA WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM N) - 360) AS x4_3, (SELECT MAX(NULLIF(__value__, -1)) FROM AB) AS x5_1, (SELECT MAX(NULLIF(__value__, -1)) FROM AC) AS x5_2, (SELECT MAX(NULLIF(__value__, -1)) FROM AD) AS x5_3, (SELECT MAX(NULLIF(__value__, -1)) FROM AE) AS x5_4) v) e) s) t) u",
               "refId": "AF"
             }
           ],
@@ -1400,6 +1400,11 @@ data:
                       "text": "",
                       "color": "#bcccdd",
                       "index": 4
+                    },
+                    "-2": {
+                      "text": "판정 없음",
+                      "color": "#8e8e8e",
+                      "index": 5
                     }
                   }
                 },
@@ -1410,7 +1415,7 @@ data:
                     "result": {
                       "text": "–",
                       "color": "#8e8e8e",
-                      "index": 5
+                      "index": 6
                     }
                   }
                 }
@@ -1602,7 +1607,7 @@ data:
           "type": "stat",
           "id": 9,
           "title": "수집 상태",
-          "description": "발급 앱 up = 수집되는 api Pod 수(up 합) / 그 시점 Ready Pod — 같아야 정상, Ready 인데 수집 안 되는 Pod 가 1분 넘게 이어지면 노랑(F2 수집 칸과 같다). 뜨고 내려갈 때 수집 대상이 먼저 빠지는 1분 안의 어긋남은 건너뛰고 그 앞 점을 보인다 — 숫자와 색이 같은 시점. redis_up = 1 이어야 정상, 지금 0(redis_up 또는 redis-exporter up)이면 노랑, 0 인 채 1분 이어지면 빨강(Console 'Redis 연결 끊김'). 이벤트 정리 중(issuance Deployment 삭제 표시 · 0 으로 줄임)은 빼서 종료 잡음은 울리지 않는다(F2 와 같다). 수집이 끊기면 아래 그래프가 비어 장애처럼 보인다(이벤트 12 는 redis-exporter 가 없어 '수집 없음')",
+          "description": "발급 앱 up = 수집되는 api Pod 수(up 합) / 그 시점 Ready Pod — 같아야 정상, Ready 인데 수집 안 되는 Pod 가 1분 넘게 이어지면 노랑(F2 수집 칸과 같다). 뜨고 내려갈 때 수집 대상이 먼저 빠지는 1분 안의 어긋남은 건너뛰고 그 앞 점을 보인다 — 숫자와 색이 같은 시점. redis_up = 1 이어야 정상, 지금 0(redis_up 또는 redis-exporter up)이면 노랑, 0 인 채 1분 이어지면 빨강(Console 'Redis 연결 끊김'). 이벤트 정리 중(issuance Deployment 삭제 표시 · 0 으로 줄임)은 빼서 종료 잡음은 울리지 않는다(F2 와 같다). 수집이 끊기면 아래 그래프가 비어 장애처럼 보인다(이벤트 12 는 redis-exporter 가 없어 '수집 없음'). 범위에 고른 이벤트가 없으면 발급 앱 up 0 · redis_up '–'(회색)",
           "gridPos": {
             "h": 5,
             "w": 8,
@@ -1620,7 +1625,7 @@ data:
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "label_replace((((sum(up{job=\"issuance-$event\"}) or on() (0 * (sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})))) and on() (((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) >= 0) and on() ((((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0))) == 0) or on() ((min_over_time(((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0)))[1m:15s]) > 0) and on() (count_over_time(((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0)))[1m:15s]) >= 4))))) >= 0), \"name\", \"발급 앱 up\", \"\", \"\") or on() (label_replace(vector(NaN), \"name\", \"발급 앱 up · 수집 없음\", \"\", \"\") unless on() count_over_time((((sum(up{job=\"issuance-$event\"}) or on() (0 * (sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})))) and on() (((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) >= 0) and on() ((((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0))) == 0) or on() ((min_over_time(((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0)))[1m:15s]) > 0) and on() (count_over_time(((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0)))[1m:15s]) >= 4))))) >= 0)[$__range:15s] @ end()) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) or on() (label_replace(vector(NaN), \"name\", \"발급 앱 up\", \"\", \"\") unless on() count_over_time((((sum(up{job=\"issuance-$event\"}) or on() (0 * (sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})))) and on() (((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) >= 0) and on() ((((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0))) == 0) or on() ((min_over_time(((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0)))[1m:15s]) > 0) and on() (count_over_time(((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0)))[1m:15s]) >= 4))))) >= 0)[$__range:15s] @ end()))",
+              "expr": "label_replace(((((sum(up{job=\"issuance-$event\"}) or on() (0 * (sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})))) and on() (((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) >= 0) and on() ((((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0))) == 0) or on() ((min_over_time(((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0)))[1m:15s]) > 0) and on() (count_over_time(((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0)))[1m:15s]) >= 4))))) or on() (vector(0) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))) >= 0), \"name\", \"발급 앱 up\", \"\", \"\") or on() (label_replace(vector(NaN), \"name\", \"발급 앱 up · 수집 없음\", \"\", \"\") unless on() count_over_time(((((sum(up{job=\"issuance-$event\"}) or on() (0 * (sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})))) and on() (((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) >= 0) and on() ((((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0))) == 0) or on() ((min_over_time(((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0)))[1m:15s]) > 0) and on() (count_over_time(((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0)))[1m:15s]) >= 4))))) or on() (vector(0) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))) >= 0)[$__range:15s] @ end()) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) or on() (label_replace(vector(NaN), \"name\", \"발급 앱 up\", \"\", \"\") unless on() count_over_time(((((sum(up{job=\"issuance-$event\"}) or on() (0 * (sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})))) and on() (((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) >= 0) and on() ((((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0))) == 0) or on() ((min_over_time(((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0)))[1m:15s]) > 0) and on() (count_over_time(((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0)))[1m:15s]) >= 4))))) or on() (vector(0) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))) >= 0)[$__range:15s] @ end()))",
               "legendFormat": "{{name}}",
               "instant": false,
               "range": true,
@@ -1661,7 +1666,7 @@ data:
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join((vector(1)) * on() group_left(lv) count_values (\"lv\", max(vector(0) or (label_replace(vector(2), \"c\", \"1\", \"\", \"\") and on() (last_over_time(((((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0))) > bool 0) and on() (((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) >= 0) and on() ((((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0))) == 0) or on() ((min_over_time(((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0)))[1m:15s]) > 0) and on() (count_over_time(((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0)))[1m:15s]) >= 4)))))[$__range:15s]) == 1)))), \"color_src\", \";\", \"lv\"), \"color\", \"dark-green\", \"color_src\", \"0\"), \"color\", \"dark-blue\", \"color_src\", \"1\"), \"color\", \"#C4802A\", \"color_src\", \"2\"), \"color\", \"dark-red\", \"color_src\", \"3\"), \"lv\", \"\", \"\", \"\"), \"color_src\", \"\", \"\", \"\")",
+              "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join((vector(1)) * on() group_left(lv) count_values (\"lv\", ((max(vector(0) or (label_replace(vector(2), \"c\", \"1\", \"\", \"\") and on() (last_over_time(((((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0))) > bool 0) and on() (((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) >= 0) and on() ((((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0))) == 0) or on() ((min_over_time(((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0)))[1m:15s]) > 0) and on() (count_over_time(((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0)))[1m:15s]) >= 4)))))[$__range:15s]) == 1)))) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) or on() (vector(-1) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))), \"color_src\", \";\", \"lv\"), \"color\", \"dark-green\", \"color_src\", \"0\"), \"color\", \"dark-blue\", \"color_src\", \"1\"), \"color\", \"#C4802A\", \"color_src\", \"2\"), \"color\", \"dark-red\", \"color_src\", \"3\"), \"color\", \"panel-bg\", \"color_src\", \"-1\"), \"lv\", \"\", \"\", \"\"), \"color_src\", \"\", \"\", \"\")",
               "legendFormat": "",
               "instant": true,
               "range": false,
@@ -1812,7 +1817,7 @@ data:
           "type": "canvas",
           "id": 11,
           "title": "",
-          "description": "앱 Pod 포화 — 판정 = 아래 기준을 넘은 항목 1개 의심 · 2개 이상 원인, 넘은 값은 판정 색. CPU 스로틀(가장 높은 Pod, 1m) ≥ 50%(PoC R3) · Tomcat 바쁜 스레드(가장 높은 Pod) ≥ 200(Pod 당 최대) · Ready Pod ≥ KEDA 최대(Console 'Pod 최대', 닿아 있던 분) · Hikari 대기(가장 높은 Pod) > 0 — F2 앱 Pod 칸과 같은 기준. 값은 범위 안 마지막 값(관제 — 지금). 이벤트 밖이면 '–', 이벤트는 있는데 항목이 모두 비면 '수집 없음'",
+          "description": "앱 Pod 포화 — 판정 = 아래 기준을 넘은 항목 1개 의심 · 2개 이상 원인, 넘은 값은 판정 색. CPU 스로틀(가장 높은 Pod, 1m) ≥ 50%(PoC R3) · Tomcat 바쁜 스레드(가장 높은 Pod) ≥ 200(Pod 당 최대) · Ready Pod ≥ KEDA 최대(Console 'Pod 최대', 닿아 있던 분) · Hikari 대기(가장 높은 Pod) > 0 — F2 앱 Pod 칸과 같은 기준. 값은 범위 안 마지막 값(관제 — 지금). 범위에 고른 이벤트가 없으면 '판정 없음'(회색 — 횟수 · 개수 0, 지연 · 비율 '요청 없음 –', 공용 '–'), 이벤트는 있는데 항목이 모두 비면 '수집 없음'",
           "gridPos": {
             "h": 5,
             "w": 4,
@@ -1928,7 +1933,7 @@ data:
                 "uid": "__expr__"
               },
               "type": "sql",
-              "expression": "SELECT CASE WHEN alive = 0 THEN NULL WHEN none0 = 1 THEN -1 ELSE CASE WHEN n0 >= 2 THEN 2 ELSE n0 END END AS lv, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(CONCAT(FORMAT(x0_1 * 100, 0), '%'), '–') END AS v1, CASE WHEN alive = 0 OR x0_1 IS NULL THEN NULL ELSE CASE WHEN e0_1 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m1, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(FORMAT(x0_2, 0), '–') END AS v2, CASE WHEN alive = 0 OR x0_2 IS NULL THEN NULL ELSE CASE WHEN e0_2 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m2, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(CONCAT(FORMAT(x0_3, 0), ' / ', COALESCE(FORMAT((SELECT MAX(NULLIF(__value__, -1)) FROM E), 0), '–'), CASE WHEN x0_3 >= (SELECT MAX(NULLIF(__value__, -1)) FROM E) AND (SELECT MAX(NULLIF(__value__, -1)) FROM F) > 0 THEN CONCAT(' · ', FORMAT((SELECT MAX(NULLIF(__value__, -1)) FROM F), 0), '분') ELSE '' END), '–') END AS v3, CASE WHEN alive = 0 OR x0_3 IS NULL THEN NULL ELSE CASE WHEN e0_3 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m3, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(FORMAT(x0_4, 0), '–') END AS v4, CASE WHEN alive = 0 OR x0_4 IS NULL THEN NULL ELSE CASE WHEN e0_4 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m4 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, e0_1, e0_2, e0_3, e0_4, e0_1 + e0_2 + e0_3 + e0_4 AS n0, CASE WHEN x0_1 IS NULL AND x0_2 IS NULL AND x0_3 IS NULL AND x0_4 IS NULL THEN 1 ELSE 0 END AS none0 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, CASE WHEN x0_1 >= 0.5 THEN 1 ELSE 0 END AS e0_1, CASE WHEN x0_2 >= 200 THEN 1 ELSE 0 END AS e0_2, CASE WHEN x0_3 >= (SELECT MAX(NULLIF(__value__, -1)) FROM E) THEN 1 ELSE 0 END AS e0_3, CASE WHEN x0_4 > 0 THEN 1 ELSE 0 END AS e0_4 FROM (SELECT (SELECT COUNT(*) FROM A) AS alive, (SELECT MAX(NULLIF(__value__, -1)) FROM B) AS x0_1, (SELECT MAX(NULLIF(__value__, -1)) FROM C) AS x0_2, (SELECT MAX(NULLIF(__value__, -1)) FROM D) AS x0_3, (SELECT MAX(NULLIF(__value__, -1)) FROM G) AS x0_4) v) e) s",
+              "expression": "SELECT CASE WHEN alive = 0 THEN -2 WHEN none0 = 1 THEN -1 ELSE CASE WHEN n0 >= 2 THEN 2 ELSE n0 END END AS lv, CASE WHEN alive = 0 THEN '요청 없음 –' ELSE COALESCE(CONCAT(FORMAT(x0_1 * 100, 0), '%'), '–') END AS v1, CASE WHEN alive = 0 THEN 9 WHEN x0_1 IS NULL THEN NULL ELSE CASE WHEN e0_1 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m1, CASE WHEN alive = 0 THEN FORMAT(0, 0) ELSE COALESCE(FORMAT(x0_2, 0), '–') END AS v2, CASE WHEN alive = 0 THEN 9 WHEN x0_2 IS NULL THEN NULL ELSE CASE WHEN e0_2 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m2, CASE WHEN alive = 0 THEN CONCAT(FORMAT(0, 0), ' / ', COALESCE(FORMAT((SELECT MAX(NULLIF(__value__, -1)) FROM E), 0), '–'), CASE WHEN 0 >= (SELECT MAX(NULLIF(__value__, -1)) FROM E) AND (SELECT MAX(NULLIF(__value__, -1)) FROM F) > 0 THEN CONCAT(' · ', FORMAT((SELECT MAX(NULLIF(__value__, -1)) FROM F), 0), '분') ELSE '' END) ELSE COALESCE(CONCAT(FORMAT(x0_3, 0), ' / ', COALESCE(FORMAT((SELECT MAX(NULLIF(__value__, -1)) FROM E), 0), '–'), CASE WHEN x0_3 >= (SELECT MAX(NULLIF(__value__, -1)) FROM E) AND (SELECT MAX(NULLIF(__value__, -1)) FROM F) > 0 THEN CONCAT(' · ', FORMAT((SELECT MAX(NULLIF(__value__, -1)) FROM F), 0), '분') ELSE '' END), '–') END AS v3, CASE WHEN alive = 0 THEN 9 WHEN x0_3 IS NULL THEN NULL ELSE CASE WHEN e0_3 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m3, CASE WHEN alive = 0 THEN FORMAT(0, 0) ELSE COALESCE(FORMAT(x0_4, 0), '–') END AS v4, CASE WHEN alive = 0 THEN 9 WHEN x0_4 IS NULL THEN NULL ELSE CASE WHEN e0_4 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m4 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, e0_1, e0_2, e0_3, e0_4, e0_1 + e0_2 + e0_3 + e0_4 AS n0, CASE WHEN x0_1 IS NULL AND x0_2 IS NULL AND x0_3 IS NULL AND x0_4 IS NULL THEN 1 ELSE 0 END AS none0 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, CASE WHEN x0_1 >= 0.5 THEN 1 ELSE 0 END AS e0_1, CASE WHEN x0_2 >= 200 THEN 1 ELSE 0 END AS e0_2, CASE WHEN x0_3 >= (SELECT MAX(NULLIF(__value__, -1)) FROM E) THEN 1 ELSE 0 END AS e0_3, CASE WHEN x0_4 > 0 THEN 1 ELSE 0 END AS e0_4 FROM (SELECT (SELECT COUNT(*) FROM A) AS alive, (SELECT MAX(NULLIF(__value__, -1)) FROM B) AS x0_1, (SELECT MAX(NULLIF(__value__, -1)) FROM C) AS x0_2, (SELECT MAX(NULLIF(__value__, -1)) FROM D) AS x0_3, (SELECT MAX(NULLIF(__value__, -1)) FROM G) AS x0_4) v) e) s",
               "refId": "H"
             }
           ],
@@ -1979,6 +1984,11 @@ data:
                             "text": "",
                             "color": "#bcccdd",
                             "index": 4
+                          },
+                          "-2": {
+                            "text": "판정 없음",
+                            "color": "#8e8e8e",
+                            "index": 5
                           }
                         }
                       },
@@ -1989,7 +1999,7 @@ data:
                           "result": {
                             "text": "–",
                             "color": "#8e8e8e",
-                            "index": 5
+                            "index": 6
                           }
                         }
                       }
@@ -2033,6 +2043,11 @@ data:
                             "text": "",
                             "color": "#bcccdd",
                             "index": 4
+                          },
+                          "-2": {
+                            "text": "판정 없음",
+                            "color": "#8e8e8e",
+                            "index": 5
                           }
                         }
                       },
@@ -2043,7 +2058,7 @@ data:
                           "result": {
                             "text": "–",
                             "color": "#8e8e8e",
-                            "index": 5
+                            "index": 6
                           }
                         }
                       }
@@ -2089,7 +2104,7 @@ data:
                   "placement": {
                     "left": 10,
                     "top": 9,
-                    "width": 46,
+                    "width": 58,
                     "height": 22,
                     "rotation": 0
                   },
@@ -2126,7 +2141,7 @@ data:
                     "vertical": "top"
                   },
                   "placement": {
-                    "left": 64,
+                    "left": 76,
                     "right": 8,
                     "top": 8,
                     "height": 24,
@@ -2466,7 +2481,7 @@ data:
           "type": "canvas",
           "id": 12,
           "title": "",
-          "description": "확장 막힘 — 판정 = 아래 기준을 넘은 항목 1개 의심 · 2개 이상 원인, 넘은 값은 판정 색. api Pending Pod 가 5분 내내 있음(Console) · KEDA 스케일러 오류 범위 합 ≥ 1(10-29 이후 이벤트만 수집 — 전에는 '–') · app 풀 CPU Requests ÷ 할당 가능(클러스터 전체) ≥ 70%(F2 자원 한계 주의) · 생긴 지 3분 넘었는데 Ready 가 아닌 app 노드(보통 21~46초에 Ready). 값 = 지금(Pending · 노드 = 지금 수, 오류 = 범위 합). 값은 범위 안 마지막 값(관제 — 지금). 이벤트 밖이면 '–', 이벤트는 있는데 항목이 모두 비면 '수집 없음'",
+          "description": "확장 막힘 — 판정 = 아래 기준을 넘은 항목 1개 의심 · 2개 이상 원인, 넘은 값은 판정 색. api Pending Pod 가 5분 내내 있음(Console) · KEDA 스케일러 오류 범위 합 ≥ 1(10-29 이후 이벤트만 수집 — 전에는 '–') · app 풀 CPU Requests ÷ 할당 가능(클러스터 전체) ≥ 70%(F2 자원 한계 주의) · 생긴 지 3분 넘었는데 Ready 가 아닌 app 노드(보통 21~46초에 Ready). 값 = 지금(Pending · 노드 = 지금 수, 오류 = 범위 합). 값은 범위 안 마지막 값(관제 — 지금). 범위에 고른 이벤트가 없으면 '판정 없음'(회색 — 횟수 · 개수 0, 지연 · 비율 '요청 없음 –', 공용 '–'), 이벤트는 있는데 항목이 모두 비면 '수집 없음'",
           "gridPos": {
             "h": 5,
             "w": 4,
@@ -2582,7 +2597,7 @@ data:
                 "uid": "__expr__"
               },
               "type": "sql",
-              "expression": "SELECT CASE WHEN alive = 0 THEN NULL WHEN none0 = 1 THEN -1 ELSE CASE WHEN n0 >= 2 THEN 2 ELSE n0 END END AS lv, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(FORMAT(x0_1, 0), '–') END AS v1, CASE WHEN alive = 0 OR x0_1 IS NULL THEN NULL ELSE CASE WHEN e0_1 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m1, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(FORMAT(x0_2, 0), '–') END AS v2, CASE WHEN alive = 0 OR x0_2 IS NULL THEN NULL ELSE CASE WHEN e0_2 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m2, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(CONCAT(FORMAT(x0_3 * 100, 0), '%'), '–') END AS v3, CASE WHEN alive = 0 OR x0_3 IS NULL THEN NULL ELSE CASE WHEN e0_3 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m3, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(FORMAT(x0_4, 0), '–') END AS v4, CASE WHEN alive = 0 OR x0_4 IS NULL THEN NULL ELSE CASE WHEN e0_4 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m4 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, e0_1, e0_2, e0_3, e0_4, e0_1 + e0_2 + e0_3 + e0_4 AS n0, CASE WHEN x0_1 IS NULL AND x0_2 IS NULL AND x0_3 IS NULL AND x0_4 IS NULL THEN 1 ELSE 0 END AS none0 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, CASE WHEN (SELECT MAX(NULLIF(__value__, -1)) FROM C) = 1 THEN 1 ELSE 0 END AS e0_1, CASE WHEN x0_2 >= 1 THEN 1 ELSE 0 END AS e0_2, CASE WHEN x0_3 >= 0.7 THEN 1 ELSE 0 END AS e0_3, CASE WHEN (SELECT MAX(NULLIF(__value__, -1)) FROM G) >= 1 THEN 1 ELSE 0 END AS e0_4 FROM (SELECT (SELECT COUNT(*) FROM A) AS alive, (SELECT MAX(NULLIF(__value__, -1)) FROM B) AS x0_1, (SELECT MAX(NULLIF(__value__, -1)) FROM D) AS x0_2, (SELECT MAX(NULLIF(__value__, -1)) FROM E) AS x0_3, (SELECT MAX(NULLIF(__value__, -1)) FROM F) AS x0_4) v) e) s",
+              "expression": "SELECT CASE WHEN alive = 0 THEN -2 WHEN none0 = 1 THEN -1 ELSE CASE WHEN n0 >= 2 THEN 2 ELSE n0 END END AS lv, CASE WHEN alive = 0 THEN FORMAT(0, 0) ELSE COALESCE(FORMAT(x0_1, 0), '–') END AS v1, CASE WHEN alive = 0 THEN 9 WHEN x0_1 IS NULL THEN NULL ELSE CASE WHEN e0_1 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m1, CASE WHEN alive = 0 THEN FORMAT(0, 0) ELSE COALESCE(FORMAT(x0_2, 0), '–') END AS v2, CASE WHEN alive = 0 THEN 9 WHEN x0_2 IS NULL THEN NULL ELSE CASE WHEN e0_2 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m2, CASE WHEN alive = 0 THEN '요청 없음 –' ELSE COALESCE(CONCAT(FORMAT(x0_3 * 100, 0), '%'), '–') END AS v3, CASE WHEN alive = 0 THEN 9 WHEN x0_3 IS NULL THEN NULL ELSE CASE WHEN e0_3 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m3, CASE WHEN alive = 0 THEN FORMAT(0, 0) ELSE COALESCE(FORMAT(x0_4, 0), '–') END AS v4, CASE WHEN alive = 0 THEN 9 WHEN x0_4 IS NULL THEN NULL ELSE CASE WHEN e0_4 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m4 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, e0_1, e0_2, e0_3, e0_4, e0_1 + e0_2 + e0_3 + e0_4 AS n0, CASE WHEN x0_1 IS NULL AND x0_2 IS NULL AND x0_3 IS NULL AND x0_4 IS NULL THEN 1 ELSE 0 END AS none0 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, CASE WHEN (SELECT MAX(NULLIF(__value__, -1)) FROM C) = 1 THEN 1 ELSE 0 END AS e0_1, CASE WHEN x0_2 >= 1 THEN 1 ELSE 0 END AS e0_2, CASE WHEN x0_3 >= 0.7 THEN 1 ELSE 0 END AS e0_3, CASE WHEN (SELECT MAX(NULLIF(__value__, -1)) FROM G) >= 1 THEN 1 ELSE 0 END AS e0_4 FROM (SELECT (SELECT COUNT(*) FROM A) AS alive, (SELECT MAX(NULLIF(__value__, -1)) FROM B) AS x0_1, (SELECT MAX(NULLIF(__value__, -1)) FROM D) AS x0_2, (SELECT MAX(NULLIF(__value__, -1)) FROM E) AS x0_3, (SELECT MAX(NULLIF(__value__, -1)) FROM F) AS x0_4) v) e) s",
               "refId": "H"
             }
           ],
@@ -2633,6 +2648,11 @@ data:
                             "text": "",
                             "color": "#bcccdd",
                             "index": 4
+                          },
+                          "-2": {
+                            "text": "판정 없음",
+                            "color": "#8e8e8e",
+                            "index": 5
                           }
                         }
                       },
@@ -2643,7 +2663,7 @@ data:
                           "result": {
                             "text": "–",
                             "color": "#8e8e8e",
-                            "index": 5
+                            "index": 6
                           }
                         }
                       }
@@ -2687,6 +2707,11 @@ data:
                             "text": "",
                             "color": "#bcccdd",
                             "index": 4
+                          },
+                          "-2": {
+                            "text": "판정 없음",
+                            "color": "#8e8e8e",
+                            "index": 5
                           }
                         }
                       },
@@ -2697,7 +2722,7 @@ data:
                           "result": {
                             "text": "–",
                             "color": "#8e8e8e",
-                            "index": 5
+                            "index": 6
                           }
                         }
                       }
@@ -2743,7 +2768,7 @@ data:
                   "placement": {
                     "left": 10,
                     "top": 9,
-                    "width": 46,
+                    "width": 58,
                     "height": 22,
                     "rotation": 0
                   },
@@ -2780,7 +2805,7 @@ data:
                     "vertical": "top"
                   },
                   "placement": {
-                    "left": 64,
+                    "left": 76,
                     "right": 8,
                     "top": 8,
                     "height": 24,
@@ -3120,7 +3145,7 @@ data:
           "type": "canvas",
           "id": 13,
           "title": "",
-          "description": "ALB · 앞단 — 판정 = 아래 기준을 넘은 항목 1개 의심 · 2개 이상 원인, 넘은 값은 판정 색. CloudWatch 1분 — 값 = 범위 끝 6분 안 최대(1~3분 늦게 들어온다). 대상 5xx(앱이 낸 것, 이 테넌트 발급 대상 그룹) ≥ 1/분 · ELB 5xx(ALB 가 직접 — 대상 없음 · 시간 초과, ALB 전체) ≥ 1 · unhealthy 대상 ≥ 1(값 = unhealthy / 전체, 범위 안 마지막 점 — 대상 그룹 지표는 이벤트가 끝나면 끊겨 ALB 줄 오른쪽 칸과 같은 값) · CloudFront 5xx 비율(배포 하나 · 모든 테넌트) ≥ 1% — F2 ALB · 엣지 칸 주의와 같다. 값은 범위 안 마지막 값(관제 — 지금). 이벤트 밖이면 '–', 이벤트는 있는데 항목이 모두 비면 '수집 없음'",
+          "description": "ALB · 앞단 — 판정 = 아래 기준을 넘은 항목 1개 의심 · 2개 이상 원인, 넘은 값은 판정 색. CloudWatch 1분 — 값 = 범위 끝 6분 안 최대(1~3분 늦게 들어온다). 대상 5xx(앱이 낸 것, 이 테넌트 발급 대상 그룹) ≥ 1/분 · ELB 5xx(ALB 가 직접 — 대상 없음 · 시간 초과, ALB 전체) ≥ 1 · unhealthy 대상 ≥ 1(값 = unhealthy / 전체, 범위 안 마지막 점 — 대상 그룹 지표는 이벤트가 끝나면 끊겨 ALB 줄 오른쪽 칸과 같은 값) · CloudFront 5xx 비율(배포 하나 · 모든 테넌트) ≥ 1% — F2 ALB · 엣지 칸 주의와 같다. 값은 범위 안 마지막 값(관제 — 지금). 범위에 고른 이벤트가 없으면 '판정 없음'(회색 — 횟수 · 개수 0, 지연 · 비율 '요청 없음 –', 공용 '–'), 이벤트는 있는데 항목이 모두 비면 '수집 없음'",
           "gridPos": {
             "h": 5,
             "w": 4,
@@ -3275,7 +3300,7 @@ data:
                 "uid": "__expr__"
               },
               "type": "sql",
-              "expression": "SELECT CASE WHEN alive = 0 THEN NULL WHEN none0 = 1 THEN -1 ELSE CASE WHEN n0 >= 2 THEN 2 ELSE n0 END END AS lv, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(FORMAT(x0_1, 0), '–') END AS v1, CASE WHEN alive = 0 OR x0_1 IS NULL THEN NULL ELSE CASE WHEN e0_1 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m1, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(FORMAT(x0_2, 0), '–') END AS v2, CASE WHEN alive = 0 OR x0_2 IS NULL THEN NULL ELSE CASE WHEN e0_2 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m2, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(CONCAT(FORMAT(x0_3, 0), ' / ', FORMAT(x0_3 + COALESCE((SELECT __value__ FROM E WHERE __value__ IS NOT NULL ORDER BY time DESC LIMIT 1), 0), 0)), '–') END AS v3, CASE WHEN alive = 0 OR x0_3 IS NULL THEN NULL ELSE CASE WHEN e0_3 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m3, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(CONCAT(FORMAT(x0_4, 1), '%'), '–') END AS v4, CASE WHEN alive = 0 OR x0_4 IS NULL THEN NULL ELSE CASE WHEN e0_4 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m4 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, e0_1, e0_2, e0_3, e0_4, e0_1 + e0_2 + e0_3 + e0_4 AS n0, CASE WHEN x0_1 IS NULL AND x0_2 IS NULL AND x0_3 IS NULL AND x0_4 IS NULL THEN 1 ELSE 0 END AS none0 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, CASE WHEN x0_1 >= 1 THEN 1 ELSE 0 END AS e0_1, CASE WHEN x0_2 >= 1 THEN 1 ELSE 0 END AS e0_2, CASE WHEN x0_3 >= 1 THEN 1 ELSE 0 END AS e0_3, CASE WHEN x0_4 >= 1 THEN 1 ELSE 0 END AS e0_4 FROM (SELECT (SELECT COUNT(*) FROM A) AS alive, COALESCE((SELECT MAX(__value__) FROM C WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM B) - 360), 0) AS x0_1, COALESCE((SELECT MAX(__value__) FROM D WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM B) - 360), 0) AS x0_2, (SELECT __value__ FROM F WHERE __value__ IS NOT NULL ORDER BY time DESC LIMIT 1) AS x0_3, COALESCE((SELECT MAX(__value__) FROM G WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM B) - 360), 0) AS x0_4) v) e) s",
+              "expression": "SELECT CASE WHEN alive = 0 THEN -2 WHEN none0 = 1 THEN -1 ELSE CASE WHEN n0 >= 2 THEN 2 ELSE n0 END END AS lv, CASE WHEN alive = 0 THEN FORMAT(0, 0) ELSE COALESCE(FORMAT(x0_1, 0), '–') END AS v1, CASE WHEN alive = 0 THEN 9 WHEN x0_1 IS NULL THEN NULL ELSE CASE WHEN e0_1 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m1, CASE WHEN alive = 0 THEN FORMAT(0, 0) ELSE COALESCE(FORMAT(x0_2, 0), '–') END AS v2, CASE WHEN alive = 0 THEN 9 WHEN x0_2 IS NULL THEN NULL ELSE CASE WHEN e0_2 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m2, CASE WHEN alive = 0 THEN '0 / 0' ELSE COALESCE(CONCAT(FORMAT(x0_3, 0), ' / ', FORMAT(x0_3 + COALESCE((SELECT __value__ FROM E WHERE __value__ IS NOT NULL ORDER BY time DESC LIMIT 1), 0), 0)), '–') END AS v3, CASE WHEN alive = 0 THEN 9 WHEN x0_3 IS NULL THEN NULL ELSE CASE WHEN e0_3 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m3, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(CONCAT(FORMAT(x0_4, 1), '%'), '–') END AS v4, CASE WHEN alive = 0 THEN 9 WHEN x0_4 IS NULL THEN NULL ELSE CASE WHEN e0_4 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m4 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, e0_1, e0_2, e0_3, e0_4, e0_1 + e0_2 + e0_3 + e0_4 AS n0, CASE WHEN x0_1 IS NULL AND x0_2 IS NULL AND x0_3 IS NULL AND x0_4 IS NULL THEN 1 ELSE 0 END AS none0 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, CASE WHEN x0_1 >= 1 THEN 1 ELSE 0 END AS e0_1, CASE WHEN x0_2 >= 1 THEN 1 ELSE 0 END AS e0_2, CASE WHEN x0_3 >= 1 THEN 1 ELSE 0 END AS e0_3, CASE WHEN x0_4 >= 1 THEN 1 ELSE 0 END AS e0_4 FROM (SELECT (SELECT COUNT(*) FROM A) AS alive, COALESCE((SELECT MAX(__value__) FROM C WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM B) - 360), 0) AS x0_1, COALESCE((SELECT MAX(__value__) FROM D WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM B) - 360), 0) AS x0_2, (SELECT __value__ FROM F WHERE __value__ IS NOT NULL ORDER BY time DESC LIMIT 1) AS x0_3, COALESCE((SELECT MAX(__value__) FROM G WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM B) - 360), 0) AS x0_4) v) e) s",
               "refId": "H"
             }
           ],
@@ -3326,6 +3351,11 @@ data:
                             "text": "",
                             "color": "#bcccdd",
                             "index": 4
+                          },
+                          "-2": {
+                            "text": "판정 없음",
+                            "color": "#8e8e8e",
+                            "index": 5
                           }
                         }
                       },
@@ -3336,7 +3366,7 @@ data:
                           "result": {
                             "text": "–",
                             "color": "#8e8e8e",
-                            "index": 5
+                            "index": 6
                           }
                         }
                       }
@@ -3380,6 +3410,11 @@ data:
                             "text": "",
                             "color": "#bcccdd",
                             "index": 4
+                          },
+                          "-2": {
+                            "text": "판정 없음",
+                            "color": "#8e8e8e",
+                            "index": 5
                           }
                         }
                       },
@@ -3390,7 +3425,7 @@ data:
                           "result": {
                             "text": "–",
                             "color": "#8e8e8e",
-                            "index": 5
+                            "index": 6
                           }
                         }
                       }
@@ -3436,7 +3471,7 @@ data:
                   "placement": {
                     "left": 10,
                     "top": 9,
-                    "width": 46,
+                    "width": 58,
                     "height": 22,
                     "rotation": 0
                   },
@@ -3473,7 +3508,7 @@ data:
                     "vertical": "top"
                   },
                   "placement": {
-                    "left": 64,
+                    "left": 76,
                     "right": 8,
                     "top": 8,
                     "height": 24,
@@ -3813,7 +3848,7 @@ data:
           "type": "canvas",
           "id": 14,
           "title": "",
-          "description": "Redis — 판정 = 아래 기준을 넘은 항목 1개 의심 · 2개 이상 원인, 넘은 값은 판정 색. CPU(1코어 = 단일 스레드 상한) ≥ 90% · 메모리 ÷ maxmemory ≥ 80%(Console) · OOM 명령 · 거부된 연결 범위 합 ≥ 1 — F2 Redis 칸과 같다. 평균 지연은 숫자만(exporter 에 백분위수가 없고 기준이 정해지지 않았다). redis-exporter 가 없던 이벤트(12)는 CPU 만. 값은 범위 안 마지막 값(관제 — 지금). 이벤트 밖이면 '–', 이벤트는 있는데 항목이 모두 비면 '수집 없음'",
+          "description": "Redis — 판정 = 아래 기준을 넘은 항목 1개 의심 · 2개 이상 원인, 넘은 값은 판정 색. CPU(1코어 = 단일 스레드 상한) ≥ 90% · 메모리 ÷ maxmemory ≥ 80%(Console) · OOM 명령 · 거부된 연결 범위 합 ≥ 1 — F2 Redis 칸과 같다. 평균 지연은 숫자만(exporter 에 백분위수가 없고 기준이 정해지지 않았다). redis-exporter 가 없던 이벤트(12)는 CPU 만. 값은 범위 안 마지막 값(관제 — 지금). 범위에 고른 이벤트가 없으면 '판정 없음'(회색 — 횟수 · 개수 0, 지연 · 비율 '요청 없음 –', 공용 '–'), 이벤트는 있는데 항목이 모두 비면 '수집 없음'",
           "gridPos": {
             "h": 5,
             "w": 4,
@@ -3915,7 +3950,7 @@ data:
                 "uid": "__expr__"
               },
               "type": "sql",
-              "expression": "SELECT CASE WHEN alive = 0 THEN NULL WHEN none0 = 1 THEN -1 ELSE CASE WHEN n0 >= 2 THEN 2 ELSE n0 END END AS lv, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(CONCAT(FORMAT(x0_1 * 100, 0), '%'), '–') END AS v1, CASE WHEN alive = 0 OR x0_1 IS NULL THEN NULL ELSE CASE WHEN e0_1 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m1, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(CONCAT(FORMAT(x0_2 * 100, 0), '%'), '–') END AS v2, CASE WHEN alive = 0 OR x0_2 IS NULL THEN NULL ELSE CASE WHEN e0_2 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m2, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(FORMAT(x0_3, 0), '–') END AS v3, CASE WHEN alive = 0 OR x0_3 IS NULL THEN NULL ELSE CASE WHEN e0_3 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m3, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(FORMAT(x0_4, 0), '–') END AS v4, CASE WHEN alive = 0 OR x0_4 IS NULL THEN NULL ELSE CASE WHEN e0_4 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m4, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(CONCAT(FORMAT(x0_5 * 1000, 2), 'ms'), '–') END AS v5, CASE WHEN alive = 0 OR x0_5 IS NULL THEN NULL ELSE 9 END AS m5 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, x0_5, e0_1, e0_2, e0_3, e0_4, e0_5, e0_1 + e0_2 + e0_3 + e0_4 + e0_5 AS n0, CASE WHEN x0_1 IS NULL AND x0_2 IS NULL AND x0_3 IS NULL AND x0_4 IS NULL AND x0_5 IS NULL THEN 1 ELSE 0 END AS none0 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, x0_5, CASE WHEN x0_1 >= 0.9 THEN 1 ELSE 0 END AS e0_1, CASE WHEN x0_2 >= 0.8 THEN 1 ELSE 0 END AS e0_2, CASE WHEN x0_3 >= 1 THEN 1 ELSE 0 END AS e0_3, CASE WHEN x0_4 >= 1 THEN 1 ELSE 0 END AS e0_4, 0 AS e0_5 FROM (SELECT (SELECT COUNT(*) FROM A) AS alive, (SELECT MAX(NULLIF(__value__, -1)) FROM B) AS x0_1, (SELECT MAX(NULLIF(__value__, -1)) FROM C) AS x0_2, (SELECT MAX(NULLIF(__value__, -1)) FROM D) AS x0_3, (SELECT MAX(NULLIF(__value__, -1)) FROM E) AS x0_4, (SELECT MAX(NULLIF(__value__, -1)) FROM F) AS x0_5) v) e) s",
+              "expression": "SELECT CASE WHEN alive = 0 THEN -2 WHEN none0 = 1 THEN -1 ELSE CASE WHEN n0 >= 2 THEN 2 ELSE n0 END END AS lv, CASE WHEN alive = 0 THEN '요청 없음 –' ELSE COALESCE(CONCAT(FORMAT(x0_1 * 100, 0), '%'), '–') END AS v1, CASE WHEN alive = 0 THEN 9 WHEN x0_1 IS NULL THEN NULL ELSE CASE WHEN e0_1 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m1, CASE WHEN alive = 0 THEN '요청 없음 –' ELSE COALESCE(CONCAT(FORMAT(x0_2 * 100, 0), '%'), '–') END AS v2, CASE WHEN alive = 0 THEN 9 WHEN x0_2 IS NULL THEN NULL ELSE CASE WHEN e0_2 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m2, CASE WHEN alive = 0 THEN FORMAT(0, 0) ELSE COALESCE(FORMAT(x0_3, 0), '–') END AS v3, CASE WHEN alive = 0 THEN 9 WHEN x0_3 IS NULL THEN NULL ELSE CASE WHEN e0_3 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m3, CASE WHEN alive = 0 THEN FORMAT(0, 0) ELSE COALESCE(FORMAT(x0_4, 0), '–') END AS v4, CASE WHEN alive = 0 THEN 9 WHEN x0_4 IS NULL THEN NULL ELSE CASE WHEN e0_4 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m4, CASE WHEN alive = 0 THEN '요청 없음 –' ELSE COALESCE(CONCAT(FORMAT(x0_5 * 1000, 2), 'ms'), '–') END AS v5, CASE WHEN alive = 0 THEN 9 WHEN x0_5 IS NULL THEN NULL ELSE 9 END AS m5 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, x0_5, e0_1, e0_2, e0_3, e0_4, e0_5, e0_1 + e0_2 + e0_3 + e0_4 + e0_5 AS n0, CASE WHEN x0_1 IS NULL AND x0_2 IS NULL AND x0_3 IS NULL AND x0_4 IS NULL AND x0_5 IS NULL THEN 1 ELSE 0 END AS none0 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, x0_5, CASE WHEN x0_1 >= 0.9 THEN 1 ELSE 0 END AS e0_1, CASE WHEN x0_2 >= 0.8 THEN 1 ELSE 0 END AS e0_2, CASE WHEN x0_3 >= 1 THEN 1 ELSE 0 END AS e0_3, CASE WHEN x0_4 >= 1 THEN 1 ELSE 0 END AS e0_4, 0 AS e0_5 FROM (SELECT (SELECT COUNT(*) FROM A) AS alive, (SELECT MAX(NULLIF(__value__, -1)) FROM B) AS x0_1, (SELECT MAX(NULLIF(__value__, -1)) FROM C) AS x0_2, (SELECT MAX(NULLIF(__value__, -1)) FROM D) AS x0_3, (SELECT MAX(NULLIF(__value__, -1)) FROM E) AS x0_4, (SELECT MAX(NULLIF(__value__, -1)) FROM F) AS x0_5) v) e) s",
               "refId": "G"
             }
           ],
@@ -3966,6 +4001,11 @@ data:
                             "text": "",
                             "color": "#bcccdd",
                             "index": 4
+                          },
+                          "-2": {
+                            "text": "판정 없음",
+                            "color": "#8e8e8e",
+                            "index": 5
                           }
                         }
                       },
@@ -3976,7 +4016,7 @@ data:
                           "result": {
                             "text": "–",
                             "color": "#8e8e8e",
-                            "index": 5
+                            "index": 6
                           }
                         }
                       }
@@ -4020,6 +4060,11 @@ data:
                             "text": "",
                             "color": "#bcccdd",
                             "index": 4
+                          },
+                          "-2": {
+                            "text": "판정 없음",
+                            "color": "#8e8e8e",
+                            "index": 5
                           }
                         }
                       },
@@ -4030,7 +4075,7 @@ data:
                           "result": {
                             "text": "–",
                             "color": "#8e8e8e",
-                            "index": 5
+                            "index": 6
                           }
                         }
                       }
@@ -4076,7 +4121,7 @@ data:
                   "placement": {
                     "left": 10,
                     "top": 9,
-                    "width": 46,
+                    "width": 58,
                     "height": 22,
                     "rotation": 0
                   },
@@ -4113,7 +4158,7 @@ data:
                     "vertical": "top"
                   },
                   "placement": {
-                    "left": 64,
+                    "left": 76,
                     "right": 8,
                     "top": 8,
                     "height": 24,
@@ -4529,7 +4574,7 @@ data:
           "type": "canvas",
           "id": 15,
           "title": "",
-          "description": "DB (공용) — 판정 = 아래 기준을 넘은 항목 1개 의심 · 2개 이상 원인, 넘은 값은 판정 색. tetra-dev-mysql(모든 테넌트 공용), CloudWatch 1분 — 값 = 범위 끝 6분 안 최대. CPU ≥ 80%(Console) · 연결 ≥ 441(max_connections 630 의 70%, F2 RDS 칸 주의). 쓰기 지연은 숫자만. 값은 범위 안 마지막 값(관제 — 지금). 이벤트 밖이면 '–', 이벤트는 있는데 항목이 모두 비면 '수집 없음'",
+          "description": "DB (공용) — 판정 = 아래 기준을 넘은 항목 1개 의심 · 2개 이상 원인, 넘은 값은 판정 색. tetra-dev-mysql(모든 테넌트 공용), CloudWatch 1분 — 값 = 범위 끝 6분 안 최대. CPU ≥ 80%(Console) · 연결 ≥ 441(max_connections 630 의 70%, F2 RDS 칸 주의). 쓰기 지연은 숫자만. 값은 범위 안 마지막 값(관제 — 지금). 범위에 고른 이벤트가 없으면 '판정 없음'(회색 — 횟수 · 개수 0, 지연 · 비율 '요청 없음 –', 공용 '–'), 이벤트는 있는데 항목이 모두 비면 '수집 없음'",
           "gridPos": {
             "h": 5,
             "w": 4,
@@ -4647,7 +4692,7 @@ data:
                 "uid": "__expr__"
               },
               "type": "sql",
-              "expression": "SELECT CASE WHEN alive = 0 THEN NULL WHEN none0 = 1 THEN -1 ELSE CASE WHEN n0 >= 2 THEN 2 ELSE n0 END END AS lv, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(CONCAT(FORMAT(x0_1, 0), '%'), '–') END AS v1, CASE WHEN alive = 0 OR x0_1 IS NULL THEN NULL ELSE CASE WHEN e0_1 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m1, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(CONCAT(FORMAT(x0_2, 0), ' / 630'), '–') END AS v2, CASE WHEN alive = 0 OR x0_2 IS NULL THEN NULL ELSE CASE WHEN e0_2 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m2, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(CONCAT(FORMAT(x0_3 * 1000, 1), 'ms'), '–') END AS v3, CASE WHEN alive = 0 OR x0_3 IS NULL THEN NULL ELSE 9 END AS m3 FROM (SELECT alive, x0_1, x0_2, x0_3, e0_1, e0_2, e0_3, e0_1 + e0_2 + e0_3 AS n0, CASE WHEN x0_1 IS NULL AND x0_2 IS NULL AND x0_3 IS NULL THEN 1 ELSE 0 END AS none0 FROM (SELECT alive, x0_1, x0_2, x0_3, CASE WHEN x0_1 >= 80 THEN 1 ELSE 0 END AS e0_1, CASE WHEN x0_2 >= 441 THEN 1 ELSE 0 END AS e0_2, 0 AS e0_3 FROM (SELECT (SELECT COUNT(*) FROM A) AS alive, (SELECT MAX(__value__) FROM C WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM B) - 360) AS x0_1, (SELECT MAX(__value__) FROM D WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM B) - 360) AS x0_2, (SELECT MAX(__value__) FROM E WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM B) - 360) AS x0_3) v) e) s",
+              "expression": "SELECT CASE WHEN alive = 0 THEN -2 WHEN none0 = 1 THEN -1 ELSE CASE WHEN n0 >= 2 THEN 2 ELSE n0 END END AS lv, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(CONCAT(FORMAT(x0_1, 0), '%'), '–') END AS v1, CASE WHEN alive = 0 THEN 9 WHEN x0_1 IS NULL THEN NULL ELSE CASE WHEN e0_1 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m1, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(CONCAT(FORMAT(x0_2, 0), ' / 630'), '–') END AS v2, CASE WHEN alive = 0 THEN 9 WHEN x0_2 IS NULL THEN NULL ELSE CASE WHEN e0_2 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m2, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(CONCAT(FORMAT(x0_3 * 1000, 1), 'ms'), '–') END AS v3, CASE WHEN alive = 0 THEN 9 WHEN x0_3 IS NULL THEN NULL ELSE 9 END AS m3 FROM (SELECT alive, x0_1, x0_2, x0_3, e0_1, e0_2, e0_3, e0_1 + e0_2 + e0_3 AS n0, CASE WHEN x0_1 IS NULL AND x0_2 IS NULL AND x0_3 IS NULL THEN 1 ELSE 0 END AS none0 FROM (SELECT alive, x0_1, x0_2, x0_3, CASE WHEN x0_1 >= 80 THEN 1 ELSE 0 END AS e0_1, CASE WHEN x0_2 >= 441 THEN 1 ELSE 0 END AS e0_2, 0 AS e0_3 FROM (SELECT (SELECT COUNT(*) FROM A) AS alive, (SELECT MAX(__value__) FROM C WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM B) - 360) AS x0_1, (SELECT MAX(__value__) FROM D WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM B) - 360) AS x0_2, (SELECT MAX(__value__) FROM E WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM B) - 360) AS x0_3) v) e) s",
               "refId": "F"
             }
           ],
@@ -4698,6 +4743,11 @@ data:
                             "text": "",
                             "color": "#bcccdd",
                             "index": 4
+                          },
+                          "-2": {
+                            "text": "판정 없음",
+                            "color": "#8e8e8e",
+                            "index": 5
                           }
                         }
                       },
@@ -4708,7 +4758,7 @@ data:
                           "result": {
                             "text": "–",
                             "color": "#8e8e8e",
-                            "index": 5
+                            "index": 6
                           }
                         }
                       }
@@ -4752,6 +4802,11 @@ data:
                             "text": "",
                             "color": "#bcccdd",
                             "index": 4
+                          },
+                          "-2": {
+                            "text": "판정 없음",
+                            "color": "#8e8e8e",
+                            "index": 5
                           }
                         }
                       },
@@ -4762,7 +4817,7 @@ data:
                           "result": {
                             "text": "–",
                             "color": "#8e8e8e",
-                            "index": 5
+                            "index": 6
                           }
                         }
                       }
@@ -4808,7 +4863,7 @@ data:
                   "placement": {
                     "left": 10,
                     "top": 9,
-                    "width": 46,
+                    "width": 58,
                     "height": 22,
                     "rotation": 0
                   },
@@ -4845,7 +4900,7 @@ data:
                     "vertical": "top"
                   },
                   "placement": {
-                    "left": 64,
+                    "left": 76,
                     "right": 8,
                     "top": 8,
                     "height": 24,
@@ -5109,7 +5164,7 @@ data:
           "type": "canvas",
           "id": 16,
           "title": "",
-          "description": "앱 오류 · 재시작 — 판정 = 아래 기준을 넘은 항목 1개 의심 · 2개 이상 원인, 넘은 값은 판정 색. 앱 5xx ÷ 요청(지금, 1m) ≥ 1%(Console 주의) · api · redis 컨테이너 재시작 범위 합 ≥ 1 · OOMKilled 컨테이너 ≥ 1 · Readiness 실패한 api Pod(kubelet probe, 범위 안) ≥ 1 — Readiness 실패는 기동 뒤 실패만(웜업 중 실패는 세지 않음). 값은 범위 안 마지막 값(관제 — 지금). 이벤트 밖이면 '–', 이벤트는 있는데 항목이 모두 비면 '수집 없음'",
+          "description": "앱 오류 · 재시작 — 판정 = 아래 기준을 넘은 항목 1개 의심 · 2개 이상 원인, 넘은 값은 판정 색. 앱 5xx ÷ 요청(지금, 1m) ≥ 1%(Console 주의) · api · redis 컨테이너 재시작 범위 합 ≥ 1 · OOMKilled 컨테이너 ≥ 1 · Readiness 실패한 api Pod(kubelet probe, 범위 안) ≥ 1 — Readiness 실패는 기동 뒤 실패만(웜업 중 실패는 세지 않음). 값은 범위 안 마지막 값(관제 — 지금). 범위에 고른 이벤트가 없으면 '판정 없음'(회색 — 횟수 · 개수 0, 지연 · 비율 '요청 없음 –', 공용 '–'), 이벤트는 있는데 항목이 모두 비면 '수집 없음'",
           "gridPos": {
             "h": 5,
             "w": 4,
@@ -5197,7 +5252,7 @@ data:
                 "uid": "__expr__"
               },
               "type": "sql",
-              "expression": "SELECT CASE WHEN alive = 0 THEN NULL WHEN none0 = 1 THEN -1 ELSE CASE WHEN n0 >= 2 THEN 2 ELSE n0 END END AS lv, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(CONCAT(FORMAT(x0_1 * 100, 1), '%'), '–') END AS v1, CASE WHEN alive = 0 OR x0_1 IS NULL THEN NULL ELSE CASE WHEN e0_1 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m1, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(FORMAT(x0_2, 0), '–') END AS v2, CASE WHEN alive = 0 OR x0_2 IS NULL THEN NULL ELSE CASE WHEN e0_2 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m2, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(FORMAT(x0_3, 0), '–') END AS v3, CASE WHEN alive = 0 OR x0_3 IS NULL THEN NULL ELSE CASE WHEN e0_3 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m3, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(FORMAT(x0_4, 0), '–') END AS v4, CASE WHEN alive = 0 OR x0_4 IS NULL THEN NULL ELSE CASE WHEN e0_4 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m4 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, e0_1, e0_2, e0_3, e0_4, e0_1 + e0_2 + e0_3 + e0_4 AS n0, CASE WHEN x0_1 IS NULL AND x0_2 IS NULL AND x0_3 IS NULL AND x0_4 IS NULL THEN 1 ELSE 0 END AS none0 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, CASE WHEN x0_1 >= 0.01 THEN 1 ELSE 0 END AS e0_1, CASE WHEN x0_2 >= 1 THEN 1 ELSE 0 END AS e0_2, CASE WHEN x0_3 >= 1 THEN 1 ELSE 0 END AS e0_3, CASE WHEN x0_4 >= 1 THEN 1 ELSE 0 END AS e0_4 FROM (SELECT (SELECT COUNT(*) FROM A) AS alive, (SELECT MAX(NULLIF(__value__, -1)) FROM B) AS x0_1, (SELECT MAX(NULLIF(__value__, -1)) FROM C) AS x0_2, (SELECT MAX(NULLIF(__value__, -1)) FROM D) AS x0_3, (SELECT MAX(NULLIF(__value__, -1)) FROM E) AS x0_4) v) e) s",
+              "expression": "SELECT CASE WHEN alive = 0 THEN -2 WHEN none0 = 1 THEN -1 ELSE CASE WHEN n0 >= 2 THEN 2 ELSE n0 END END AS lv, CASE WHEN alive = 0 THEN '요청 없음 –' ELSE COALESCE(CONCAT(FORMAT(x0_1 * 100, 1), '%'), '–') END AS v1, CASE WHEN alive = 0 THEN 9 WHEN x0_1 IS NULL THEN NULL ELSE CASE WHEN e0_1 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m1, CASE WHEN alive = 0 THEN FORMAT(0, 0) ELSE COALESCE(FORMAT(x0_2, 0), '–') END AS v2, CASE WHEN alive = 0 THEN 9 WHEN x0_2 IS NULL THEN NULL ELSE CASE WHEN e0_2 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m2, CASE WHEN alive = 0 THEN FORMAT(0, 0) ELSE COALESCE(FORMAT(x0_3, 0), '–') END AS v3, CASE WHEN alive = 0 THEN 9 WHEN x0_3 IS NULL THEN NULL ELSE CASE WHEN e0_3 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m3, CASE WHEN alive = 0 THEN FORMAT(0, 0) ELSE COALESCE(FORMAT(x0_4, 0), '–') END AS v4, CASE WHEN alive = 0 THEN 9 WHEN x0_4 IS NULL THEN NULL ELSE CASE WHEN e0_4 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m4 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, e0_1, e0_2, e0_3, e0_4, e0_1 + e0_2 + e0_3 + e0_4 AS n0, CASE WHEN x0_1 IS NULL AND x0_2 IS NULL AND x0_3 IS NULL AND x0_4 IS NULL THEN 1 ELSE 0 END AS none0 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, CASE WHEN x0_1 >= 0.01 THEN 1 ELSE 0 END AS e0_1, CASE WHEN x0_2 >= 1 THEN 1 ELSE 0 END AS e0_2, CASE WHEN x0_3 >= 1 THEN 1 ELSE 0 END AS e0_3, CASE WHEN x0_4 >= 1 THEN 1 ELSE 0 END AS e0_4 FROM (SELECT (SELECT COUNT(*) FROM A) AS alive, (SELECT MAX(NULLIF(__value__, -1)) FROM B) AS x0_1, (SELECT MAX(NULLIF(__value__, -1)) FROM C) AS x0_2, (SELECT MAX(NULLIF(__value__, -1)) FROM D) AS x0_3, (SELECT MAX(NULLIF(__value__, -1)) FROM E) AS x0_4) v) e) s",
               "refId": "F"
             }
           ],
@@ -5248,6 +5303,11 @@ data:
                             "text": "",
                             "color": "#bcccdd",
                             "index": 4
+                          },
+                          "-2": {
+                            "text": "판정 없음",
+                            "color": "#8e8e8e",
+                            "index": 5
                           }
                         }
                       },
@@ -5258,7 +5318,7 @@ data:
                           "result": {
                             "text": "–",
                             "color": "#8e8e8e",
-                            "index": 5
+                            "index": 6
                           }
                         }
                       }
@@ -5302,6 +5362,11 @@ data:
                             "text": "",
                             "color": "#bcccdd",
                             "index": 4
+                          },
+                          "-2": {
+                            "text": "판정 없음",
+                            "color": "#8e8e8e",
+                            "index": 5
                           }
                         }
                       },
@@ -5312,7 +5377,7 @@ data:
                           "result": {
                             "text": "–",
                             "color": "#8e8e8e",
-                            "index": 5
+                            "index": 6
                           }
                         }
                       }
@@ -5358,7 +5423,7 @@ data:
                   "placement": {
                     "left": 10,
                     "top": 9,
-                    "width": 46,
+                    "width": 58,
                     "height": 22,
                     "rotation": 0
                   },
@@ -5395,7 +5460,7 @@ data:
                     "vertical": "top"
                   },
                   "placement": {
-                    "left": 64,
+                    "left": 76,
                     "right": 8,
                     "top": 8,
                     "height": 24,
@@ -5986,7 +6051,7 @@ data:
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "max(kube_horizontalpodautoscaler_status_desired_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"})",
+              "expr": "(max(kube_horizontalpodautoscaler_status_desired_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"})) or on() (vector(0) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))",
               "legendFormat": "KEDA 목표",
               "instant": false,
               "range": true,
@@ -5999,7 +6064,7 @@ data:
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})",
+              "expr": "(sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) or on() (vector(0) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))",
               "legendFormat": "Ready Pod",
               "instant": false,
               "range": true,
@@ -6012,7 +6077,7 @@ data:
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"})",
+              "expr": "(max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"})) or on() (vector(0) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))",
               "legendFormat": "KEDA 최대",
               "instant": false,
               "range": true,
@@ -6198,7 +6263,7 @@ data:
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "sum(kube_pod_status_phase{namespace=\"tenant-$tenant\",phase=\"Pending\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) or on() 0 * max(up{job=\"issuance-$event\"})",
+              "expr": "sum(kube_pod_status_phase{namespace=\"tenant-$tenant\",phase=\"Pending\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) or on() 0 * max(up{job=\"issuance-$event\"}) or on() (vector(0) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))",
               "legendFormat": "Pending Pod",
               "instant": false,
               "range": true,
@@ -6333,7 +6398,7 @@ data:
           "type": "barchart",
           "id": 22,
           "title": "NodeClaim 생성 · 종료 · 정리",
-          "description": "범위 안 app 풀 NodeClaim 수(클러스터 전체, 이 이벤트가 있을 때만) — 생성 = Karpenter 가 띄운 노드, 종료 = 끝난 노드, 정리(disrupted) = 비어서 · 덜 써서 정리한 노드. Pod 최대를 늘리면 Requests 가 더 올라 노드가 더 필요해진다. Karpenter 지표 수집(10-29) 전 이벤트는 비어 있다",
+          "description": "범위 안 app 풀 NodeClaim 수(클러스터 전체, 이 이벤트가 있을 때만) — 생성 = Karpenter 가 띄운 노드, 종료 = 끝난 노드, 정리(disrupted) = 비어서 · 덜 써서 정리한 노드. Pod 최대를 늘리면 Requests 가 더 올라 노드가 더 필요해진다. Karpenter 지표 수집(10-29) 전 이벤트는 비어 있다. 범위에 고른 이벤트가 없으면 0",
           "gridPos": {
             "h": 8,
             "w": 12,
@@ -6351,7 +6416,7 @@ data:
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "((round(sum(increase(karpenter_nodeclaims_created_total{nodepool=\"app\"}[$__range])))) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))",
+              "expr": "(((round(sum(increase(karpenter_nodeclaims_created_total{nodepool=\"app\"}[$__range])))) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))) or on() (vector(0) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))",
               "legendFormat": "생성",
               "instant": true,
               "range": false,
@@ -6364,7 +6429,7 @@ data:
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "((round(sum(increase(karpenter_nodeclaims_terminated_total{nodepool=\"app\"}[$__range])))) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))",
+              "expr": "(((round(sum(increase(karpenter_nodeclaims_terminated_total{nodepool=\"app\"}[$__range])))) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))) or on() (vector(0) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))",
               "legendFormat": "종료",
               "instant": true,
               "range": false,
@@ -6377,7 +6442,7 @@ data:
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "((round(sum(increase(karpenter_nodeclaims_disrupted_total{nodepool=\"app\"}[$__range])))) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))",
+              "expr": "(((round(sum(increase(karpenter_nodeclaims_disrupted_total{nodepool=\"app\"}[$__range])))) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))) or on() (vector(0) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))",
               "legendFormat": "정리",
               "instant": true,
               "range": false,
@@ -6502,7 +6567,7 @@ data:
           "type": "timeseries",
           "id": 24,
           "title": "대상 5xx · ELB 5xx",
-          "description": "/분, CloudWatch 1분. 대상 5xx = 앱이 낸 5xx(이 테넌트 발급 대상 그룹 — 이름에 이벤트 id 가 없어 테넌트 토큰 + 시간 범위, 같은 테넌트 이벤트가 겹치면 섞임) → 원인은 앱 쪽(앱 Pod 포화 · 앱 오류 줄). ELB 5xx = ALB 가 직접 만든 것(대상 없음 · 시간 초과, ALB 전체) → Pod 가 Ready 에서 빠졌거나 응답이 늦다. 이벤트 중 둘 다 없는 분은 회색 0 선(CloudWatch 는 0 인 분에 점을 주지 않는다) — 범위 끝 3분은 아직 안 들어왔을 수 있어 긋지 않는다",
+          "description": "/분, CloudWatch 1분. 대상 5xx = 앱이 낸 5xx(이 테넌트 발급 대상 그룹 — 이름에 이벤트 id 가 없어 테넌트 토큰 + 시간 범위, 같은 테넌트 이벤트가 겹치면 섞임) → 원인은 앱 쪽(앱 Pod 포화 · 앱 오류 줄). ELB 5xx = ALB 가 직접 만든 것(대상 없음 · 시간 초과, ALB 전체) → Pod 가 Ready 에서 빠졌거나 응답이 늦다. 이벤트 중 둘 다 없는 분은 회색 0 선(CloudWatch 는 0 인 분에 점을 주지 않는다) — 범위 끝 3분은 아직 안 들어왔을 수 있어 긋지 않는다. 범위에 고른 이벤트가 없으면 범위 전체에 0 선",
           "gridPos": {
             "h": 8,
             "w": 12,
@@ -6564,7 +6629,7 @@ data:
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "(0 * max(up{job=\"issuance-$event\"})) or on() vector(-1)",
+              "expr": "(0 * max(up{job=\"issuance-$event\"}) or on() (vector(0) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))) or on() vector(-1)",
               "legendFormat": "",
               "instant": false,
               "range": true,
@@ -6742,7 +6807,7 @@ data:
           "type": "stat",
           "id": 25,
           "title": "",
-          "description": "이 테넌트 발급 대상 그룹의 정상 · unhealthy 대상 수(CloudWatch 1분, 범위 안 마지막 값 — ② ALB 판정 칸과 같은 쿼리 · 같은 값). 정상 0 이면 빨강, unhealthy 1 이상이면 빨강 — Pod readiness gate 로 정상 대상 ≈ Ready Pod. unhealthy 는 readiness 실패 · 기동 중에 늘어난다",
+          "description": "이 테넌트 발급 대상 그룹의 정상 · unhealthy 대상 수(CloudWatch 1분, 범위 안 마지막 값 — ② ALB 판정 칸과 같은 쿼리 · 같은 값). 정상 0 이면 빨강, unhealthy 1 이상이면 빨강 — Pod readiness gate 로 정상 대상 ≈ Ready Pod. unhealthy 는 readiness 실패 · 기동 중에 늘어난다. 범위에 고른 이벤트가 없으면 0(회색)",
           "gridPos": {
             "h": 8,
             "w": 12,
@@ -6750,8 +6815,8 @@ data:
             "y": 35
           },
           "datasource": {
-            "type": "cloudwatch",
-            "uid": "cloudwatch-seoul"
+            "type": "datasource",
+            "uid": "-- Mixed --"
           },
           "targets": [
             {
@@ -6770,6 +6835,8 @@ data:
               "metricQueryType": 0,
               "metricEditorMode": 1,
               "sqlExpression": "",
+              "statistic": "Average",
+              "hide": true,
               "refId": "A"
             },
             {
@@ -6788,7 +6855,32 @@ data:
               "metricQueryType": 0,
               "metricEditorMode": 1,
               "sqlExpression": "",
+              "statistic": "Average",
+              "hide": true,
               "refId": "B"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "editorMode": "code",
+              "expr": "max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))",
+              "legendFormat": "",
+              "instant": true,
+              "range": false,
+              "format": "table",
+              "hide": true,
+              "refId": "C"
+            },
+            {
+              "datasource": {
+                "type": "__expr__",
+                "uid": "__expr__"
+              },
+              "type": "sql",
+              "expression": "SELECT CASE WHEN (SELECT COUNT(*) FROM C) = 0 THEN -1 ELSE (SELECT __value__ FROM A WHERE __value__ IS NOT NULL ORDER BY time DESC LIMIT 1) END AS `정상 대상`, CASE WHEN (SELECT COUNT(*) FROM C) = 0 THEN -1 ELSE (SELECT __value__ FROM B WHERE __value__ IS NOT NULL ORDER BY time DESC LIMIT 1) END AS `unhealthy 대상`",
+              "refId": "D"
             }
           ],
           "transparent": true,
@@ -6819,6 +6911,16 @@ data:
                     "match": "null+nan",
                     "result": {
                       "text": "–",
+                      "color": "panel-bg",
+                      "index": 0
+                    }
+                  }
+                },
+                {
+                  "type": "value",
+                  "options": {
+                    "-1": {
+                      "text": "0",
                       "color": "panel-bg",
                       "index": 0
                     }
@@ -7072,7 +7174,7 @@ data:
                     "uid": "prometheus"
                   },
                   "editorMode": "code",
-                  "expr": "sum(rate(redis_commands_processed_total{event_id=\"$event\"}[$__rate_interval]))",
+                  "expr": "(sum(rate(redis_commands_processed_total{event_id=\"$event\"}[$__rate_interval]))) or on() (vector(0) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))",
                   "legendFormat": "명령/s",
                   "instant": false,
                   "range": true,
@@ -7186,7 +7288,7 @@ data:
               "type": "stat",
               "id": 29,
               "title": "",
-              "description": "범위 안 OOM 명령(메모리 부족으로 거절된 쓰기) · 거부된 연결 합 — 1 이상이면 빨강. err=ERR 는 exporter 자체 명령 오류라 뺐다",
+              "description": "범위 안 OOM 명령(메모리 부족으로 거절된 쓰기) · 거부된 연결 합 — 1 이상이면 빨강. err=ERR 는 exporter 자체 명령 오류라 뺐다. 범위에 고른 이벤트가 없으면 회색 0",
               "gridPos": {
                 "h": 2,
                 "w": 12,
@@ -7204,7 +7306,7 @@ data:
                     "uid": "prometheus"
                   },
                   "editorMode": "code",
-                  "expr": "round(sum(increase(redis_errors_total{event_id=\"$event\",err=~\"OOM.*\"}[$__range]))) or on() (0 * max(last_over_time(redis_up{event_id=\"$event\"}[$__range])))",
+                  "expr": "(round(sum(increase(redis_errors_total{event_id=\"$event\",err=~\"OOM.*\"}[$__range]))) or on() (0 * max(last_over_time(redis_up{event_id=\"$event\"}[$__range])))) or on() (vector(-1) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))",
                   "legendFormat": "OOM",
                   "instant": true,
                   "range": false,
@@ -7217,7 +7319,7 @@ data:
                     "uid": "prometheus"
                   },
                   "editorMode": "code",
-                  "expr": "round(sum(increase(redis_rejected_connections_total{event_id=\"$event\"}[$__range])))",
+                  "expr": "(round(sum(increase(redis_rejected_connections_total{event_id=\"$event\"}[$__range])))) or on() (vector(-1) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))",
                   "legendFormat": "거부",
                   "instant": true,
                   "range": false,
@@ -7252,6 +7354,16 @@ data:
                         "match": "null+nan",
                         "result": {
                           "text": "이 구간에 이벤트 데이터 없음",
+                          "color": "#bcccdd",
+                          "index": 0
+                        }
+                      }
+                    },
+                    {
+                      "type": "value",
+                      "options": {
+                        "-1": {
+                          "text": "0",
                           "color": "#bcccdd",
                           "index": 0
                         }
@@ -7681,7 +7793,7 @@ data:
               "type": "timeseries",
               "id": 34,
               "title": "API별 5xx · 4xx",
-              "description": "API(uri)별 5xx · 4xx 응답/s(health · actuator 제외). 5xx = 앱 오류, 4xx = 401 · 403(세션 · 토큰) · 409(시작 전 · 종료 · 이미 발급) 같은 정상 거절이 대부분 — 갑자기 늘면 세션 저장소(Redis)를 본다. 한 건도 없으면 회색 0 선",
+              "description": "API(uri)별 5xx · 4xx 응답/s(health · actuator 제외). 5xx = 앱 오류, 4xx = 401 · 403(세션 · 토큰) · 409(시작 전 · 종료 · 이미 발급) 같은 정상 거절이 대부분 — 갑자기 늘면 세션 저장소(Redis)를 본다. 한 건도 없으면(범위에 이벤트가 없어도) 회색 0 선",
               "gridPos": {
                 "h": 8,
                 "w": 12,
@@ -7725,7 +7837,7 @@ data:
                     "uid": "prometheus"
                   },
                   "editorMode": "code",
-                  "expr": "(label_replace(0 * max(up{job=\"issuance-$event\"}), \"api\", \"4xx · 5xx 없음\", \"\", \"\") unless on() sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\",status=~\"4..|5..\"}[$__rate_interval])))",
+                  "expr": "(label_replace(0 * max(up{job=\"issuance-$event\"}), \"api\", \"4xx · 5xx 없음\", \"\", \"\") unless on() sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\",status=~\"4..|5..\"}[$__rate_interval]))) or on() label_replace((vector(0) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))), \"api\", \"4xx · 5xx 없음\", \"\", \"\")",
                   "legendFormat": "{{api}}",
                   "instant": false,
                   "range": true,
@@ -7813,7 +7925,7 @@ data:
                     "uid": "prometheus"
                   },
                   "editorMode": "code",
-                  "expr": "round(sum(increase(kube_pod_container_status_restarts_total{namespace=\"tenant-$tenant\",pod=~\"(issuance|redis)-$event-.*\"}[$__interval]))) or on() 0 * max(up{job=\"issuance-$event\"})",
+                  "expr": "round(sum(increase(kube_pod_container_status_restarts_total{namespace=\"tenant-$tenant\",pod=~\"(issuance|redis)-$event-.*\"}[$__interval]))) or on() 0 * max(up{job=\"issuance-$event\"}) or on() (vector(0) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))",
                   "legendFormat": "재시작",
                   "instant": false,
                   "range": true,
@@ -7827,7 +7939,7 @@ data:
                     "uid": "prometheus"
                   },
                   "editorMode": "code",
-                  "expr": "sum(kube_pod_container_status_last_terminated_reason{namespace=\"tenant-$tenant\",pod=~\"(issuance|redis)-$event-.*\",reason=\"OOMKilled\"}) or on() 0 * max(up{job=\"issuance-$event\"})",
+                  "expr": "sum(kube_pod_container_status_last_terminated_reason{namespace=\"tenant-$tenant\",pod=~\"(issuance|redis)-$event-.*\",reason=\"OOMKilled\"}) or on() 0 * max(up{job=\"issuance-$event\"}) or on() (vector(0) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))",
                   "legendFormat": "OOMKilled",
                   "instant": false,
                   "range": true,
@@ -7841,7 +7953,7 @@ data:
                     "uid": "prometheus"
                   },
                   "editorMode": "code",
-                  "expr": "round(sum(increase(prober_probe_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",probe_type=\"Readiness\",result=\"failed\"}[$__interval]))) or on() 0 * max(up{job=\"issuance-$event\"})",
+                  "expr": "round(sum(increase(prober_probe_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",probe_type=\"Readiness\",result=\"failed\"}[$__interval]))) or on() 0 * max(up{job=\"issuance-$event\"}) or on() (vector(0) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))",
                   "legendFormat": "Readiness 실패",
                   "instant": false,
                   "range": true,

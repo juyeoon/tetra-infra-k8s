@@ -1,15 +1,16 @@
 # Tetra / 이벤트 인프라 — 이벤트 하나를 받치는 인프라가 버티는지(관제)와 언제 무엇이 바뀌었는지(이력)를 본다 (인프라 운영팀). 시안 FinalOps
 # 서비스 숫자(재고 · 발급 결과 · 분당 발급 · 입장 거절 사유)는 넣지 않는다 — Console OPS-05. 요청량 · 접속 중은 부하를 설명하는 값이라 넣는다
 # 시간: 관제 = 최근 30분 · 10초 갱신, 이력 = 위 링크 '이벤트 전체' · '장애 구간'(숨은 변수가 Prometheus 로 계산한 ms). 변수 테넌트 → 이벤트(F1 과 같다)
+# 주소에 from · to 없이 열거나 이벤트를 바꾸면 트래픽 라이브 패널(htmlgraphics/event_range.js)이 범위를 '이벤트 전체'로 옮긴다
 # CloudFront · api-gate · RDS 는 공용 구간 — 이벤트별 숫자가 없어 '공용 · 전체'. CloudWatch 칸은 SQL 서버 식으로 판정(이벤트 밖은 '–')
 # 칸 값은 범위 안 가장 나쁜 값(최대). 기준은 Console TrafficRules · F1 상수(event_common). Loki 가 필요한 것(k8s 이벤트 로그 · 주석)은 Loki 뒤에
 from dash_platform import ADDONS_OK, NODE_CPU, RUNNING, SYSTEM_READY
 from event_common import (ALIVE, API_GATE, API_PENDING, API_POD, API_READY, APP_NODES, APP_PODS, APP_POOL_REQ_DANGER,
                           APP_POOL_REQ_STEPS, CF, CLAIM_P95, CLEANUP, EMPTY, ERR_DANGER, ERR_WARN, EV, EXCL, HPA_DESIRED, HPA_MAX, ISSUANCE_ALB, JOB, KEDA_ERRORS, NS, OOM_SEL,
                           P95_DANGER, P95_WARN, RDS, RDS_CONN_DANGER, RDS_CONN_WARN, RDS_CPU_WARN, RDS_MAX_CONNECTIONS, REDIS_CPU_DANGER,
-                          REDIS_DOWN_1M, REDIS_MEM, REDIS_MEM_WARN, REDIS_POD, REDIS_UP, REQ, RESTARTS_SEL, SESSIONS, THROTTLE, THROTTLE_DANGER,
+                          REDIS_DOWN_1M, REDIS_MEM, REDIS_MEM_WARN, REDIS_POD, REDIS_UP, REQ, RESTARTS_SEL, SESSIONS, SPAN, THROTTLE, THROTTLE_DANGER,
                           TOMCAT_THREADS, VARIABLES, api_name, claim_heatmap, error_ratio, first_seen, in_event, last_seen, pods,
-                          present, quantile, redis_errors, rps, short_pod, startup_dist, startup_max, tg_search)
+                          present, quantile, redis_errors, rps, short_pod, startup_dist, startup_scaled, tg_search)
 from grafana import (ANY_RED, BLUE, CW_USE1, GREEN, HEAT_BLUE, ORANGE, PURPLE, RED, TRANSPARENT, YELLOW, bar_lcd, by_name, cw,
                      cw_expr, dashboard, gray_empty, html_graphics, line, link, marked_cell, nan_free, of_max, polystat,
                      prom, query_var, ref_at, ref_line, row, series, sql, sql_refs, stack, status_tile, steps, strip, table,
@@ -18,8 +19,8 @@ from grafana import (ANY_RED, BLUE, CW_USE1, GREEN, HEAT_BLUE, ORANGE, PURPLE, R
 UID = "tetra-event-infra"
 ABOUT = ("보는 사람 = 인프라 운영팀. 서비스 운영팀은 Console OPS-05(입장 · 재고 · 발급 결과 · 진행 단계)를 본다. 여기는 이벤트 하나를 받치는 "
          "인프라가 버티는지(관제)와, 문제가 생겼을 때 언제 무엇이 바뀌었는지(이력)를 본다. 발급 결과 · 재고 · 분당 발급처럼 서비스 숫자는 "
-         "넣지 않고, 부하를 설명하는 값(요청량 · 접속 중)만 둔다. 시간 범위: 관제 = 최근 30분 · 10초 갱신, 이력 = 위 링크 '이벤트 전체' · "
-         "'장애 구간'")
+         "넣지 않고, 부하를 설명하는 값(요청량 · 접속 중)만 둔다. 시간 범위: 주소에 범위 없이 열거나 이벤트를 바꾸면 그 이벤트 '이벤트 전체'(트래픽 "
+         "라이브 패널이 옮긴다 — 주소의 범위 · 직접 바꾼 범위는 그대로), 관제 = 최근 30분 · 10초 갱신, 이력 = 위 링크 '이벤트 전체' · '장애 구간'")
 R = "[$__range:15s]"  # 범위 전체를 15초마다(앱 수집 간격) — instant 쿼리의 범위 최대 · 마지막 값
 
 
@@ -58,16 +59,29 @@ def ms_label(expr):
 
 
 def ms_var(name, label, expr, description):
-    return query_var(name, label, f"query_result({expr})", regex='/ms="(?<value>[0-9]+)"/', hide=True, description=description)
+    """숨은 변수 — 값 = 라벨 ms(정수 ms 또는 'now')"""
+    return query_var(name, label, f"query_result({expr})", regex='/ms="(?<value>[0-9]+|now)"/', hide=True, description=description)
 
 
+# 진행 중 = 이 이벤트 마지막 데이터가 지금에서 LIVE_FOR 안 — 끝 = now(링크 · 기본 범위가 계속 따라간다), 끝났으면 마지막 데이터 + 5분
+# 지금 = Prometheus 가 받은 가장 새 샘플 시각(prometheus_tsdb_head_max_time) — 숨은 변수는 범위 끝에서 계산되므로 time() 을 쓰면 지난 범위
+# (장애 구간 등)를 보다가 누른 '이벤트 전체'가 끝난 이벤트도 진행 중으로 본다. 앞뒤 14일 창이라 범위 끝이 지나간 날이어도 지금 값
+LIVE_FOR = 120  # 초 — 이벤트 목록 '진행 중'(event_common.LIVE 2m)과 같다
+NEWEST = f"max(last_over_time(prometheus_tsdb_head_max_time{SPAN})) / 1000"
+EV_LAST = last_seen(SEL)
+EV_LIVE = f"((scalar({NEWEST}) - {EV_LAST}) < {LIVE_FOR})"  # 진행 중이면 한 줄(라벨 tenant_id · event_id)
+NOW_MS = 'label_replace(vector(1), "ms", "now", "", "")'
 EV_FROM = ms_label(f"{first_seen(SEL)} - 300")
-EV_TO = ms_label(f"{last_seen(SEL)} + 300")
+EV_TO = f"({ms_label(f'{EV_LAST} + 300')} unless on() {EV_LIVE}) or on() ({NOW_MS} and on() {EV_LIVE})"
+EV_RANGE = [f"round(({first_seen(SEL)} - 300) * 1000)",
+            f"(round(({EV_LAST} + 300) * 1000) unless {EV_LIVE}) or ({EV_LAST} * 0 - 1 and {EV_LIVE})"]  # 같은 계산(진행 중 끝 = −1),
+# 라벨 event_id 그대로 — 트래픽 라이브 패널의 기본 범위 스크립트(htmlgraphics/event_range.js)가 읽는다(변수는 이벤트를 바꾼 직후 앞 이벤트 값일 수 있다)
+TIME_FROM = "now-30m"  # 대시보드 기본 범위(관제) — 스크립트가 안 돌 때 그대로. 스크립트는 '범위 = 이 값'이면 주소에 from · to 없이 연 것으로 본다
 INC_FROM = ms_label(f"min_over_time((timestamp({BAD}))[28d:1m] offset -14d) - 300")
 INC_TO = ms_label(f"max_over_time((timestamp({BAD}))[28d:1m] offset -14d) + 300")
 INFRA_VARIABLES = [v for v in VARIABLES if v["name"] != "api"] + [
     ms_var("ev_from", "이벤트 시작(ms)", EV_FROM, "이벤트 데이터 구간 시작 − 5분 — 위 링크 '이벤트 전체'"),
-    ms_var("ev_to", "이벤트 끝(ms)", EV_TO, "이벤트 데이터 구간 끝 + 5분"),
+    ms_var("ev_to", "이벤트 끝(ms)", EV_TO, f"이벤트 데이터 구간 끝 + 5분 — 진행 중(마지막 데이터가 지금에서 {LIVE_FOR // 60}분 안)이면 now"),
     ms_var("inc_from", "장애 시작(ms)", f"{INC_FROM} or on() {EV_FROM}",
            "앱 5xx ≥ 2% 또는 발급 p95 ≥ 2초(1분 창)인 첫 시각 − 5분 — 없으면 이벤트 시작. 위 링크 '장애 구간'"),
     ms_var("inc_to", "장애 끝(ms)", f"{INC_TO} or on() {EV_TO}", "그 마지막 시각 + 5분 — 없으면 이벤트 끝"),
@@ -82,6 +96,7 @@ POD_READY = f'sum by (pod) (kube_pod_status_ready{{{NS},condition="true"}} * on(
 POD_CPU = (f'sum by (pod) (rate(container_cpu_usage_seconds_total{{{NS},{API_POD},container="api"}}[1m])) / sum by (pod) '
            f'(kube_pod_container_resource_requests{{{NS},{API_POD},container="api",resource="cpu"}})')
 BUSY = 0.8  # Pod 테두리 노랑 · 벌집 노랑 — CPU ÷ requests 80% 이상(시안 범례)
+STARTUP_WARN = 90  # 초 — 확장 Pod 기동(생성 → Ready) 주의(테스트 15 뒤 다시 본다)
 
 
 def live_flow():
@@ -96,16 +111,22 @@ def live_flow():
         cw("AWS/CloudFront", "FunctionInvocations", API_GATE, "Sum", "Function 실행/분", period="60", ds=CW_USE1),
         cw("AWS/RDS", "DatabaseConnections", {"DBInstanceIdentifier": RDS}, "Maximum", "RDS 연결", period="60"),
         cw("AWS/RDS", "CPUUtilization", {"DBInstanceIdentifier": RDS}, "Average", "RDS CPU", period="60")]
-    code = {"keys": dict(zip(sql_refs(*targets), LIVE_KEYS)), "empty": EMPTY, "p95_warn": P95_WARN, "p95_danger": P95_DANGER,
-            "err_warn": ERR_WARN, "err_danger": ERR_DANGER, "busy": BUSY, "rds_max": RDS_MAX_CONNECTIONS, "max_pods": 12}
+    keys = dict(zip(sql_refs(*targets), LIVE_KEYS))
+    targets += [prom(e, instant=True) for e in EV_RANGE]  # 그림은 쓰지 않는다(keys 밖) — 기본 범위 스크립트만
+    from_ref, to_ref = sql_refs(*targets)[-2:]
+    code = {"keys": keys, "empty": EMPTY, "p95_warn": P95_WARN, "p95_danger": P95_DANGER,
+            "err_warn": ERR_WARN, "err_danger": ERR_DANGER, "busy": BUSY, "rds_max": RDS_MAX_CONNECTIONS, "max_pods": 12,
+            "range": {"from": TIME_FROM, "to": "now", "from_ref": from_ref, "to_ref": to_ref}}
     return html_graphics("트래픽 라이브 · 이벤트 $event", "요청이 흐르는 길: 사용자(접속 중) → CloudFront · api-gate(공용 구간 — 이벤트별 지표가 "
                          "없어 모든 테넌트 합, CloudWatch 1분) → 대상 그룹(이 이벤트가 받은 요청 · 5xx 비율, 앱 지표) → Pod(Ready 수만큼, 막대 = "
                          "Pod별 요청량, 테두리 초록 정상 · 노랑 CPU ≥ 80% · 점선 기동 중) → Redis(CPU · 명령/s) · RDS(공용, 연결 · CPU). 범위 끝이 "
                          "지금이면 움직이는 점과 지금 값, 지난 범위면 멈춘 그림과 범위 최대(괄호 = 그 시각, 한국). 상태 = 위험(5xx ≥ 2% · p95 ≥ "
-                         "2초) · 주의(5xx ≥ 1% · p95 ≥ 500ms · Pod 최대) · 확장 중(KEDA 목표 > Ready) · 정상. 패널 플러그인 HTML graphics — JS 는 "
-                         "이 저장소 tetra/htmlgraphics/", 24, targets,
+                         "2초) · 주의(5xx ≥ 1% · p95 ≥ 500ms · Pod 최대) · 확장 중(KEDA 목표 > Ready) · 정상. 주소에 시간 범위 없이 열거나 이벤트를 "
+                         "바꾸면 이 패널이 시간 범위를 그 이벤트 '이벤트 전체'로 옮긴다(주소의 범위 · 직접 바꾼 범위는 그대로). 패널 플러그인 HTML "
+                         "graphics — JS 는 이 저장소 tetra/htmlgraphics/", 24, targets,
                          {"html": "htmlgraphics/live_flow.html", "css": "htmlgraphics/live_flow.css",
-                          "onInit": "htmlgraphics/live_flow.init.js", "onRender": "htmlgraphics/live_flow.render.js"}, code)
+                          "onInit": "htmlgraphics/live_flow.init.js",
+                          "onRender": ["htmlgraphics/event_range.js", "htmlgraphics/live_flow.render.js"]}, code)
 
 
 WORST = "칸 단계 = 범위 안 가장 나쁜 값"
@@ -236,15 +257,19 @@ def tiles():
                    level_sql([f"conn >= {danger_conn}"], [f"cpu >= {RDS_CPU_WARN}", f"conn >= {warn_conn}"]),
                    "CONCAT('CPU ', CAST(ROUND(cpu) AS SIGNED), '% · 연결 ', CAST(conn AS SIGNED), ' · 쓰기 ', "
                    "FORMAT(wl * 1000, 1), 'ms')")
-    scale = gated_tile("확장", "진행 중(파랑) = 범위 끝 KEDA 목표 > Ready. 주의 = Pending 이 5분 넘게 이어짐(Console) · Pod 최대 · Pod 기동(생성 → "
-                       "Ready) 90초 이상. 위험 = KEDA 스케일러 오류(10-29 이후 이벤트만 수집). 부제 = 범위 끝 값",
-                       worst(progress=[f"{lst(HPA_DESIRED)} > {lst(API_READY)}"],
-                             warn=[lasting(API_PENDING, "5m", 20), POD_AT_MAX,
-                                   f"{startup_max()} >= 90"],
-                             danger=[f"sum(increase({KEDA_ERRORS}[$__range])) >= 1"]),
-                       [("d", f"round({lst(HPA_DESIRED)})"), ("r", f"round({lst(API_READY)})"), ("p", f"round({lst(API_PENDING)})")],
-                       [("sub", ["d", "r", "p"], [("(.*);(.*);(.*)", "KEDA 목표 ${1} · Ready ${2} · Pending ${3}"),
-                                                  ("(.*);(.*);0", "KEDA 목표 ${1} · Ready ${2}")])])  # Pending 은 있을 때만 — 칸 부제 한 줄
+    slow = f"({startup_scaled()} >= {STARTUP_WARN})"  # 기동이 느린 확장 Pod
+    scale_level = worst(progress=[f"{lst(HPA_DESIRED)} > {lst(API_READY)}"],
+                        warn=[lasting(API_PENDING, "5m", 20), POD_AT_MAX, f"count({slow}) >= 1"],
+                        danger=[f"sum(increase({KEDA_ERRORS}[$__range])) >= 1"])
+    scale = gated_tile("확장", "진행 중(파랑) = 범위 끝 KEDA 목표 > Ready. 주의 = Pending 이 5분 넘게 이어짐(Console) · Pod 최대 · 확장 Pod 기동(생성 → "
+                       f"Ready) {STARTUP_WARN}초 이상 — 준비(WF2-2) 때 HPA 최소 복제 수만큼 먼저 뜬 Pod 는 뺀다(생성 순서). 위험 = KEDA 스케일러 오류(10-29 이후 "
+                       "이벤트만 수집). 부제 = 범위 끝 값, 기동 때문에 주의면 그 이유", scale_level,
+                       [("l", scale_level), ("d", f"round({lst(HPA_DESIRED)})"), ("r", f"round({lst(API_READY)})"),
+                        ("p", f"round({lst(API_PENDING)})"), ("s", f"count({slow}) or on() vector(0)"), ("m", f"round(max({startup_scaled()}))")],
+                       [("sub", ["l", "d", "r", "p", "s", "m"], [
+                           ("(.*);(.*);(.*);(.*);(.*);(.*)", "KEDA 목표 ${2} · Ready ${3} · Pending ${4}"),
+                           ("(.*);(.*);(.*);0;(.*);(.*)", "KEDA 목표 ${2} · Ready ${3}"),  # Pending 은 있을 때만 — 칸 부제 한 줄
+                           ("2;(.*);(.*);(.*);([1-9][0-9]*);(.*)", f"확장 Pod 기동 {STARTUP_WARN}초 넘음 ${{4}}개 · 최대 ${{5}}초")])])
     pending5 = ('(count((kube_pod_status_phase{phase="Pending"} == 1) and on(namespace,pod) (time() - kube_pod_created > 300)))'
                 '[$__range:1m]')
     platform = status_tile("플랫폼", "클러스터 공용 — 위험 = 애드온(KEDA · Karpenter · LBC · ESO · ArgoCD · Prometheus) 중 Ready 가 아닌 것 · "
@@ -544,10 +569,10 @@ def build():
     return dashboard(
         UID, "Tetra / 이벤트 인프라", ABOUT, [watch(), saturation(), scaling(), errors_latency(), history()],
         links=[link(UID, "이벤트 전체", "var-tenant=${tenant}&var-event=${event}&from=${ev_from}&to=${ev_to}", keep_time=False,
-                    tooltip="이 이벤트 데이터 구간(앞뒤 5분)으로 — 이력"),
+                    tooltip="이 이벤트 데이터 구간(앞뒤 5분, 진행 중이면 지금까지)으로 — 이력"),
                link(UID, "장애 구간", "var-tenant=${tenant}&var-event=${event}&from=${inc_from}&to=${inc_to}", keep_time=False,
                     tooltip="앱 5xx ≥ 2% 또는 발급 p95 ≥ 2초인 첫 시각 ~ 마지막 시각(앞뒤 5분), 없으면 이벤트 전체"),
                link("tetra-event-graph", "Tetra / 이벤트 그래프 상세", "var-tenant=${tenant}&var-event=${event}"),
                link("tetra-incident", "Tetra / 이벤트 장애 대응", "var-tenant=${tenant}&var-event=${event}")],
-        tags=["tetra", "event"], time_from="now-30m", refresh="10s", variables=INFRA_VARIABLES,
+        tags=["tetra", "event"], time_from=TIME_FROM, refresh="10s", variables=INFRA_VARIABLES,
         quick_ranges=[("최근 30분", "now-30m"), ("최근 1시간", "now-1h"), ("최근 3시간", "now-3h")])
