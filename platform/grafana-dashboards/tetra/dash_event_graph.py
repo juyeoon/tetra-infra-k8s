@@ -343,6 +343,7 @@ def build():
         UID, "Tetra / 이벤트 그래프 상세", ABOUT,
         [summary(), story(), traffic(), latency(), app_pods(), scaling(), redis(), edge_aws()],
         links=[link("tetra-platform", "Tetra / 플랫폼"),
-               link("k8s_views_pods", "Kubernetes / Pods · 이 테넌트", "var-namespace=tenant-$tenant")],
+               link("k8s_views_pods", "Kubernetes / Pods · 이 테넌트", "var-namespace=tenant-$tenant"),
+               link("tetra-incident", "Tetra / 이벤트 장애 대응", "var-tenant=$tenant&var-event=$event")],
         tags=["tetra", "event"], time_from="now-1h", refresh="", variables=VARIABLES,
         head=[line(8, event_list(UID, 24))])

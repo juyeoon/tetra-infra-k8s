@@ -20,11 +20,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)  # python -I 로 돌려도 같은 폴더 모듈을 읽는다
 import dash_event_graph  # noqa: E402
 import dash_event_infra  # noqa: E402
+import dash_incident  # noqa: E402
 import dash_platform  # noqa: E402
 import grafana  # noqa: E402
 
 DASHBOARDS = {"platform": dash_platform, "event-graph": dash_event_graph,
-              "event-infra": dash_event_infra}  # 이름 → 모듈. json/<이름>.json = dashboards.yaml 의 source
+              "event-infra": dash_event_infra, "incident": dash_incident}  # 이름 → 모듈. json/<이름>.json = dashboards.yaml 의 source
 OUT = os.path.join(HERE, "json")
 LIST = os.path.join(HERE, "..", "dashboards.yaml")
 VALUES = os.path.join(HERE, "..", "..", "kube-prometheus-stack", "values.yaml")  # grafana.ini plugins.preinstall

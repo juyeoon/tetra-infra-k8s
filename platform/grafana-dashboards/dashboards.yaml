@@ -268,3 +268,8 @@ dashboards:
     folder: Tetra
     source: tetra/json/event-infra.json
     uid: tetra-event-infra
+  - name: incident
+    kind: tetra
+    folder: Tetra
+    source: tetra/json/incident.json
+    uid: tetra-incident

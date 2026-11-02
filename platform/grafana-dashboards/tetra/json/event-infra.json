@@ -248,6 +248,18 @@
       "includeVars": false,
       "keepTime": true,
       "tags": []
+    },
+    {
+      "title": "Tetra / 이벤트 장애 대응",
+      "type": "link",
+      "url": "/d/tetra-incident?var-tenant=${tenant}&var-event=${event}",
+      "icon": "dashboard",
+      "tooltip": "",
+      "targetBlank": false,
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": true,
+      "tags": []
     }
   ],
   "panels": [

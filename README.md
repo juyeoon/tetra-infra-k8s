@@ -56,6 +56,7 @@ platform/grafana-dashboards/
 │  ├─ dash_platform.py  Tetra / 플랫폼 (uid tetra-platform)
 │  ├─ dash_event_graph.py  Tetra / 이벤트 그래프 상세 (uid tetra-event-graph)
 │  ├─ dash_event_infra.py  Tetra / 이벤트 인프라 (uid tetra-event-infra) — 관제 · 포화 · 확장 · 오류 · 지연 · 이력
+│  ├─ dash_incident.py  Tetra / 이벤트 장애 대응 (uid tetra-incident) — 증상 · 계층별 판정 칸 · 계층 그래프 줄
 │  ├─ htmlgraphics/   HTML graphics 패널 파일(live_flow.html · .css · .init.js · .render.js) — build.py 가 JSON 에 넣는다
 │  └─ json/           생성된 대시보드 JSON — 손으로 고치지 않는다
 └─ manifests/         생성 파일(ConfigMap grafana-dashboard-<kind>-<name>, 키 <kind>-<name>.json) — 손으로 고치지 않는다
@@ -77,9 +78,11 @@ platform/grafana-dashboards/
   - 이벤트 대시보드 규칙(도우미 기본값 — F2 · F3 도 같다):
     - 빈 상태: 시간 범위에 이벤트 데이터가 없으면 모든 패널이 같은 작은 회색 글자(`EMPTY`), 요약 칸은 회색 '–'. '수집 없음'은 이벤트는 있는데 수집이 안 된 경우만. CloudWatch 는 점이 없어도 빈 계열을 돌려줘 빈 축이 그려지므로 `drop_empty_series()` 변환을 붙인다. 히트맵은 빈 상태 글자를 바꿀 수 없다(Grafana 기본 No data).
     - 요약 칸(`stat_tile`): 큰 값 = 범위 안 최대, 이름 줄 = '<이름> · 최대에 처음 닿은 시각 · 지금 <마지막 값>'(`peak_label`), 'N / 최대'는 `of_max`.
+      장애 대응(F3)은 관제라서 큰 값 = 지금(범위 안 마지막 값, `calc="lastNotNull"`), 이름 줄 = '<이름> · 최대 <범위 최대> · 기준 <값>'(`range_max_label`). 기준이 여럿인 칸(실제 입장 · Ready Pod)의 색은 단계(`worst`)로 — `level_color`.
+    - 계층 판정 칸(`verdict_cell`, Canvas): SQL 식 한 줄이 lv(기준을 넘은 항목 수 0 정상 · 1 의심 · 2 이상 원인) · v<i>(항목 값 글자) · m<i>(항목 색)를 낸다. 기준 숫자는 F2 계층 상태 칸 · Console 과 같게 `event_common` 상수로. Grafana 줄(row)은 데이터로 펼칠 수 없어 판정 칸은 줄 밖, 그래프만 계층마다 줄.
     - 축: 자동. 기준 점선(threshold)까지 축을 늘리지 않는다(soft_max 가 기준 이상이면 생성 오류) — 기준값은 제목 · 범례 글자로. 횟수는 `count=True`(0부터 · 적어도 1 · 정수). 값이 모두 0이면 Grafana가 0~100을 그리므로 단위마다 작은 바닥값(`ZERO_FLOOR` — 0.01% · 1µs · 0.01/s, 요청 처리 시간 축은 `REQUEST_FLOOR` 1ms)까지만 — 단위가 없는 축은 바닥이 없으니 단위를 준다. 그림 높이 150px 이하면 y 눈금이 촘촘해진다 — 높이를 늘린다.
     - 범례: Pod 별 계열(범례 `{{p}}`)은 숨기고 툴팁에만, 제목에 'Pod별'. 값이 커서 다른 선을 바닥에 붙이는 기준선은 `toggles=[…]` — 처음엔 숨기고 범례를 누르면 그린다(누르면 보인다는 안내는 패널 설명에).
-    - 맨 위 이벤트 목록은 이벤트를 고르는 보조 표, `event_common.event_list`(F2 · F3도 같은 표): 이벤트 · 상태(진행 중 · 끝남 배지) · 데이터 구간 · 최대 요청량 · Ready Pod(최대 Ready / KEDA 최대, 닿으면 주황 글자) — 숫자만, 열은 패널 폭을 똑같이 나눈다, 5줄 높이. 링크는 이벤트 칸에만, 지금 고른 이벤트 줄은 배경색. 시간 범위와 상관없이 앞뒤 14일(이벤트 링크는 절대 범위라 패널 상대 시간이 먹지 않는다). 데이터 구간 = 이벤트 시작 · 종료가 아니라 앱 지표가 있는 구간 — api 앱이 처음 뜬 · 마지막으로 수집된 시각(`first_seen` · `last_seen`, 서브쿼리 없이). 표 응답은 1초 안 — 열을 늘릴 때 다시 잰다.
+    - 맨 위 이벤트 목록은 이벤트를 고르는 보조 표, `event_common.event_list`(그래프 상세에만 — 인프라 · 장애 대응에는 없다): 이벤트 · 상태(진행 중 · 끝남 배지) · 데이터 구간 · 최대 요청량 · Ready Pod(최대 Ready / KEDA 최대, 닿으면 주황 글자) — 숫자만, 열은 패널 폭을 똑같이 나눈다, 5줄 높이. 링크는 이벤트 칸에만, 지금 고른 이벤트 줄은 배경색. 시간 범위와 상관없이 앞뒤 14일(이벤트 링크는 절대 범위라 패널 상대 시간이 먹지 않는다). 데이터 구간 = 이벤트 시작 · 종료가 아니라 앱 지표가 있는 구간 — api 앱이 처음 뜬 · 마지막으로 수집된 시각(`first_seen` · `last_seen`, 서브쿼리 없이). 표 응답은 1초 안 — 열을 늘릴 때 다시 잰다.
   - `python3 platform/grafana-dashboards/tetra/build.py --check` — 다시 만든 결과 = 커밋 · 두 번 만들어도 같음 · 패널 id · gridPos(폭 24 · 겹침) · 데이터 소스 허용 목록 · 기본 패널 · 설명 · 제목(투명 패널 · strip 만 비움) · 패널 플러그인은 허용 목록 · 버전(values.yaml preinstall 과 같음) · HTML graphics 금지어 · Canvas 가 읽는 필드 이름이 쿼리(SQL AS 이름)에 있음 · `/d/<uid>` 링크가 목록에 있음 · uid · 변수의 데이터 소스가 허용 목록 안(데이터 소스 변수 없음) · 쿼리 · 링크의 `$변수`가 대시보드에 있음(`$__` 내장 제외)
   - 새 대시보드: `dash_<이름>.py`(build() 가 grafana.dashboard(...) 를 돌려준다) → build.py 의 DASHBOARDS 에 넣는다 → 목록에 `kind: tetra` 항목 → build.py → gen-dashboards.py. 모듈 이름을 `platform` 처럼 표준 라이브러리와 같게 짓지 않는다.
 - 링크 · 경보는 대시보드 uid로 건다. 폴더 uid는 Grafana가 뜰 때마다 새로 만들어진다.
