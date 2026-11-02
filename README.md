@@ -57,7 +57,7 @@ platform/grafana-dashboards/
 │  ├─ dash_event_graph.py  Tetra / 이벤트 그래프 상세 (uid tetra-event-graph)
 │  ├─ dash_event_infra.py  Tetra / 이벤트 인프라 (uid tetra-event-infra) — 관제 · 포화 · 확장 · 오류 · 지연 · 이력
 │  ├─ dash_incident.py  Tetra / 이벤트 장애 대응 (uid tetra-incident) — 증상 · 계층별 판정 칸 · 계층 그래프 줄
-│  ├─ htmlgraphics/   HTML graphics 패널 파일(live_flow.html · .css · .init.js · .render.js) — build.py 가 JSON 에 넣는다
+│  ├─ htmlgraphics/   HTML graphics 패널 파일(live_flow.html · .css · .init.js · .render.js, event_range.js) — build.py 가 JSON 에 넣는다
 │  └─ json/           생성된 대시보드 JSON — 손으로 고치지 않는다
 └─ manifests/         생성 파일(ConfigMap grafana-dashboard-<kind>-<name>, 키 <kind>-<name>.json) — 손으로 고치지 않는다
 ```
@@ -74,9 +74,10 @@ platform/grafana-dashboards/
   - 화면에 보이는 문장(칸 보조 문구 · `2 / 2` 같은 글자)은 PromQL 글자 라벨로 만든다(`text_labels` · `kst_hhmm`) — 값은 그대로 두고 라벨만 붙인다.
   - CloudWatch 패널은 새로고침마다 요금이 든다(지표 1,000개당 약 $0.01) — 자주 안 보는 줄은 접어 둔다(접힌 줄은 펼칠 때만 쿼리).
   - 데이터 소스가 다른 값을 한 칸 · 한 표로 합칠 때는 Grafana SQL 서버 식(`sql`, 데이터 소스 `__expr__`) — 재료 쿼리는 `hide=True`, SQL 안 표 이름은 refId(`sql_refs`). 재료가 0행이면 집계가 NULL 이라 `COALESCE`, CloudWatch SEARCH 는 `SUM(SEARCH(…))`로 감싸 결과가 없어도 표가 생기게 한다. 계층 상태 칸(`status_tile`, Canvas)은 단계 값(`worst` 또는 SQL) · 부제 글자 필드를 읽는다.
-  - HTML graphics JS 는 패널 데이터(`data.series`)만 쓴다 — 외부 스크립트 · 네트워크 · 글자 실행 · innerHTML 금지(build.py 금지어 검사), 글자는 `textContent`로만.
+  - HTML graphics JS 는 패널 데이터(`data.series`)만 쓴다 — 외부 스크립트 · 네트워크 · 글자 실행 · innerHTML 금지(build.py 금지어 검사), 글자는 `textContent`로만. 주소를 바꾸는 것은 `event_range.js`(변수 읽기 · `locationService.partial` 만) 하나.
   - 이벤트 대시보드 규칙(도우미 기본값 — F2 · F3 도 같다):
-    - 빈 상태: 시간 범위에 이벤트 데이터가 없으면 모든 패널이 같은 작은 회색 글자(`EMPTY`), 요약 칸은 회색 '–'. '수집 없음'은 이벤트는 있는데 수집이 안 된 경우만. CloudWatch 는 점이 없어도 빈 계열을 돌려줘 빈 축이 그려지므로 `drop_empty_series()` 변환을 붙인다. 히트맵은 빈 상태 글자를 바꿀 수 없다(Grafana 기본 No data).
+    - 빈 상태: 시간 범위에 이벤트 데이터가 없으면 모든 패널이 같은 작은 회색 글자(`EMPTY`), 요약 칸은 회색 '–'. '수집 없음'은 이벤트는 있는데 수집이 안 된 경우만. CloudWatch 는 점이 없어도 빈 계열을 돌려줘 빈 축이 그려지므로 `drop_empty_series()` 변환을 붙인다. 히트맵은 빈 상태 글자를 바꿀 수 없다(Grafana 기본 No data — 13.2.3 히트맵은 표준 옵션 중 Links · Unit 만 두어 저장한 `noValue` 를 지운다).
+      장애 대응(F3)만 다르다 — 범위에 고른 이벤트가 없으면 횟수 · 개수는 0(칸 · 0 선, 회색 — 초록 · 빨강이 아니다), 지연 · 비율은 비우고(칸 '<이름> · 요청 없음' · '–', 판정 칸 항목 '요청 없음 –'), 판정 칸 배지 '판정 없음', 가장 의심되는 곳 '이 구간에 이벤트 없음 · 위 '이벤트 전체'로 이동'. 공용(RDS · CloudFront)은 그대로. 이벤트가 있으면 이 식(`or on() (vector(0) unless on() ALIVE)`)이 비어 위 규칙 그대로.
     - 0 인데 '없음'이 되지 않게: 이벤트 중 횟수가 한 번도 없으면 0(그래프는 회색 '… 없음' 0 선, 칸은 0), 이벤트 밖은 빈 상태 글자. CloudWatch 는 0 인 분에 점을 주지 않아 `cw_zero_line`(SQL 식)이 이벤트 중 점이 없는 분에 0 선을 긋는다 — 범위 끝 3분은 아직 안 들어왔을 수 있어 긋지 않고, CloudWatch 재료는 숨긴다(SQL 식과 같이 보내면 보이는 계열이 long 형식으로 와 이름 · 덮어쓰기가 깨진다). 지표 수는 그대로. `FILL(SUM(SEARCH))`는 쓰지 않는다(SEARCH 가 못 찾으면 오류이거나 계열이 사라진다). 플랫폼 ⑦ 은 이벤트가 없어 범위 전체(5분 칸).
     - Redis 끊김: redis_up · redis-exporter up 이 0 인 채 1분 이어지면 빨강(`event_common.REDIS_DOWN_1M` ≥ 4 — 15초 점 4개). 이벤트 정리 중(issuance Deployment 삭제 표시 · spec 0, `CLEANUP`)은 빼서 끝날 때 exporter 가 먼저 끊기는 한 점은 울리지 않는다. Console · 경보도 같은 식(경보는 for: 2m).
     - 요약 칸(`stat_tile`): 큰 값 = 범위 안 최대, 이름 줄 = '<이름> · 최대에 처음 닿은 시각 · 지금 <마지막 값>'(`peak_label`), 'N / 최대'는 `of_max`.
@@ -84,6 +85,7 @@ platform/grafana-dashboards/
     - 계층 판정 칸(`verdict_cell`, Canvas): SQL 식 한 줄이 lv(기준을 넘은 항목 수 0 정상 · 1 의심 · 2 이상 원인) · v<i>(항목 값 글자) · m<i>(항목 색)를 낸다. 기준 숫자는 F2 계층 상태 칸 · Console 과 같게 `event_common` 상수로. Grafana 줄(row)은 데이터로 펼칠 수 없어 판정 칸은 줄 밖, 그래프만 계층마다 줄.
     - 축: 자동. 기준 점선(threshold)까지 축을 늘리지 않는다(soft_max 가 기준 이상이면 생성 오류) — 기준값은 제목 · 범례 글자로. 횟수는 `count=True`(0부터 · 적어도 1 · 정수). 값이 모두 0이면 Grafana가 0~100을 그리므로 단위마다 작은 바닥값(`ZERO_FLOOR` — 0.01% · 1µs · 0.01/s, 요청 처리 시간 축은 `REQUEST_FLOOR` 1ms)까지만 — 단위가 없는 축은 바닥이 없으니 단위를 준다. 그림 높이 150px 이하면 y 눈금이 촘촘해진다 — 높이를 늘린다.
     - 범례: Pod 별 계열(범례 `{{p}}`)은 숨기고 툴팁에만, 제목에 'Pod별'. 값이 커서 다른 선을 바닥에 붙이는 기준선은 `toggles=[…]` — 처음엔 숨기고 범례를 누르면 그린다(누르면 보인다는 안내는 패널 설명에).
+    - 기본 범위: 이벤트 인프라는 트래픽 라이브 패널의 `event_range.js` 가 주소에 from · to 없이 열었을 때(범위 = 대시보드 기본값 — Grafana 가 기본값을 주소에 적는다) · 이벤트 변수를 바꿨을 때만 시간 범위를 그 이벤트 '이벤트 전체'(위 링크와 같은 계산)로 옮긴다. 주소의 from · to · 직접 바꾼 범위는 그대로. '이벤트 전체'(링크 · 스크립트) = 데이터 구간 앞뒤 5분, 진행 중(마지막 데이터가 지금에서 2분 안 — 지금 = Prometheus 가장 새 샘플 시각 `prometheus_tsdb_head_max_time`, 숨은 변수는 범위 끝에서 계산돼 `time()` 은 지금이 아니다)이면 끝 = now. 그래프 상세 · 장애 대응은 맨 위에 빈 칸 없이 스크립트를 둘 패널이 없어 JSON 기본 범위 그대로(화면 밖 패널은 그려지지 않고, 높이 0 · 1 패널도 줄을 한 칸 민다).
     - 맨 위 이벤트 목록은 이벤트를 고르는 보조 표, `event_common.event_list`(그래프 상세에만 — 인프라 · 장애 대응에는 없다): 이벤트 · 상태(진행 중 · 끝남 배지) · 데이터 구간 · 최대 요청량 · Ready Pod(최대 Ready / KEDA 최대, 닿으면 주황 글자) — 숫자만, 열은 패널 폭을 똑같이 나눈다, 5줄 높이. 링크는 이벤트 칸에만, 지금 고른 이벤트 줄은 배경색. 시간 범위와 상관없이 앞뒤 14일(이벤트 링크는 절대 범위라 패널 상대 시간이 먹지 않는다). 데이터 구간 = 이벤트 시작 · 종료가 아니라 앱 지표가 있는 구간 — api 앱이 처음 뜬 · 마지막으로 수집된 시각(`first_seen` · `last_seen`, 서브쿼리 없이). 표 응답은 1초 안 — 열을 늘릴 때 다시 잰다.
   - `python3 platform/grafana-dashboards/tetra/build.py --check` — 다시 만든 결과 = 커밋 · 두 번 만들어도 같음 · 패널 id · gridPos(폭 24 · 겹침) · 데이터 소스 허용 목록 · 기본 패널 · 설명 · 제목(투명 패널 · strip 만 비움) · 패널 플러그인은 허용 목록 · 버전(values.yaml preinstall 과 같음) · HTML graphics 금지어 · Canvas 가 읽는 필드 이름이 쿼리(SQL AS 이름)에 있음 · `/d/<uid>` 링크가 목록에 있음 · uid · 변수의 데이터 소스가 허용 목록 안(데이터 소스 변수 없음) · 쿼리 · 링크의 `$변수`가 대시보드에 있음(`$__` 내장 제외)
   - 새 대시보드: `dash_<이름>.py`(build() 가 grafana.dashboard(...) 를 돌려준다) → build.py 의 DASHBOARDS 에 넣는다 → 목록에 `kind: tetra` 항목 → build.py → gen-dashboards.py. 모듈 이름을 `platform` 처럼 표준 라이브러리와 같게 짓지 않는다.

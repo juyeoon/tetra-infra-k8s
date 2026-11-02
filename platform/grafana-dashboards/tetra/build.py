@@ -34,12 +34,17 @@ FORBIDDEN_JS = re.compile(r"\beval\b|\bFunction\s*\(|\bfetch\b|XMLHttpRequest|We
 FORBIDDEN_HTML = re.compile(r"<script|<iframe|<object|<embed|\son[a-z]+\s*=|\b(?:src|href)\s*=|https?:|@import|url\s*\(")  # HTML · CSS
 
 
+def read_file(path):
+    with open(os.path.join(HERE, path), encoding="utf-8") as f:
+        return f.read()
+
+
 def inline_files(o):
-    """{"$file": tetra/ 기준 경로} → 그 파일 글자 (HTML graphics 의 HTML · CSS · JS)"""
+    """{"$file": tetra/ 기준 경로 또는 경로 목록} → 그 파일 글자(목록이면 차례로 이어서) (HTML graphics 의 HTML · CSS · JS)"""
     if isinstance(o, dict):
         if set(o) == {"$file"}:
-            with open(os.path.join(HERE, o["$file"]), encoding="utf-8") as f:
-                return f.read()
+            paths = o["$file"] if isinstance(o["$file"], list) else [o["$file"]]
+            return "".join(read_file(p) for p in paths)
         return {k: inline_files(v) for k, v in o.items()}
     if isinstance(o, list):
         return [inline_files(v) for v in o]

@@ -12,15 +12,36 @@ from event_common import (ALIVE, API_PENDING, API_POD, API_READY, APP_POOL_REQ_D
                           REDIS_UP, RESTARTS_SEL, THROTTLE, THROTTLE_DANGER,
                           TOMCAT_THREADS, WAITING, admitted_per_sec, api_name, at_max_minutes, creating_nodes, error_ratio, in_event,
                           present, range_max_label, ticket_fail_ratio, tg_search)
-from grafana import (ANY_RED, CW_LAG, CW_USE1, EMPTY_BG, GRAY, GREEN, NUMBER_ONLY, ORANGE, PROM, PURPLE, RANGE_STEP, RED, TILE_EMPTY,
-                     TILE_TEXT, YELLOW, alert_list, bar_buckets, by_name, cw, cw_expr, cw_zero_line, dashboard, drop_empty_series, level_color,
-                     line, link, nan_free, of_max, outline_tile, prom, ref_line, row, series, sql, sql_refs, stack, stat, stat_tile,
-                     steps, strip, text_labels, tile_target, timeseries, verdict_cell, worst)
+from grafana import (ANY_RED, CW_LAG, CW_USE1, EMPTY_BG, EMPTY_TEXT, GRAY, GREEN, IDLE_LEVEL, NO_VERDICT, NUMBER_ONLY, ORANGE, PROM,
+                     PURPLE, RANGE_STEP, RED, TILE_EMPTY, TILE_TEXT, YELLOW, alert_list, bar_buckets, by_name, cw, cw_expr, cw_zero_line,
+                     dashboard, drop_empty_series, level_color, line, link, nan_free, of_max, outline_tile, prom, ref_line, row, series, sql,
+                     sql_refs, stack, stat, stat_tile, steps, strip, text_labels, tile_target, timeseries, value_map, verdict_cell, worst)
 
 UID = "tetra-incident"
 ABOUT = ("경보가 울렸을 때 여는 화면(인프라 운영팀). ① 사용자에게 무엇이 깨졌나 · 울리는 경보 · 수집 상태 → ② 계층마다 판정 칸(늘 보인다) + "
-         "그래프 줄(빨강 · 노랑인 계층의 줄만 열면 된다). 시간 범위: 최근 15분 · 10초 갱신, 지난 이벤트는 위 링크 '이벤트 전체' · '장애 구간'")
-NOW = "큰 값 = 지금(범위 안 마지막 값 — 관제라서 F1 그래프 상세와 반대), 이름 줄 = 범위 최대 · 기준"
+         "그래프 줄(빨강 · 노랑인 계층의 줄만 열면 된다). 시간 범위: 최근 15분 · 10초 갱신, 지난 이벤트는 위 링크 '이벤트 전체' · '장애 구간'. "
+         "범위에 고른 이벤트가 없으면 횟수 · 개수는 0(칸 · 0 선, 회색), 지연 · 비율은 비우고(칸 '요청 없음 –'), 판정은 '판정 없음'")
+IDLE_TEXT = "요청 없음"  # 지연 · 비율 칸 — 요청이 없거나 범위에 이벤트가 없을 때 이름 줄 '<이름> · 요청 없음', 값 '–'
+NOW = (f"큰 값 = 지금(범위 안 마지막 값 — 관제라서 F1 그래프 상세와 반대), 이름 줄 = 범위 최대 · 기준. 범위에 고른 이벤트가 없으면 "
+       f"횟수 · 개수는 0(회색), 지연 · 비율은 '{IDLE_TEXT}'")
+
+# ---------- 범위에 고른 이벤트가 없을 때 — 횟수 · 개수는 0(칸 · 0 선), 지연 · 비율은 '요청 없음 –' · 빈 계열, 판정은 회색 ----------
+# 이벤트가 범위에 있으면 아래 식은 비어 지금 규칙 그대로(이벤트 중 0 선 · 빈 상태 글자 포함). 공용(RDS · CloudFront)은 그대로
+OUT = f"(vector(0) unless on() {ALIVE})"  # 범위에 고른 이벤트가 없으면 범위 안 모든 점에 0
+IDLE_CELL = -1  # Stat 칸 · strip 값 — 범위에 이벤트가 없다 → 글자 '0' · 빈 칸 색(값 매핑, 0 이면 기준 색 초록 · 빨강이 칠해진다)
+
+
+def or0(expr):
+    return f"({expr}) or on() {OUT}"
+
+
+def or_idle(expr):
+    return f"({expr}) or on() (vector({IDLE_CELL}) unless on() {ALIVE})"
+
+
+def idle_level(level):
+    """level_color 단계 — 범위에 이벤트가 없으면 IDLE_LEVEL(칸 바탕 = 빈 칸 — 값 0 이 초록 · 빨강으로 보이지 않게)"""
+    return f"(({level}) and on() {ALIVE}) or on() (vector({IDLE_LEVEL}) unless on() {ALIVE})"
 
 
 def ms(seconds):
@@ -65,40 +86,40 @@ def collect_level():
 
 
 def symptoms():
-    def tile(desc, expr, title, labeled, idle="", **kw):
-        return stat_tile(f"{desc} {NOW}", 4, [tile_target(expr, title, labeled, ALIVE if idle else None, idle)], calc="lastNotNull", **kw)
+    def tile(desc, expr, title, labeled, **kw):  # 지연 · 비율 칸 — 값이 없으면(요청 없음 · 범위에 이벤트 없음) 이름 줄 '<이름> · 요청 없음'
+        return stat_tile(f"{desc} {NOW}", 4, [tile_target(expr, title, labeled, ALIVE, IDLE_TEXT, idle_out=True)], calc="lastNotNull", **kw)
 
     err_steps = steps(GREEN, (ERR_WARN, YELLOW), (ERR_DANGER, RED))
     p95 = tile(f"발급(/coupons/claim) p95, 창 1m — 새로 생긴 버킷 시리즈도 센다(Console 과 같다). 주의 {ms(P95_WARN)} · 위험 "
                f"{P95_DANGER:g}초(Console · F2). 발급 요청이 없으면 이름 줄에 '요청 없음'.", CLAIM_P95, "발급 p95",
-               range_max_label(CLAIM_P95, "발급 p95", f"기준 {ms(P95_WARN)}", scale=1000, suffix="ms"), idle="요청 없음",
-               unit="s", thresholds=P95)
+               range_max_label(CLAIM_P95, "발급 p95", f"기준 {ms(P95_WARN)}", scale=1000, suffix="ms"), unit="s", thresholds=P95)
     err = tile(f"앱 5xx ÷ 요청(health · actuator 제외, 1m — Console 과 같다). 주의 {pct(ERR_WARN)} · 위험 {pct(ERR_DANGER)}.",
                error_ratio(), "5xx 비율", range_max_label(error_ratio(), "5xx 비율", f"기준 {pct(ERR_WARN)}", scale=100, suffix="%", step=0.1),
-               idle="요청 없음", unit="percentunit", decimals=1, thresholds=err_steps)
+               unit="percentunit", decimals=1, thresholds=err_steps)
     ticket = tile(f"번호표(/ticket) 5xx ÷ 번호표 요청(1m). 409(시작 전 · 종료 · 이미 발급) · 401 · 403(세션 · 토큰)은 앱이 정한 정상 거절이라 "
                   f"넣지 않는다 — Console 에 번호표 기준이 없어 5xx 비율과 같은 주의 {pct(ERR_WARN)} · 위험 {pct(ERR_DANGER)}.",
                   ticket_fail_ratio(), "번호표 실패",
                   range_max_label(ticket_fail_ratio(), "번호표 실패", f"기준 {pct(ERR_WARN)}", scale=100, suffix="%", step=0.1),
-                  idle="요청 없음", unit="percentunit", decimals=1, thresholds=err_steps)
-    adm = admitted_per_sec("1m")
-    entry_color, entry_t = level_color(entry_level(), "B")
+                  unit="percentunit", decimals=1, thresholds=err_steps)
+    adm = or0(admitted_per_sec("1m"))
+    entry_color, entry_t = level_color(idle_level(entry_level()), "B", idle=True)
     entry = stat_tile("실제 입장 = min(서빙 커서, 번호표 끝)의 1분 기울기(명/s — Console 입장 그래프와 같은 식). 이름 줄 = 범위 최대 · 지금 대기"
                       "(번호표 끝 − 커서). 주의 = 지금 < 범위 최대의 70% 이고 대기가 줄지 않음, 위험 = 50% 미만이고 대기가 줄지 않음 또는 "
                       f"Console '커서 1분 정지'(대기 · 재고가 있는데 커서가 1분 동안 그대로). 대기가 없으면 느려져도 정상. {NOW}", 4,
                       [tile_target(adm, "실제 입장", range_max_label(adm, "실제 입장", "대기 ${w}", suffix="/s", small=True, extra=[
-                          ("w", f"round(last_over_time(({WAITING}){RANGE_STEP}))")]), ALIVE, NOT_COLLECTED), entry_color],
+                          ("w", f"round(last_over_time(({or0(WAITING)}){RANGE_STEP}))")]), ALIVE, NOT_COLLECTED), entry_color],
                       unit="suffix:/s", decimals=None, calc="lastNotNull", transformations=[entry_t])
     minutes = at_max_minutes(RANGE_STEP)
-    pod_name = text_labels(API_READY, [("at", f"last_over_time({AT_MAX}{RANGE_STEP})"), ("mn", f"ceil({minutes})"),
-                                       ("rx", f"round(max_over_time(({API_READY}){RANGE_STEP}))")],
+    ready = or0(API_READY)
+    pod_name = text_labels(ready, [("at", or0(f"last_over_time({AT_MAX}{RANGE_STEP})")), ("mn", or0(f"ceil({minutes})")),
+                                   ("rx", f"round(max_over_time(({ready}){RANGE_STEP}))")],
                            [("name", ["at", "mn", "rx"], [("(.*);(.*);(.*)", "Ready Pod · 최대 ${3}"),
                                                           ("1;(.*);(.*)", "Ready Pod · 최대 도달 ${1}분째")])])
     keda_max, keda_unit = of_max(lst(HPA_MAX), "B")
-    pod_color, pod_t = level_color(pod_level(), "C")
+    pod_color, pod_t = level_color(idle_level(pod_level()), "C", idle=True)
     pods = stat_tile("api Ready Pod / KEDA 최대 Pod(HPA max). 주의 = 지금 KEDA 최대에 닿음(Console 'Pod 최대'), 위험 = 최대에 5분 넘게 "
                      "붙어 있음(더 늘리고 싶은데 막힘 — ② 확장 막힘). 이름 줄 = 최대에 닿아 있으면 이어진 시간(N분째), 아니면 범위 최대 "
-                     f"Ready. {NOW}", 4, [tile_target(API_READY, "Ready Pod", pod_name), keda_max, pod_color],
+                     f"Ready. {NOW}", 4, [tile_target(ready, "Ready Pod", pod_name), keda_max, pod_color],
                      calc="lastNotNull", minmax=(0, None), transformations=[keda_unit, pod_t])
     return [p95, err, ticket, entry, pods]
 
@@ -110,10 +131,10 @@ def alerts_now():
 
 
 def collect():
-    up = f"(sum(up{{{JOB}}}) or on() (0 * ({API_READY}))) and on() ({SETTLED})"  # 분자 · 분모 = 같은 시점(SETTLED)
+    up = or0(f"(sum(up{{{JOB}}}) or on() (0 * ({API_READY}))) and on() ({SETTLED})")  # 분자 · 분모 = 같은 시점(SETTLED)
     up_name = "발급 앱 up"
     up_max, up_unit = of_max(lst(f"({API_READY}) and on() ({SETTLED})"), "C", up_name)
-    up_color, up_t = level_color(collect_level(), "D", up_name)
+    up_color, up_t = level_color(idle_level(collect_level()), "D", up_name, idle=True)
     # exporter 가 0 이면 redis_up 이 사라진다 → 0. 이벤트 정리 중(CLEANUP)은 뺀다 — 끝날 때 exporter 가 먼저 끊긴 점이 마지막 값으로 남지 않게
     redis = f"(({REDIS_UP}) or on() (({REDIS_EXPORTER_UP}) * 0)) unless on() {CLEANUP}"
     redis_name = text_labels(redis, [("x", f"last_over_time((({REDIS_EXPORTER_UP}) unless on() {CLEANUP}){RANGE_STEP})")],
@@ -125,7 +146,8 @@ def collect():
                   "노랑(F2 수집 칸과 같다). 뜨고 내려갈 때 수집 대상이 먼저 빠지는 1분 안의 어긋남은 건너뛰고 그 앞 점을 보인다 — 숫자와 색이 같은 "
                   "시점. redis_up = 1 이어야 정상, 지금 0(redis_up 또는 redis-exporter up)이면 노랑, 0 인 채 1분 이어지면 빨강(Console "
                   "'Redis 연결 끊김'). 이벤트 정리 중(issuance Deployment 삭제 표시 · 0 으로 줄임)은 빼서 종료 잡음은 울리지 않는다(F2 와 같다). "
-                  "수집이 끊기면 아래 그래프가 비어 장애처럼 보인다(이벤트 12 는 redis-exporter 가 없어 '수집 없음')", 8, [
+                  "수집이 끊기면 아래 그래프가 비어 장애처럼 보인다(이벤트 12 는 redis-exporter 가 없어 '수집 없음'). 범위에 고른 이벤트가 없으면 "
+                  "발급 앱 up 0 · redis_up '–'(회색)", 8, [
                       tile_target(up, up_name, alive=ALIVE, idle=NOT_COLLECTED),
                       tile_target(redis, "redis_up", redis_name, ALIVE, NOT_COLLECTED), up_max, up_color, redis_color],
                   calc="lastNotNull", transformations=[up_unit, up_t, redis_t])
@@ -171,7 +193,12 @@ def ms_sql(x, d=1):
     return f"CONCAT(FORMAT({x} * 1000, {d}), 'ms')"
 
 
-# 계층 = (이름, 재료 {이름: 쿼리}, 항목 [(이름, 값 SQL, 넘음 조건 SQL(@ = 값, '' = 판정 없음), 글자 SQL(@ = 값))], 설명)
+# 계층 = (이름, 재료 {이름: 쿼리}, 항목 [(이름, 값 SQL, 넘음 조건 SQL(@ = 값, '' = 판정 없음), 글자 SQL(@ = 값)[, 범위에 이벤트가 없을 때
+# 글자 SQL — 없으면 횟수 · 개수라 글자 SQL 의 @ = 0])], 설명)
+RATIO_IDLE = f"'{IDLE_TEXT} {TILE_EMPTY}'"  # 지연 · 비율 항목 — '요청 없음 –'
+SHARED_IDLE = f"'{TILE_EMPTY}'"  # 공용 항목(RDS · CloudFront) — 이벤트와 상관없는 값이라 지금처럼 '–'
+
+
 def layers():
     cw60 = {"period": "60", "hide": True}
     rds = {"DBInstanceIdentifier": RDS}
@@ -186,7 +213,7 @@ def layers():
             "thr": sql_input(lst(nan_free(THROTTLE))), "tom": sql_input(lst(f"max(tomcat_threads_busy_threads{{{JOB}}})")),
             "ready": sql_input(lst(API_READY)), "kmax": sql_input(lst(HPA_MAX)), "atmin": sql_input(f"ceil({at_max_minutes(R)})"),
             "hik": sql_input(lst(f"max(hikaricp_connections_pending{{{JOB}}})"))}, [
-            ("CPU 스로틀", val("thr"), f"@ >= {THROTTLE_DANGER}", pct_sql("@")),
+            ("CPU 스로틀", val("thr"), f"@ >= {THROTTLE_DANGER}", pct_sql("@"), RATIO_IDLE),
             ("Tomcat 바쁜 스레드", val("tom"), f"@ >= {TOMCAT_THREADS}", num("@")),
             ("Pod 최대 도달", val("ready"), f"@ >= {val('kmax')}", pod_text),
             ("Hikari 대기", val("hik"), "@ > 0", num("@"))],
@@ -199,7 +226,7 @@ def layers():
             "slow": sql_input(lst(creating_nodes(NODE_SLOW)))}, [
             ("Pending Pod", val("pend"), f"{val('pend5')} = 1", num("@")),
             ("KEDA 스케일러 오류", val("keda"), "@ >= 1", num("@")),
-            ("app 풀 CPU Requests", val("req"), f"@ >= {APP_POOL_REQ_WARN}", pct_sql("@")),
+            ("app 풀 CPU Requests", val("req"), f"@ >= {APP_POOL_REQ_WARN}", pct_sql("@"), RATIO_IDLE),
             ("노드 생성 중", val("nodes"), f"{val('slow')} >= 1", num("@"))],
          "api Pending Pod 가 5분 내내 있음(Console) · KEDA 스케일러 오류 범위 합 ≥ 1(10-29 이후 이벤트만 수집 — 전에는 '–') · app 풀 CPU "
          f"Requests ÷ 할당 가능(클러스터 전체) ≥ {pct(APP_POOL_REQ_WARN)}(F2 자원 한계 주의) · 생긴 지 {NODE_SLOW // 60}분 넘었는데 Ready 가 아닌 app 노드(보통 "
@@ -212,8 +239,8 @@ def layers():
             "cf5": cw("AWS/CloudFront", "5xxErrorRate", CF, "Average", "CloudFront 5xx", ds=CW_USE1, **cw60)}, [
             ("대상 5xx /분", f"COALESCE({recent('t5')}, 0)", "@ >= 1", num("@")),
             ("ELB 5xx", f"COALESCE({recent('e5')}, 0)", "@ >= 1", num("@")),
-            ("unhealthy 대상", last("unh"), "@ >= 1", unhealthy_text),
-            ("CloudFront 5xx (공용)", f"COALESCE({recent('cf5')}, 0)", f"@ >= {ERR_WARN * 100:g}", "CONCAT(FORMAT(@, 1), '%')")],
+            ("unhealthy 대상", last("unh"), "@ >= 1", unhealthy_text, "'0 / 0'"),
+            ("CloudFront 5xx (공용)", f"COALESCE({recent('cf5')}, 0)", f"@ >= {ERR_WARN * 100:g}", "CONCAT(FORMAT(@, 1), '%')", SHARED_IDLE)],
          "CloudWatch 1분 — 값 = 범위 끝 6분 안 최대(1~3분 늦게 들어온다). 대상 5xx(앱이 낸 것, 이 테넌트 발급 대상 그룹) ≥ 1/분 · ELB 5xx"
          "(ALB 가 직접 — 대상 없음 · 시간 초과, ALB 전체) ≥ 1 · unhealthy 대상 ≥ 1(값 = unhealthy / 전체, 범위 안 마지막 점 — 대상 그룹 "
          "지표는 이벤트가 끝나면 끊겨 ALB 줄 오른쪽 칸과 같은 값) · CloudFront 5xx 비율(배포 하나 · "
@@ -224,11 +251,11 @@ def layers():
                              f"or on() (0 * max(last_over_time(redis_up{{{EV}}}[$__range])))"),  # OOM 시리즈는 생길 때만
             "rej": sql_input(f"round(sum(increase(redis_rejected_connections_total{{{EV}}}[$__range])))"),
             "lat": sql_input(lst(nan_free(redis_lat)))}, [
-            ("CPU", val("cpu"), f"@ >= {REDIS_CPU_DANGER}", pct_sql("@")),
-            ("메모리", val("mem"), f"@ >= {REDIS_MEM_WARN}", pct_sql("@")),
+            ("CPU", val("cpu"), f"@ >= {REDIS_CPU_DANGER}", pct_sql("@"), RATIO_IDLE),
+            ("메모리", val("mem"), f"@ >= {REDIS_MEM_WARN}", pct_sql("@"), RATIO_IDLE),
             ("OOM", val("oom"), "@ >= 1", num("@")),
             ("거부", val("rej"), "@ >= 1", num("@")),
-            ("평균 지연", val("lat"), "", ms_sql("@", 2))],
+            ("평균 지연", val("lat"), "", ms_sql("@", 2), RATIO_IDLE)],
          f"CPU(1코어 = 단일 스레드 상한) ≥ {pct(REDIS_CPU_DANGER)} · 메모리 ÷ maxmemory ≥ {pct(REDIS_MEM_WARN)}(Console) · OOM 명령 · 거부된 연결 "
          "범위 합 ≥ 1 — F2 Redis 칸과 같다. 평균 지연은 숫자만(exporter 에 백분위수가 없고 기준이 정해지지 않았다). redis-exporter 가 없던 "
          "이벤트(12)는 CPU 만"),
@@ -237,9 +264,9 @@ def layers():
             "cpu": cw("AWS/RDS", "CPUUtilization", rds, "Average", "CPU", **cw60),
             "conn": cw("AWS/RDS", "DatabaseConnections", rds, "Maximum", "연결", **cw60),
             "wl": cw("AWS/RDS", "WriteLatency", rds, "Average", "쓰기 지연", **cw60)}, [
-            ("RDS CPU", recent("cpu"), f"@ >= {RDS_CPU_WARN}", "CONCAT(FORMAT(@, 0), '%')"),
-            ("연결", recent("conn"), f"@ >= {round(RDS_MAX_CONNECTIONS * RDS_CONN_WARN)}", f"CONCAT(FORMAT(@, 0), ' / {RDS_MAX_CONNECTIONS}')"),
-            ("쓰기 지연", recent("wl"), "", ms_sql("@"))],
+            ("RDS CPU", recent("cpu"), f"@ >= {RDS_CPU_WARN}", "CONCAT(FORMAT(@, 0), '%')", SHARED_IDLE),
+            ("연결", recent("conn"), f"@ >= {round(RDS_MAX_CONNECTIONS * RDS_CONN_WARN)}", f"CONCAT(FORMAT(@, 0), ' / {RDS_MAX_CONNECTIONS}')", SHARED_IDLE),
+            ("쓰기 지연", recent("wl"), "", ms_sql("@"), SHARED_IDLE)],
          f"{RDS}(모든 테넌트 공용), CloudWatch 1분 — 값 = 범위 끝 6분 안 최대. CPU ≥ {RDS_CPU_WARN}%(Console) · 연결 ≥ "
          f"{round(RDS_MAX_CONNECTIONS * RDS_CONN_WARN)}(max_connections {RDS_MAX_CONNECTIONS} 의 {pct(RDS_CONN_WARN)}, F2 RDS 칸 주의). 쓰기 지연은 숫자만"),
         ("앱 오류 · 재시작", {
@@ -248,7 +275,7 @@ def layers():
             "oom": sql_input(f"sum(max_over_time({OOM_SEL}[$__range])) or on() vector(0)"),
             "rdy": sql_input(f'count(sum by (pod) (increase(prober_probe_total{{{NS},{API_POD},probe_type="Readiness",result="failed"}}'
                              "[$__range])) > 0) or on() vector(0)")}, [
-            ("5xx 비율", val("e5"), f"@ >= {ERR_WARN}", pct_sql("@", 1)),
+            ("5xx 비율", val("e5"), f"@ >= {ERR_WARN}", pct_sql("@", 1), RATIO_IDLE),
             ("재시작", val("rst"), "@ >= 1", num("@")),
             ("OOMKilled", val("oom"), "@ >= 1", num("@")),
             ("Readiness 실패", val("rdy"), "@ >= 1", num("@"))],
@@ -271,7 +298,7 @@ def layer_sql(defs):
             return s
 
         inputs.update({names[n]: q for n, q in ins.items()})
-        renamed.append([(own(value), own(over)) for _, value, over, _ in items])
+        renamed.append([(own(value), own(over)) for _, value, over, *_ in items])
     targets = [dict(q) for q in inputs.values()]  # 패널마다 새 쿼리 — dashboard() 가 refId 를 쿼리에 적는다(판정 칸 · 가장 의심되는 곳이 같은 정의)
     ref = dict(zip(inputs, sql_refs(*targets)))
     xs, es, ss = ["(SELECT COUNT(*) FROM {alive}) AS alive"], [], []
@@ -296,18 +323,29 @@ def score(k):
 def verdict(layer):
     name, _, items, desc = layer
     targets, ref, from_ = layer_sql([layer])
-    out = [f"CASE WHEN alive = 0 THEN NULL WHEN none0 = 1 THEN -1 ELSE {score(0)} END AS lv"]
-    for i, (_, _, over, text) in enumerate(items, 1):
+    out = [f"CASE WHEN alive = 0 THEN {NO_VERDICT} WHEN none0 = 1 THEN -1 ELSE {score(0)} END AS lv"]
+    for i, (_, _, over, text, *idle) in enumerate(items, 1):
         x = f"x0_{i}"
         for n in layer[1]:  # 글자 식 안 재료 이름도 계층 이름으로(layer_sql 과 같다)
             text = text.replace(f"{{{n}}}", f"{{{n if n == 'end' else 'l0_' + n}}}")
-        out.append(f"CASE WHEN alive = 0 THEN '{TILE_EMPTY}' ELSE COALESCE({text.replace('@', x)}, '{TILE_EMPTY}') END AS v{i}")
+        idle = idle[0] if idle else text.replace("@", "0")  # 범위에 이벤트가 없을 때 — 횟수 · 개수는 0
+        out.append(f"CASE WHEN alive = 0 THEN {idle} ELSE COALESCE({text.replace('@', x)}, '{TILE_EMPTY}') END AS v{i}")
         mark = f"CASE WHEN e0_{i} = 1 THEN {score(0)} ELSE 0 END" if over else str(NUMBER_ONLY)
-        out.append(f"CASE WHEN alive = 0 OR {x} IS NULL THEN NULL ELSE {mark} END AS m{i}")
+        out.append(f"CASE WHEN alive = 0 THEN {NUMBER_ONLY} WHEN {x} IS NULL THEN NULL ELSE {mark} END AS m{i}")  # 이벤트 없음 = 회색 글자
     q = f"SELECT {', '.join(out)} {from_}".format(**ref)
     return verdict_cell(name, f"{name} — 판정 = 아래 기준을 넘은 항목 1개 의심 · 2개 이상 원인, 넘은 값은 판정 색. {desc}. 값은 범위 안 마지막 값"
-                        "(관제 — 지금). 이벤트 밖이면 '–', 이벤트는 있는데 항목이 모두 비면 '수집 없음'", 4, targets + [sql(q)],
-                        [n for n, *_ in items])
+                        "(관제 — 지금). 범위에 고른 이벤트가 없으면 '판정 없음'(회색 — 횟수 · 개수 0, 지연 · 비율 '요청 없음 –', 공용 '–'), "
+                        "이벤트는 있는데 항목이 모두 비면 '수집 없음'", 4, targets + [sql(q)], [n for n, *_ in items])
+
+
+def nowrap(text):
+    """줄이 바뀌지 않는 글자 — 낱말 잇기(U+2060) · 줄바꿈 없는 공백(U+00A0). 한글은 음절 사이에서도 줄이 바뀐다"""
+    return "⁠".join(text.replace(" ", " "))
+
+
+# 가장 의심되는 곳 — 범위에 이벤트가 없을 때 큰 글자 · 부제(SQL 글자, '' = 작은따옴표). 큰 글자(24px)는 칸 폭에 한 줄로 들지 않아 부제(두 줄)에 —
+# 뒤 절은 한 덩어리로 묶어 ' · ' 뒤에서 줄이 바뀐다
+NO_EVENT = (TILE_EMPTY, ("이 구간에 이벤트 없음 · " + nowrap("위 '이벤트 전체'로 이동")).replace("'", "''"))
 
 
 def suspect(defs):
@@ -321,12 +359,13 @@ def suspect(defs):
           "ELSE 0 END")  # SQL 식은 GREATEST 를 허용하지 않는다 — 판정 값은 0 · 1 · 2 뿐
     scores = ", ".join(f"{score(k)} AS sc{k}, n{k}" for k in ks)
     q = (f"SELECT CASE WHEN alive = 0 THEN NULL ELSE mx END AS Value, "
-         f"CASE WHEN alive = 0 THEN '{TILE_EMPTY}' WHEN mx = 0 THEN '없음' {top} END AS top, "
-         f"CASE WHEN alive = 0 THEN '{EMPTY}' WHEN mx = 0 THEN '{len(defs)}계층 모두 정상' {sub} END AS sub "
+         f"CASE WHEN alive = 0 THEN '{NO_EVENT[0]}' WHEN mx = 0 THEN '없음' {top} END AS top, "
+         f"CASE WHEN alive = 0 THEN '{NO_EVENT[1]}' WHEN mx = 0 THEN '{len(defs)}계층 모두 정상' {sub} END AS sub "
          f"FROM (SELECT alive, {', '.join(f'sc{k}, n{k}' for k in ks)}, {mx} AS mx FROM (SELECT alive, {scores} {from_}) t) u"
          ).format(**ref)
     return outline_tile("가장 의심되는 곳", "② 계층 판정 칸과 같은 식 — 판정 값(정상 0 · 의심 1 · 원인 2)이 가장 큰 계층, 같으면 ② 순서가 앞인 "
-                        "계층. 모두 정상이면 '없음'(초록), 이벤트 밖이면 '–'. 부제 = 그 계층에서 기준을 넘은 항목 수", 4, targets + [sql(q)])
+                        "계층. 모두 정상이면 '없음'(초록), 범위에 고른 이벤트가 없으면 '–' · '이 구간에 이벤트 없음'(회색 — 위 링크 '이벤트 전체'로). "
+                        "부제 = 그 계층에서 기준을 넘은 항목 수", 4, targets + [sql(q)])
 
 
 # ---------- ② 계층별 그래프 줄 ----------
@@ -349,7 +388,7 @@ def app_saturation():
                          series("Tomcat 평균", YELLOW, fill=0), series("Tomcat · 가장 높은 Pod", YELLOW, dashed=True, fill=0)])
     pods = timeseries("Ready Pod · KEDA 목표 · KEDA 최대", "KEDA 목표가 KEDA 최대(빨간 점선)를 넘어 계속 오르면 더 늘리고 싶은데 막힌 것 — "
                       "Ready Pod 가 최대에 붙어 있으면 ② 확장 막힘 · 앱 Pod 포화를 같이 본다", 12, [
-                          prom(HPA_DESIRED, "KEDA 목표"), prom(API_READY, "Ready Pod"), prom(HPA_MAX, "KEDA 최대")],
+                          prom(or0(HPA_DESIRED), "KEDA 목표"), prom(or0(API_READY), "Ready Pod"), prom(or0(HPA_MAX), "KEDA 최대")],
                       count=True, step=True, no_value=EMPTY, overrides=[
                           ref_line("KEDA 목표"), series("Ready Pod", GREEN, fill=20), ref_line("KEDA 최대", RED)])
     return row("앱 Pod 포화", [line(8, sat, pods)])
@@ -360,17 +399,17 @@ def scale_blocked():
                      "가능(클러스터 전체, 이 이벤트가 있을 때만) — 차면 다음 Pod 는 새 노드를 기다린다. 점선 = 주의 "
                      f"{pct(APP_POOL_REQ_WARN)} · 위험 {pct(APP_POOL_REQ_DANGER)}(F2 자원 한계와 같다). Pending Pod = 이 이벤트 api Pod(오른쪽 축). "
                      "Requests 가 오르는데 Pending 이 오래 남으면 노드가 늦다", 12, [
-                         prom(in_event(APP_POOL_REQ), "app 풀 CPU Requests"), prom(f"{API_PENDING} or on() {present()}", "Pending Pod")],
+                         prom(in_event(APP_POOL_REQ), "app 풀 CPU Requests"), prom(f"{API_PENDING} or on() {present()} or on() {OUT}", "Pending Pod")],
                      unit="percentunit", minmax=(0, None), no_value=EMPTY, overrides=[
                          series("app 풀 CPU Requests", PURPLE, fill=20, thresholds=APP_POOL_REQ_STEPS, threshold_lines=True),
                          series("Pending Pod", ORANGE, fill=0, right=True, unit="none", count=True)])
 
     def claims(metric):
-        return prom(in_event(f'round(sum(increase(karpenter_{metric}_total{{nodepool="app"}}[$__range])))'), instant=True)
+        return prom(or0(in_event(f'round(sum(increase(karpenter_{metric}_total{{nodepool="app"}}[$__range])))')), instant=True)
 
     nodeclaim = bar_buckets("NodeClaim 생성 · 종료 · 정리", "범위 안 app 풀 NodeClaim 수(클러스터 전체, 이 이벤트가 있을 때만) — 생성 = Karpenter 가 "
                             "띄운 노드, 종료 = 끝난 노드, 정리(disrupted) = 비어서 · 덜 써서 정리한 노드. Pod 최대를 늘리면 Requests 가 더 올라 노드가 더 "
-                            "필요해진다. Karpenter 지표 수집(10-29) 전 이벤트는 비어 있다", 12, [
+                            "필요해진다. Karpenter 지표 수집(10-29) 전 이벤트는 비어 있다. 범위에 고른 이벤트가 없으면 0", 12, [
                                 {**claims("nodeclaims_created"), "legendFormat": "생성"},
                                 {**claims("nodeclaims_terminated"), "legendFormat": "종료"},
                                 {**claims("nodeclaims_disrupted"), "legendFormat": "정리"}],
@@ -384,17 +423,22 @@ def alb_front():
     five = timeseries("대상 5xx · ELB 5xx", "/분, CloudWatch 1분. 대상 5xx = 앱이 낸 5xx(이 테넌트 발급 대상 그룹 — 이름에 이벤트 id 가 없어 테넌트 "
                       "토큰 + 시간 범위, 같은 테넌트 이벤트가 겹치면 섞임) → 원인은 앱 쪽(앱 Pod 포화 · 앱 오류 줄). ELB 5xx = ALB 가 직접 만든 것"
                       "(대상 없음 · 시간 초과, ALB 전체) → Pod 가 Ready 에서 빠졌거나 응답이 늦다. 이벤트 중 둘 다 없는 분은 회색 0 선(CloudWatch 는 0 인 "
-                      f"분에 점을 주지 않는다) — 범위 끝 {CW_LAG // 60}분은 아직 안 들어왔을 수 있어 긋지 않는다", 12,
-                      cw_zero_line([("대상 5xx/분", t5), ("ELB 5xx/분", e5)], "5xx 없음", ["대상 5xx/분", "ELB 5xx/분"], present()),
+                      f"분에 점을 주지 않는다) — 범위 끝 {CW_LAG // 60}분은 아직 안 들어왔을 수 있어 긋지 않는다. 범위에 고른 이벤트가 없으면 범위 전체에 0 선", 12,
+                      cw_zero_line([("대상 5xx/분", t5), ("ELB 5xx/분", e5)], "5xx 없음", ["대상 5xx/분", "ELB 5xx/분"], f"{present()} or on() {OUT}"),
                       count=True, no_value=EMPTY, transformations=drop_empty_series(), overrides=[
                           series("대상 5xx/분", ORANGE, fill=30), series("ELB 5xx/분", RED, fill=0), series("5xx 없음", GRAY, fill=0)])
 
     shade_ok, shade_bad = steps("dark-red", (1, "dark-green")), steps("dark-green", (1, "dark-red"))
     empty_bg = {"type": "special", "options": {"match": "null+nan", "result": {"text": TILE_EMPTY, "color": EMPTY_BG, "index": 0}}}  # 요약 칸과 같은 빈 칸
+    inputs = [*hosts(hide=True).values(), prom(ALIVE, instant=True, table=True, hide=True)]  # 재료(숨김) — 범위에 이벤트 앱이 없으면 ALIVE 0행
+    *hs, alive = sql_refs(*inputs)
+    last_points = ", ".join(f"CASE WHEN (SELECT COUNT(*) FROM {alive}) = 0 THEN {IDLE_CELL} ELSE (SELECT __value__ FROM {r} WHERE "
+                            f"__value__ IS NOT NULL ORDER BY time DESC LIMIT 1) END AS `{q['label']}`" for r, q in zip(hs, inputs))
     cells = stat("", "이 테넌트 발급 대상 그룹의 정상 · unhealthy 대상 수(CloudWatch 1분, 범위 안 마지막 값 — ② ALB 판정 칸과 같은 쿼리 · 같은 값). "
                  "정상 0 이면 빨강, unhealthy 1 이상이면 빨강 — Pod readiness gate 로 정상 대상 ≈ Ready Pod. unhealthy 는 readiness 실패 · "
-                 "기동 중에 늘어난다", 12, list(hosts().values()),
-                 thresholds=shade_ok, no_value=TILE_EMPTY, color_mode="background_solid", mappings=[empty_bg],
+                 "기동 중에 늘어난다. 범위에 고른 이벤트가 없으면 0(회색)", 12, inputs + [sql(f"SELECT {last_points}")],
+                 thresholds=shade_ok, no_value=TILE_EMPTY, color_mode="background_solid",
+                 mappings=[empty_bg] + value_map((IDLE_CELL, "0", EMPTY_BG)),
                  overrides=[by_name("unhealthy 대상", ("thresholds", shade_bad))], transparent=True, text_size=(12, TILE_TEXT[1]))
     return row("ALB · 앞단", [line(8, five, cells)])
 
@@ -410,16 +454,17 @@ def redis_layer():
                            series(f"메모리 · 기준 {pct(REDIS_MEM_WARN)}", "#73BFB8", fill=0, thresholds=steps(GREEN, (REDIS_MEM_WARN, YELLOW)),
                                   threshold_lines=True)])
     ops = timeseries("Redis 명령 · 평균 지연", "처리한 명령/s(왼쪽)와 명령당 평균 처리 시간(오른쪽 축, duration ÷ count — exporter 는 백분위수가 없다)",
-                     12, [prom(f"sum(rate(redis_commands_processed_total{{{EV}}}[$__rate_interval]))", "명령/s"),
+                     12, [prom(or0(f"sum(rate(redis_commands_processed_total{{{EV}}}[$__rate_interval]))"), "명령/s"),
                           prom(f"sum(rate(redis_commands_duration_seconds_total{{{EV}}}[$__rate_interval])) / "
                                f"sum(rate(redis_commands_total{{{EV}}}[$__rate_interval]))", "평균 지연")],
                      unit="ops", minmax=(0, None), no_value=EMPTY, overrides=[
                          series("명령/s", "#5794F2", fill=30), series("평균 지연", ORANGE, fill=0, right=True, unit="s")])
-    errors = strip("범위 안 OOM 명령(메모리 부족으로 거절된 쓰기) · 거부된 연결 합 — 1 이상이면 빨강. err=ERR 는 exporter 자체 명령 오류라 뺐다", 12, [
-                       prom(f'round(sum(increase(redis_errors_total{{{EV},err=~"OOM.*"}}[$__range]))) '
-                            f"or on() (0 * max(last_over_time(redis_up{{{EV}}}[$__range])))", "OOM", instant=True),  # OOM 시리즈는 생길 때만
-                       prom(f"round(sum(increase(redis_rejected_connections_total{{{EV}}}[$__range])))", "거부", instant=True)],
-                   thresholds=ANY_RED, empty=EMPTY)
+    errors = strip("범위 안 OOM 명령(메모리 부족으로 거절된 쓰기) · 거부된 연결 합 — 1 이상이면 빨강. err=ERR 는 exporter 자체 명령 오류라 뺐다. 범위에 고른 "
+                   "이벤트가 없으면 회색 0", 12, [
+                       prom(or_idle(f'round(sum(increase(redis_errors_total{{{EV},err=~"OOM.*"}}[$__range]))) '
+                                    f"or on() (0 * max(last_over_time(redis_up{{{EV}}}[$__range])))"), "OOM", instant=True),  # OOM 시리즈는 생길 때만
+                       prom(or_idle(f"round(sum(increase(redis_rejected_connections_total{{{EV}}}[$__range])))"), "거부", instant=True)],
+                   thresholds=ANY_RED, empty=EMPTY, mappings=value_map((IDLE_CELL, "0", EMPTY_TEXT)))  # 범위에 이벤트가 없으면 회색 0
     return row("Redis", [line(8, usage, stack(12, (6, ops), (2, errors)))], collapsed=True)
 
 
@@ -446,18 +491,20 @@ def app_errors():
         return prom(api_name(f"sum by (uri) (rate(http_server_requests_seconds_count{{{sel}}}[$__rate_interval]))"), f"{{{{api}}}} {cls}")
 
     errs = f'http_server_requests_seconds_count{{{EV},uri!~"{EXCL}",status=~"4..|5.."}}'
-    none = f'(label_replace({present()}, "api", "4xx · 5xx 없음", "", "") unless on() sum(rate({errs}[$__rate_interval])))'
+    none = (f'(label_replace({present()}, "api", "4xx · 5xx 없음", "", "") unless on() sum(rate({errs}[$__rate_interval]))) '
+            f'or on() label_replace({OUT}, "api", "4xx · 5xx 없음", "", "")')  # 범위에 고른 이벤트가 없어도 0 선
     codes = timeseries("API별 5xx · 4xx", "API(uri)별 5xx · 4xx 응답/s(health · actuator 제외). 5xx = 앱 오류, 4xx = 401 · 403(세션 · 토큰) · "
-                       "409(시작 전 · 종료 · 이미 발급) 같은 정상 거절이 대부분 — 갑자기 늘면 세션 저장소(Redis)를 본다. 한 건도 없으면 회색 0 선", 12, [
+                       "409(시작 전 · 종료 · 이미 발급) 같은 정상 거절이 대부분 — 갑자기 늘면 세션 저장소(Redis)를 본다. 한 건도 없으면(범위에 이벤트가 없어도) "
+                       "회색 0 선", 12, [
                            by_api("5xx"), by_api("4xx"), prom(none, "{{api}}")],
                        unit="reqps", minmax=(0, None), no_value=EMPTY, overrides=[series("4xx · 5xx 없음", GRAY, fill=0)])
     restarts = timeseries("재시작 · OOMKilled · Readiness 실패", "1분마다 — api · redis 컨테이너 재시작 수, 마지막 종료 이유가 OOMKilled 인 컨테이너 수, "
                           "Readiness probe 가 실패한 횟수(kubelet, api Pod). Readiness 가 실패하면 ALB 대상에서 빠져 ELB 5xx 가 날 수 있다. "
                           "Readiness 실패는 기동 뒤 실패만(웜업 중 실패는 세지 않음)", 12, [
-                              prom(f"round(sum(increase({RESTARTS_SEL}[$__interval]))) or on() {present()}", "재시작", interval="1m"),
-                              prom(f"sum({OOM_SEL}) or on() {present()}", "OOMKilled", interval="1m"),
+                              prom(f"round(sum(increase({RESTARTS_SEL}[$__interval]))) or on() {present()} or on() {OUT}", "재시작", interval="1m"),
+                              prom(f"sum({OOM_SEL}) or on() {present()} or on() {OUT}", "OOMKilled", interval="1m"),
                               prom(f'round(sum(increase(prober_probe_total{{{NS},{API_POD},probe_type="Readiness",result="failed"}}'
-                                   f"[$__interval]))) or on() {present()}", "Readiness 실패", interval="1m")],
+                                   f"[$__interval]))) or on() {present()} or on() {OUT}", "Readiness 실패", interval="1m")],
                           count=True, no_value=EMPTY, overrides=[series("재시작", RED), series("OOMKilled", ORANGE),
                                                                  series("Readiness 실패", YELLOW)])
     return row("앱 오류 · 재시작", [line(8, codes, restarts)], collapsed=True)
@@ -473,7 +520,7 @@ def build():
         links=[link("tetra-event-infra", "Tetra / 이벤트 인프라", "var-tenant=${tenant}&var-event=${event}"),
                link("tetra-event-graph", "Tetra / 이벤트 그래프 상세", "var-tenant=${tenant}&var-event=${event}"),
                link(UID, "이벤트 전체", "var-tenant=${tenant}&var-event=${event}&from=${ev_from}&to=${ev_to}", keep_time=False,
-                    tooltip="이 이벤트 데이터 구간(앞뒤 5분)으로"),
+                    tooltip="이 이벤트 데이터 구간(앞뒤 5분, 진행 중이면 지금까지)으로"),
                link(UID, "장애 구간", "var-tenant=${tenant}&var-event=${event}&from=${inc_from}&to=${inc_to}", keep_time=False,
                     tooltip="앱 5xx ≥ 2% 또는 발급 p95 ≥ 2초인 첫 시각 ~ 마지막 시각(앞뒤 5분), 없으면 이벤트 전체")],
         tags=["tetra", "event"], time_from="now-15m", refresh="10s", variables=INFRA_VARIABLES,
