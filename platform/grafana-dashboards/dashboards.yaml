@@ -6,7 +6,11 @@
 #   url · version · license · sha256   ref 는 필수 (sha256 = source 파일 그대로의 해시)
 #   uid     대시보드 uid — 링크 · 경보는 이것으로 건다(폴더 uid 는 Grafana 가 뜰 때마다 바뀐다). 원본과 다르면 바꿔 쓴다
 #   vars    <변수 이름>: {<필드>: <값>} — 원본에 있는 변수의 필드를 덮어쓴다. 값은 JSON (한 줄)
-# 생성 규칙: id 가 있으면 null. ref 는 uid · vars(templating) · datasource 밖을 바꾸면 --check 가 실패한다
+#   add_vars  <변수 이름>: {"before": <원본 변수 이름 · 없으면 끝>, "var": {<변수 정의 — name 은 빼고>}} — 원본에 없는 변수를 넣는다
+#   datasources  {<원본 데이터 소스 uid 또는 이름>: <우리 uid>} — 가져오기 입력(${DS_*}) · 작성자 환경 uid 를 우리 uid 로 (JSON 한 줄)
+#   refresh  자동 새로고침 덮어쓰기("" 이면 끔). CloudWatch 를 쓰는 ref 는 꺼져 있어야 한다(새로고침마다 요금) — 원본이 켜져 있으면 넣는다
+# 생성 규칙: id 가 있으면 null. ref 는 uid · vars · add_vars(templating) · datasource · refresh 밖을 바꾸면 --check 가 실패한다
+#   ref 의 데이터 소스는 우리 uid · 변수($…) · Grafana 내장만 — ${DS_*} · 작성자 uid 가 남으면 실패
 # 이 파일은 YAML 의 좁은 부분만 쓴다(블록 매핑 · 목록 · 한 줄 값 · # 주석) — 생성 스크립트가 표준 라이브러리만으로 읽는다
 dashboards:
   # 참고/Kubernetes — dotdc/grafana-dashboards-kubernetes 네 개 모두 v3.0.8 태그 파일
@@ -79,6 +83,174 @@ dashboards:
     license: Apache-2.0
     sha256: 71e126dd069f62c64b5d6a03b83a19eea9803372289635b8c4f6a00bc25908d0
     uid: fdusq1f2alerke
+
+  # ---- C-2 · C-3 (11-02) — 참고 대시보드 나머지: Argo CD · JVM·Spring · Redis · AWS ----
+  # Argo CD — 설치한 버전(차트 10.10.1 = v3.5.4)의 저장소 예시 대시보드. 데이터 소스는 $datasource 변수(현재 값 uid prometheus)라 바꿀 것 없음.
+  #   application-controller 지표만 수집 — server · repo-server · applicationset 패널은 비어 있다(원본 그대로)
+  - name: argocd
+    kind: ref
+    folder: 참고/오토스케일·GitOps
+    source: sources/argocd.json
+    url: https://raw.githubusercontent.com/argoproj/argo-cd/v3.5.4/examples/dashboard.json
+    version: v3.5.4
+    license: Apache-2.0
+    sha256: d25cc5a9f7d1c7409ed55b5d615a5b39775bc6e07389a00b69a9cb78c1e8bbd6
+    uid: LCAgc9rWz
+
+  # 참고/JVM·Spring — issuance-api 에는 application 태그가 없다(10-29 결정) → application 변수는 숨긴 상수 "" (라벨 없는 시계열과 맞는다).
+  #   이벤트는 event 변수(라벨 event_id, Tetra 대시보드와 같은 이름)로 고르고 instance(Pod) 목록을 그 이벤트로 좁힌다 — 패널 쿼리는 원본 그대로
+  - name: jvm-micrometer
+    kind: ref
+    folder: 참고/JVM·Spring
+    source: sources/jvm-micrometer.json
+    url: https://grafana.com/api/dashboards/4701/revisions/10/download
+    version: rev 10 # grafana.com 4701 최신
+    license: 표기 없음 # 내부 전용이라 넣는다(10-29)
+    sha256: c8ed623c921cda086a8446c06f333e8ec19072a4f209a5b6a06dcb186140ae73
+    uid: jvm-micrometer # 원본에 uid 가 없다
+    datasources: {"${DS_PROMETHEUS}": "prometheus"}
+    vars:
+      application: {"type": "constant", "query": "", "hide": 2, "current": {"text": "", "value": ""}}
+      instance: {"query": "label_values(jvm_memory_used_bytes{application=\"$application\", event_id=\"$event\"}, instance)"}
+    add_vars:
+      event: {"before": "instance", "var": {"type": "query", "label": "Event", "datasource": {"type": "prometheus", "uid": "prometheus"}, "query": "label_values(jvm_memory_used_bytes{application=\"$application\"}, event_id)", "refresh": 2, "sort": 4, "regex": "", "includeAll": false, "multi": false, "hide": 0, "current": {}, "options": []}}
+  - name: spring-boot-3
+    kind: ref
+    folder: 참고/JVM·Spring
+    source: sources/spring-boot-3.json
+    url: https://grafana.com/api/dashboards/19004/revisions/1/download
+    version: rev 1 # grafana.com 19004 최신
+    license: 표기 없음 # 내부 전용이라 넣는다(10-29)
+    sha256: 7434355e09ce2c9e911d9e63b7cf7f992e000ba50a31bad225b721e5b2588eba
+    uid: spring_boot_21
+    datasources: {"${DS_PROMETHEUS}": "prometheus", "W0lFOlOVk": "prometheus"} # W0lFOlOVk = 작성자 환경 uid (12곳)
+    vars:
+      application: {"type": "constant", "query": "", "hide": 2, "current": {"text": "", "value": ""}}
+      instance: {"definition": "label_values(jvm_info{application=\"$application\", namespace=\"$Namespace\", event_id=\"$event\"},instance)", "query": {"query": "label_values(jvm_info{application=\"$application\", namespace=\"$Namespace\", event_id=\"$event\"},instance)", "refId": "PrometheusVariableQueryEditor-VariableQuery"}}
+    add_vars:
+      event: {"before": "instance", "var": {"type": "query", "label": "Event", "datasource": {"type": "prometheus", "uid": "prometheus"}, "definition": "label_values(jvm_info{application=\"$application\", namespace=\"$Namespace\"},event_id)", "query": {"query": "label_values(jvm_info{application=\"$application\", namespace=\"$Namespace\"},event_id)", "refId": "PrometheusVariableQueryEditor-VariableQuery"}, "refresh": 2, "sort": 4, "regex": "", "includeAll": false, "multi": false, "hide": 0, "current": {}, "options": []}}
+
+  # 참고/Redis — redis_exporter 공식. event_id 라벨은 새 이벤트에만 있어(옛 redis-4~7 없음) All = .* 로 라벨 없는 것까지
+  - name: redis-exporter
+    kind: ref
+    folder: 참고/Redis
+    source: sources/redis-exporter.json
+    url: https://grafana.com/api/dashboards/763/revisions/6/download
+    version: rev 6 # grafana.com 763 최신
+    license: MIT
+    sha256: a53873fb31e37134fdbdff1fa54b992bf7a33671fd1b0119557398dbb73d030f
+    uid: e008bc3f-81a2-40f9-baf2-a33fd8dec7ec
+    datasources: {"${DS_PROM}": "prometheus"}
+    vars:
+      instance: {"definition": "label_values(redis_up{namespace=~\"$namespace\", event_id=~\"$event\"}, instance)", "query": "label_values(redis_up{namespace=~\"$namespace\", event_id=~\"$event\"}, instance)"}
+    add_vars:
+      event: {"before": "instance", "var": {"type": "query", "label": "Event", "datasource": {"type": "prometheus", "uid": "prometheus"}, "definition": "label_values(redis_up{namespace=~\"$namespace\"}, event_id)", "query": "label_values(redis_up{namespace=~\"$namespace\"}, event_id)", "refresh": 2, "sort": 4, "regex": "", "includeAll": true, "allValue": ".*", "multi": false, "hide": 0, "current": {}, "options": []}}
+
+  # 참고/AWS — CloudWatch. 데이터 소스는 원본의 datasource 변수(종류 cloudwatch) 현재 값을 우리 uid 로. 원본 9개 모두 자동 새로고침이 꺼져 있다
+  #   Grafana 역할은 CloudWatchReadOnlyAccess 만 — regions() 는 고정 목록으로 대신 나온다. ec2_instance_attribute() · resource_arns() 변수는 쓰는 곳 없음
+  #   Grafana v13.2.3 소스에 들어 있는 CloudWatch 데이터 소스 대시보드 다섯 개 (public/app/plugins/datasource/cloudwatch/dashboards/)
+  - name: cloudwatch-ec2
+    kind: ref
+    folder: 참고/AWS
+    source: sources/cloudwatch-ec2.json
+    url: https://raw.githubusercontent.com/grafana/grafana/v13.2.3/public/app/plugins/datasource/cloudwatch/dashboards/ec2.json
+    version: v13.2.3
+    license: AGPL-3.0
+    sha256: 948e7b7ac234575305fd0ffc55b321edacb00c3b27881b9f4d494a64373c6032
+    uid: tmsOtSxZk
+    vars:
+      datasource: {"current": {"text": "CloudWatch ap-northeast-2", "value": "cloudwatch-seoul"}}
+  - name: cloudwatch-ebs
+    kind: ref
+    folder: 참고/AWS
+    source: sources/cloudwatch-ebs.json
+    url: https://raw.githubusercontent.com/grafana/grafana/v13.2.3/public/app/plugins/datasource/cloudwatch/dashboards/EBS.json
+    version: v13.2.3
+    license: AGPL-3.0
+    sha256: 768da8960466292d81dd7101a883d1ffe248146d8460364ee50520029b4c3b74
+    uid: MP7gaHbZz
+    vars:
+      datasource: {"current": {"text": "CloudWatch ap-northeast-2", "value": "cloudwatch-seoul"}}
+  - name: cloudwatch-lambda
+    kind: ref
+    folder: 참고/AWS
+    source: sources/cloudwatch-lambda.json
+    url: https://raw.githubusercontent.com/grafana/grafana/v13.2.3/public/app/plugins/datasource/cloudwatch/dashboards/Lambda.json
+    version: v13.2.3
+    license: AGPL-3.0
+    sha256: a8e169c04e7009e1647415ef1a5ef78e97addab4eaeb01dd5cbcb437b95b8de7
+    uid: iUna6IxZz
+    vars:
+      datasource: {"current": {"text": "CloudWatch ap-northeast-2", "value": "cloudwatch-seoul"}}
+  - name: cloudwatch-logs
+    kind: ref
+    folder: 참고/AWS
+    source: sources/cloudwatch-logs.json
+    url: https://raw.githubusercontent.com/grafana/grafana/v13.2.3/public/app/plugins/datasource/cloudwatch/dashboards/Logs.json
+    version: v13.2.3
+    license: AGPL-3.0
+    sha256: eeb050b6b06baac627e3706b72e8baa57a7a2b62b8b817a414fb28579d3f2689
+    uid: 5lKoAHxZz
+    vars:
+      datasource: {"current": {"text": "CloudWatch ap-northeast-2", "value": "cloudwatch-seoul"}}
+  - name: cloudwatch-rds
+    kind: ref
+    folder: 참고/AWS
+    source: sources/cloudwatch-rds.json
+    url: https://raw.githubusercontent.com/grafana/grafana/v13.2.3/public/app/plugins/datasource/cloudwatch/dashboards/RDS.json
+    version: v13.2.3
+    license: AGPL-3.0
+    sha256: 85eb091be55c7651bda3143090060cd8e576c4b8541651317c9f6045e9f4f249
+    uid: HdeaRHxWz
+    vars:
+      datasource: {"current": {"text": "CloudWatch ap-northeast-2", "value": "cloudwatch-seoul"}}
+  #   monitoringartist/grafana-aws-cloudwatch-dashboards — grafana.com 최신 rev (GitHub 87932ca 와 같다, gnetId 만 다름)
+  - name: aws-cloudfront
+    kind: ref
+    folder: 참고/AWS
+    source: sources/aws-cloudfront.json
+    url: https://grafana.com/api/dashboards/674/revisions/7/download
+    version: rev 7 # grafana.com 674
+    license: GPL-3.0
+    sha256: aa03ea4cc5dd07fce1542cb0f1e27add438cba65e8f18060bbb71609ea1b03ba
+    uid: raJpZGCMk
+    vars: # CloudFront 지표는 us-east-1 에만 있다
+      datasource: {"current": {"text": "CloudWatch us-east-1", "value": "cloudwatch-use1"}}
+  - name: aws-alb
+    kind: ref
+    folder: 참고/AWS
+    source: sources/aws-alb.json
+    url: https://grafana.com/api/dashboards/650/revisions/9/download
+    version: rev 9 # grafana.com 650
+    license: GPL-3.0
+    sha256: ac5137771d2a24d00e8cef595bb8139d7bcc11eb8e616a38c5591ebd0cb0d923
+    uid: bt8qGKJZz
+    vars: # 첫 화면 = 발급 ALB (원본은 이름순 첫 값 — console ALB). SQS · Step Functions 는 원본대로 이름순 첫 값
+      datasource: {"current": {"text": "CloudWatch ap-northeast-2", "value": "cloudwatch-seoul"}}
+      loadbalancername: {"current": {"text": "app/tetra-dev-issuance-alb/4533c28a8dac4993", "value": "app/tetra-dev-issuance-alb/4533c28a8dac4993"}}
+  - name: aws-sqs
+    kind: ref
+    folder: 참고/AWS
+    source: sources/aws-sqs.json
+    url: https://grafana.com/api/dashboards/584/revisions/6/download
+    version: rev 6 # grafana.com 584
+    license: GPL-3.0
+    sha256: fe1c67607d20e0e9b989d358bd9fb6d117c46503ec95816580cf4749acf3bf2c
+    uid: AWSSQS000
+    vars:
+      datasource: {"current": {"text": "CloudWatch ap-northeast-2", "value": "cloudwatch-seoul"}}
+  - name: aws-step-functions
+    kind: ref
+    folder: 참고/AWS
+    source: sources/aws-step-functions.json
+    url: https://grafana.com/api/dashboards/11099/revisions/6/download
+    version: rev 6 # grafana.com 11099
+    license: GPL-3.0
+    sha256: 5292e2e882472e912f28aa15d246278d849d468665efbf90901b020517b420c7
+    uid: AWSStepFn
+    vars:
+      datasource: {"current": {"text": "CloudWatch ap-northeast-2", "value": "cloudwatch-seoul"}}
+  # ---- C-2 · C-3 끝 ----
 
   # Tetra — 자체 대시보드. JSON 은 python3 platform/grafana-dashboards/tetra/build.py 가 만든다(uid 는 dash_*.py 와 같게)
   - name: platform

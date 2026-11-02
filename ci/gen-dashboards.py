@@ -3,9 +3,11 @@
 #   python3 ci/gen-dashboards.py          manifests/ 를 다시 만든다 (목록에 없는 manifests/*.yaml 은 지운다)
 #   python3 ci/gen-dashboards.py --check  아무것도 쓰지 않고 검사만 (CI dashboards:check)
 #     원본 sha256 · 다시 만든 결과 = 커밋된 manifests/ · ref 는 원본 대비 허용 필드 밖 변경 없음(패널 그대로)
+#     ref 데이터 소스는 우리 uid · 변수 · 내장만(가져오기 입력 ${DS_*} · 작성자 uid 가 남으면 실패) · CloudWatch 를 쓰면 자동 새로고침 꺼짐
 #     ConfigMap 크기 상한 · name · uid 중복 · 목록 형식
-# 생성 규칙: id 가 있으면 null, uid 는 목록 값(tetra 는 덮어쓰지 않고 같은지만), vars 는 원본 변수의 필드를 덮어쓴다.
-#   ref 가 바꿔도 되는 곳은 id · uid · templating · datasource 뿐. tetra 원본(tetra/json/)은 tetra/build.py 가 만들고 검사한다
+# 생성 규칙: id 가 있으면 null, uid 는 목록 값(tetra 는 덮어쓰지 않고 같은지만), datasources 는 원본 데이터 소스 uid(이름)를 우리 uid 로,
+#   vars 는 원본 변수의 필드를 덮어쓰고, add_vars 는 원본에 없는 변수를 넣고, refresh 는 자동 새로고침 값을 덮어쓴다.
+#   ref 가 바꿔도 되는 곳은 id · uid · templating · datasource (+ 목록에 refresh 가 있으면 refresh) 뿐. tetra 원본(tetra/json/)은 tetra/build.py 가 만들고 검사한다
 # 표준 라이브러리만 쓴다 — 목록은 YAML 의 좁은 부분만 읽는다(parse_list). 시각 · 난수를 쓰지 않는다: 같은 입력이면 같은 출력
 import copy
 import hashlib
@@ -22,8 +24,12 @@ MAX_BYTES = 900 * 1024  # ConfigMap 한도 1MiB 아래로 여유
 KINDS = ("ref", "tetra")
 REQUIRED = ("name", "kind", "folder", "source", "uid")
 REF_REQUIRED = ("url", "version", "license", "sha256")
-OPTIONAL = ("vars",)
-ALLOWED_TOP = ("id", "uid", "templating")  # ref 가 원본과 달라도 되는 최상위 필드 (+ 어디에 있든 datasource)
+OPTIONAL = ("vars", "add_vars", "datasources", "refresh")
+ALLOWED_TOP = ("id", "uid", "templating")  # ref 가 원본과 달라도 되는 최상위 필드 (+ 어디에 있든 datasource · 목록에 있으면 refresh)
+# 우리 데이터 소스 uid → 종류 (platform/kube-prometheus-stack/values.yaml) — datasources 의 값은 이 중 하나
+DATASOURCES = {"prometheus": "prometheus", "alertmanager": "alertmanager",
+               "cloudwatch-seoul": "cloudwatch", "cloudwatch-use1": "cloudwatch"}
+BUILTIN_DS = ("grafana", "-- Grafana --", "-- Mixed --", "-- Dashboard --", "__expr__", "default")  # Grafana 내장 · 기본 데이터 소스
 
 errors = []
 
@@ -220,6 +226,22 @@ def load_list():
                     and all(re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", k) for k in f) for n, f in v.items()):
                 bad(f"{where}: vars 는 <변수 이름>: {{<필드>: <값>}}")
                 ok = False
+        v = d.get("add_vars")
+        if v is not None:
+            if not isinstance(v, dict) or not all(
+                    re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", n) and isinstance(f, dict) and set(f) <= {"before", "var"}
+                    and isinstance(f.get("before", ""), str) and isinstance(f.get("var"), dict)
+                    and isinstance(f["var"].get("type"), str) and "name" not in f["var"] for n, f in v.items()):
+                bad(f"{where}: add_vars 는 <변수 이름>: {{\"before\": <원본 변수 이름 · 없으면 끝>, \"var\": {{type … — name 은 빼고}}}}")
+                ok = False
+        v = d.get("datasources")
+        if v is not None:
+            if not isinstance(v, dict) or not v or not all(isinstance(k, str) and k and u in DATASOURCES for k, u in v.items()):
+                bad(f"{where}: datasources 는 {{<원본 uid 또는 이름>: <우리 uid>}} — 우리 uid 는 {' · '.join(DATASOURCES)}")
+                ok = False
+        if "refresh" in d and not (d["refresh"] is False or isinstance(d["refresh"], str)):
+            bad(f"{where}: refresh 는 문자열(\"\" 이면 끔) 또는 false")
+            ok = False
         if d["name"] in names:
             bad(f"{where}: name 이 {names[d['name']]} 와 같다")
             ok = False
@@ -240,6 +262,60 @@ def mask(o):  # datasource 는 어디에 있든 비교에서 뺀다 (데이터 �
     if isinstance(o, list):
         return [mask(v) for v in o]
     return o
+
+
+def map_datasources(o, table, wrong):
+    """어디에 있든 datasource 값 중 table 에 있는 원본 uid(이름)를 우리 uid 로 — 옛 형식 문자열은 {type, uid} 로 바꾼다"""
+    if isinstance(o, dict):
+        for k, v in o.items():
+            if k == "datasource" and isinstance(v, str) and v in table:
+                o[k] = {"type": DATASOURCES[table[v]], "uid": table[v]}
+            elif k == "datasource" and isinstance(v, dict) and v.get("uid") in table:
+                if v.get("type", DATASOURCES[table[v["uid"]]]) != DATASOURCES[table[v["uid"]]]:
+                    wrong.add(f"{v['uid']}({v['type']}) → {table[v['uid']]}")
+                v["uid"] = table[v["uid"]]
+            else:
+                map_datasources(v, table, wrong)
+    elif isinstance(o, list):
+        for v in o:
+            map_datasources(v, table, wrong)
+
+
+def check_datasources(dash):
+    """ref 의 datasource 값 → (Grafana 에 없는 값 목록, CloudWatch 를 쓰는지). 우리 uid · 변수($…) · 내장만 통과"""
+    unknown, cw = set(), False
+
+    def one(v):
+        nonlocal cw
+        if isinstance(v, dict):
+            cw = cw or v.get("type") == "cloudwatch"
+            v = v.get("uid")
+        if v is None:
+            return
+        if not isinstance(v, str):
+            unknown.add(repr(v))
+            return
+        cw = cw or DATASOURCES.get(v) == "cloudwatch"
+        if re.match(r"^\$\{?DS_", v):
+            unknown.add(f"{v}(가져오기 입력)")
+        elif not (v.startswith("$") or v in DATASOURCES or v in BUILTIN_DS):
+            unknown.add(v)
+
+    def walk(o):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                if k == "datasource":
+                    one(v)
+                else:
+                    walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+
+    walk(dash)
+    for v in (dash.get("templating") or {}).get("list") or []:  # 데이터 소스 변수(종류 cloudwatch)로 고르는 대시보드
+        cw = cw or (isinstance(v, dict) and v.get("type") == "datasource" and v.get("query") == "cloudwatch")
+    return sorted(unknown), cw
 
 
 def diff_paths(a, b, path="", out=None):
@@ -296,17 +372,44 @@ def build(d):
             return None
     else:
         dash["uid"] = d["uid"]
+    if d.get("datasources"):
+        wrong = set()
+        map_datasources(dash, d["datasources"], wrong)
+        if wrong:
+            bad(f"{where}: datasources 종류가 다르다 — {' · '.join(sorted(wrong))}")
+            return None
+    tlist = (dash.get("templating") or {}).get("list") or []
     for name, fields in (d.get("vars") or {}).items():
-        found = [v for v in (dash.get("templating") or {}).get("list") or [] if isinstance(v, dict) and v.get("name") == name]
+        found = [v for v in tlist if isinstance(v, dict) and v.get("name") == name]
         if len(found) != 1:
-            bad(f"{where}: vars {name} — 원본 templating 에 그 변수가 {len(found)}개 (새 변수 추가는 아직 지원하지 않는다)")
+            bad(f"{where}: vars {name} — 원본 templating 에 그 변수가 {len(found)}개 (원본에 없는 변수는 add_vars)")
             return None
         found[0].update(copy.deepcopy(fields))
+    for name, spec in (d.get("add_vars") or {}).items():
+        names = [v.get("name") for v in tlist if isinstance(v, dict)]
+        if name in names or not isinstance((dash.get("templating") or {}).get("list"), list):
+            bad(f"{where}: add_vars {name} — 원본에 이미 있거나 templating.list 가 없다 (있는 변수는 vars 로 덮어쓴다)")
+            return None
+        anchor = spec.get("before")
+        if anchor and names.count(anchor) != 1:
+            bad(f"{where}: add_vars {name} — before 변수 {anchor} 가 원본에 {names.count(anchor)}개")
+            return None
+        tlist.insert(names.index(anchor) if anchor else len(tlist), {"name": name, **copy.deepcopy(spec["var"])})
+    if "refresh" in d:
+        dash["refresh"] = d["refresh"]
     if d["kind"] == "ref":
-        before = mask({k: v for k, v in src.items() if k not in ALLOWED_TOP})
-        after = mask({k: v for k, v in dash.items() if k not in ALLOWED_TOP})
+        allowed = ALLOWED_TOP + (("refresh",) if "refresh" in d else ())
+        before = mask({k: v for k, v in src.items() if k not in allowed})
+        after = mask({k: v for k, v in dash.items() if k not in allowed})
         if before != after:
-            bad(f"{where}: 원본 대비 허용 필드(id · uid · templating · datasource) 밖이 바뀌었다 — {' '.join(diff_paths(before, after))}")
+            bad(f"{where}: 원본 대비 허용 필드({' · '.join(allowed)} · datasource) 밖이 바뀌었다 — {' '.join(diff_paths(before, after))}")
+            return None
+        unknown, cw = check_datasources(dash)
+        if unknown:
+            bad(f"{where}: Grafana 에 없는 데이터 소스 {' · '.join(unknown)} — datasources 로 우리 uid({' · '.join(DATASOURCES)})를 준다")
+            return None
+        if cw and dash.get("refresh") not in (None, False, ""):
+            bad(f"{where}: CloudWatch 대시보드는 자동 새로고침을 끈다(새로고침마다 요금) — 지금 {dash['refresh']!r}, 목록에 refresh: \"\"")
             return None
     payload = yaml_safe(json.dumps(dash, ensure_ascii=False, indent=2))
     size = len(payload.encode("utf-8"))
