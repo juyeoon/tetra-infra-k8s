@@ -3,7 +3,7 @@
 # 변수 없음 — 데이터 소스 uid 고정(prometheus · cloudwatch-seoul). cAdvisor · kube-state-metrics 에는 event_id 가 없다
 # 배치는 시안 FinalPlatform — 화면에 보이는 문장(칸 보조 문구 · Ready / 전체 등)은 PromQL 글자 라벨(text_labels)로 만든다
 from grafana import (ANY_RED, ANY_YELLOW, AT_LEAST_ONE, BLUE, GRAY, GREEN, ORANGE, OVER_100, PROM, PURPLE, RED,
-                     TRANSPARENT, USAGE_PCT, alert_list, bar_lcd, by_name, combined_map, cw, cw_expr, dashboard, data_link,
+                     TRANSPARENT, USAGE_PCT, alert_list, bar_lcd, by_name, combined_map, cw, cw_expr, cw_zero_line, dashboard, data_link,
                      divide, grid, kst_hhmm, lcd_placeholder, line, link, prom, regex_map, row, series, series_matrix, stack, steps,
                      strip, table, text_labels, tile, timeline, timeseries, value_map)
 
@@ -389,15 +389,16 @@ def rds_web():
     lbs = " OR ".join(f'LoadBalancer="{lb}"' for _, lb, _ in WEB)
     tgs = " OR ".join(f'TargetGroup="{tg}"' for _, _, tg in WEB)
     web = timeseries("Portal · Console 5xx · 정상 대상", "5xx = ALB 가 만든 5xx(ELB, 대상이 없거나 응답 없음) + 대상(ECS)이 돌려준 5xx "
-                     "합(5분마다, 없으면 0). 정상 대상 = ALB 정상 대상 수(HealthyHostCount) 중 Portal · Console 의 적은 쪽 — 0 이면 화면이 열리지 "
-                     "않는다", 12, [
-                         cw_expr("FILL(SUM(SEARCH('{AWS/ApplicationELB,LoadBalancer} (MetricName=\"HTTPCode_ELB_5XX_Count\" OR "
-                                 f"MetricName=\"HTTPCode_Target_5XX_Count\") ({lbs})', 'Sum', 300)), 0)", "5xx",
-                                 period="300"),  # 5xx 가 없으면 지표에 점이 없다 — 0 으로 채워 선을 그린다
-                         cw_expr(f"MIN(SEARCH('{{AWS/ApplicationELB,LoadBalancer,TargetGroup}} MetricName=\"HealthyHostCount\" ({tgs})', "
-                                 "'Minimum', 300))", "정상 대상", period="300")],
-                     decimals=0, minmax=(0, None), no_value="0",
-                     overrides=[series("5xx", RED), series("정상 대상", GREEN)])
+                     "합(5분마다). 없는 칸은 회색 0 선 '5xx 없음'(CloudWatch 는 0 인 칸에 점을 주지 않고, 2주 안에 5xx 지표가 하나도 없어도 오류 "
+                     "없이 0 선 — 범위 끝은 아직 안 들어왔을 수 있어 칸이 끝나고 2분 지난 칸까지만). 정상 대상 = ALB 정상 대상 수(HealthyHostCount) "
+                     "중 Portal · Console 의 적은 쪽 — 0 이면 화면이 열리지 않는다", 12, cw_zero_line([
+                         ("5xx", cw_expr("SUM(SEARCH('{AWS/ApplicationELB,LoadBalancer} (MetricName=\"HTTPCode_ELB_5XX_Count\" OR "
+                                         f"MetricName=\"HTTPCode_Target_5XX_Count\") ({lbs})', 'Sum', 300))", "5xx", period="300", hide=True)),
+                         ("정상 대상", cw_expr(f"MIN(SEARCH('{{AWS/ApplicationELB,LoadBalancer,TargetGroup}} MetricName=\"HealthyHostCount\" "
+                                            f"({tgs})', 'Minimum', 300))", "정상 대상", period="300", hide=True))],
+                         "5xx 없음", ["5xx"], "vector(1)", bucket=300),
+                     count=True, overrides=[series("5xx", RED), series("정상 대상", GREEN, span=True), series("5xx 없음", GRAY, fill=0)])
+    # no_value 를 숫자로 두지 않는다 — 시계열은 그 값을 빈 칸(NULL)에 채워, 아직 안 들어온 마지막 칸의 정상 대상이 0 으로 그려진다
     return row("⑦ RDS · Portal · Console", [
         line(9, stack(12, (7, graph), (2, rds_strip)), web)], collapsed=True)
 

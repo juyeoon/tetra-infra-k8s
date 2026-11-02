@@ -4830,7 +4830,7 @@
           "type": "timeseries",
           "id": 36,
           "title": "Portal · Console 5xx · 정상 대상",
-          "description": "5xx = ALB 가 만든 5xx(ELB, 대상이 없거나 응답 없음) + 대상(ECS)이 돌려준 5xx 합(5분마다, 없으면 0). 정상 대상 = ALB 정상 대상 수(HealthyHostCount) 중 Portal · Console 의 적은 쪽 — 0 이면 화면이 열리지 않는다",
+          "description": "5xx = ALB 가 만든 5xx(ELB, 대상이 없거나 응답 없음) + 대상(ECS)이 돌려준 5xx 합(5분마다). 없는 칸은 회색 0 선 '5xx 없음'(CloudWatch 는 0 인 칸에 점을 주지 않고, 2주 안에 5xx 지표가 하나도 없어도 오류 없이 0 선 — 범위 끝은 아직 안 들어왔을 수 있어 칸이 끝나고 2분 지난 칸까지만). 정상 대상 = ALB 정상 대상 수(HealthyHostCount) 중 Portal · Console 의 적은 쪽 — 0 이면 화면이 열리지 않는다",
           "gridPos": {
             "h": 9,
             "w": 12,
@@ -4838,8 +4838,8 @@
             "y": 52
           },
           "datasource": {
-            "type": "cloudwatch",
-            "uid": "cloudwatch-seoul"
+            "type": "datasource",
+            "uid": "-- Mixed --"
           },
           "targets": [
             {
@@ -4853,11 +4853,13 @@
               "namespace": "",
               "period": "300",
               "matchExact": true,
-              "expression": "FILL(SUM(SEARCH('{AWS/ApplicationELB,LoadBalancer} (MetricName=\"HTTPCode_ELB_5XX_Count\" OR MetricName=\"HTTPCode_Target_5XX_Count\") (LoadBalancer=\"app/tetra-dev-portal/ade59fd6aa758729\" OR LoadBalancer=\"app/tetra-dev-console/e370dd74b1489b42\")', 'Sum', 300)), 0)",
+              "expression": "SUM(SEARCH('{AWS/ApplicationELB,LoadBalancer} (MetricName=\"HTTPCode_ELB_5XX_Count\" OR MetricName=\"HTTPCode_Target_5XX_Count\") (LoadBalancer=\"app/tetra-dev-portal/ade59fd6aa758729\" OR LoadBalancer=\"app/tetra-dev-console/e370dd74b1489b42\")', 'Sum', 300))",
               "label": "5xx",
               "metricQueryType": 0,
               "metricEditorMode": 1,
               "sqlExpression": "",
+              "statistic": "Average",
+              "hide": true,
               "refId": "A"
             },
             {
@@ -4876,14 +4878,53 @@
               "metricQueryType": 0,
               "metricEditorMode": 1,
               "sqlExpression": "",
+              "statistic": "Average",
+              "hide": true,
               "refId": "B"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "editorMode": "code",
+              "expr": "(vector(1)) or on() vector(-1)",
+              "legendFormat": "",
+              "instant": false,
+              "range": true,
+              "format": "time_series",
+              "interval": "5m",
+              "hide": true,
+              "refId": "C"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "editorMode": "code",
+              "expr": "vector(time())",
+              "legendFormat": "",
+              "instant": true,
+              "range": false,
+              "format": "table",
+              "hide": true,
+              "refId": "D"
+            },
+            {
+              "datasource": {
+                "type": "__expr__",
+                "uid": "__expr__"
+              },
+              "type": "sql",
+              "expression": "SELECT x.t AS Time, c0.v AS `5xx`, c1.v AS `정상 대상`, CASE WHEN x.m BETWEEN (SELECT MIN(m) FROM (SELECT FLOOR(UNIX_TIMESTAMP(time) / 300) AS m FROM C WHERE __value__ <> -1) lo) AND (SELECT MAX(m) FROM (SELECT FLOOR(UNIX_TIMESTAMP(time) / 300) AS m FROM C WHERE __value__ <> -1) hi) AND c0.v IS NULL AND x.m * 300 <= (SELECT MAX(__value__) FROM D) - 420 THEN 0 END AS `5xx 없음` FROM (SELECT m, MIN(t) AS t FROM (SELECT FLOOR(UNIX_TIMESTAMP(time) / 300) AS m, time AS t FROM C WHERE __value__ <> -1 UNION ALL SELECT FLOOR(UNIX_TIMESTAMP(time) / 300) AS m, time AS t FROM A WHERE __value__ IS NOT NULL UNION ALL SELECT FLOOR(UNIX_TIMESTAMP(time) / 300) AS m, time AS t FROM B WHERE __value__ IS NOT NULL) u GROUP BY m) x LEFT JOIN (SELECT FLOOR(UNIX_TIMESTAMP(time) / 300) AS m, SUM(__value__) AS v FROM A WHERE __value__ IS NOT NULL GROUP BY m) c0 ON c0.m = x.m LEFT JOIN (SELECT FLOOR(UNIX_TIMESTAMP(time) / 300) AS m, SUM(__value__) AS v FROM B WHERE __value__ IS NOT NULL GROUP BY m) c1 ON c1.m = x.m ORDER BY Time",
+              "refId": "E"
             }
           ],
           "fieldConfig": {
             "defaults": {
               "decimals": 0,
               "min": 0,
-              "noValue": "0",
               "custom": {
                 "drawStyle": "line",
                 "lineWidth": 1,
@@ -4898,7 +4939,8 @@
                 "thresholdsStyle": {
                   "mode": "off"
                 },
-                "axisSoftMin": 0
+                "axisSoftMin": 0,
+                "axisSoftMax": 1
               }
             },
             "overrides": [
@@ -4929,6 +4971,29 @@
                       "mode": "fixed",
                       "fixedColor": "green"
                     }
+                  },
+                  {
+                    "id": "custom.spanNulls",
+                    "value": true
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "5xx 없음"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#8e8e8e"
+                    }
+                  },
+                  {
+                    "id": "custom.fillOpacity",
+                    "value": 0
                   }
                 ]
               }

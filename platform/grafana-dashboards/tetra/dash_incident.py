@@ -5,14 +5,15 @@
 # 시간: 최근 15분 · 10초 갱신(관제), 지난 이벤트는 위 링크 '이벤트 전체' · '장애 구간'(F2 숨은 변수). 변수 테넌트 → 이벤트(F1 · F2 와 같다)
 # 서비스 숫자(재고 · 발급 결과 · 입장 거절 사유)와 Loki 가 필요한 것(실시간 에러 로그 · Kubernetes 이벤트)은 넣지 않는다
 from dash_event_infra import APP_POOL_REQ, INFRA_VARIABLES, NONE, R, REDIS_CPU, TG, lst, sql_input
-from event_common import (ALIVE, API_PENDING, API_POD, API_READY, APP_POOL_REQ_WARN, AT_MAX, CF, CLAIM_P95, EMPTY,
-                          ERR_DANGER, ERR_WARN, EV, EXCL, HPA_DESIRED, HPA_MAX, ISSUANCE_ALB, JOB, NODE_SLOW, NOT_COLLECTED, NS,
-                          OOM_SEL, P95, P95_DANGER, P95_WARN, RDS, RDS_CONN_WARN, RDS_CPU_WARN, RDS_MAX_CONNECTIONS, REDIS_CPU_DANGER,
-                          REDIS_EXPORTER_UP, REDIS_MEM, REDIS_MEM_WARN, REDIS_POD, REDIS_UP, RESTARTS_SEL, THROTTLE, THROTTLE_DANGER,
+from event_common import (ALIVE, API_PENDING, API_POD, API_READY, APP_POOL_REQ_DANGER, APP_POOL_REQ_STEPS, APP_POOL_REQ_WARN, AT_MAX, CF,
+                          CLAIM_P95, CLEANUP, EMPTY, ERR_DANGER, ERR_WARN, EV, EXCL, HPA_DESIRED, HPA_MAX, ISSUANCE_ALB, JOB, KEDA_ERRORS,
+                          NODE_SLOW, NOT_COLLECTED, NS, OOM_SEL, P95, P95_DANGER, P95_WARN, RDS, RDS_CONN_WARN, RDS_CPU_WARN,
+                          RDS_MAX_CONNECTIONS, REDIS_CPU_DANGER, REDIS_DOWN_1M, REDIS_EXPORTER_UP, REDIS_MEM, REDIS_MEM_WARN, REDIS_POD,
+                          REDIS_UP, RESTARTS_SEL, THROTTLE, THROTTLE_DANGER,
                           TOMCAT_THREADS, WAITING, admitted_per_sec, api_name, at_max_minutes, creating_nodes, error_ratio, in_event,
                           present, range_max_label, ticket_fail_ratio, tg_search)
-from grafana import (ANY_RED, CW_USE1, EMPTY_BG, GRAY, GREEN, NUMBER_ONLY, ORANGE, PROM, PURPLE, RANGE_STEP, RED, TILE_EMPTY, TILE_TEXT,
-                     YELLOW, alert_list, bar_buckets, by_name, cw, cw_expr, dashboard, drop_empty_series, level_color,
+from grafana import (ANY_RED, CW_LAG, CW_USE1, EMPTY_BG, GRAY, GREEN, NUMBER_ONLY, ORANGE, PROM, PURPLE, RANGE_STEP, RED, TILE_EMPTY,
+                     TILE_TEXT, YELLOW, alert_list, bar_buckets, by_name, cw, cw_expr, cw_zero_line, dashboard, drop_empty_series, level_color,
                      line, link, nan_free, of_max, outline_tile, prom, ref_line, row, series, sql, sql_refs, stack, stat, stat_tile,
                      steps, strip, text_labels, tile_target, timeseries, verdict_cell, worst)
 
@@ -113,13 +114,17 @@ def collect():
     up_name = "발급 앱 up"
     up_max, up_unit = of_max(lst(f"({API_READY}) and on() ({SETTLED})"), "C", up_name)
     up_color, up_t = level_color(collect_level(), "D", up_name)
-    redis = f"({REDIS_UP}) or on() (({REDIS_EXPORTER_UP}) * 0)"  # exporter 가 0 이면 redis_up 이 사라진다 → 0
-    redis_name = text_labels(redis, [("x", f"last_over_time(({REDIS_EXPORTER_UP}){RANGE_STEP})")],
+    # exporter 가 0 이면 redis_up 이 사라진다 → 0. 이벤트 정리 중(CLEANUP)은 뺀다 — 끝날 때 exporter 가 먼저 끊긴 점이 마지막 값으로 남지 않게
+    redis = f"(({REDIS_UP}) or on() (({REDIS_EXPORTER_UP}) * 0)) unless on() {CLEANUP}"
+    redis_name = text_labels(redis, [("x", f"last_over_time((({REDIS_EXPORTER_UP}) unless on() {CLEANUP}){RANGE_STEP})")],
                              [("name", ["x"], [("(.*)", "redis_up · exporter up ${1}")])])
-    redis_color, redis_t = level_color(worst(danger=[f"last_over_time(({redis}){R}) == 0"]), "E", "/^redis_up.*/", match="byRegexp")
+    redis_color, redis_t = level_color(worst(warn=[f"last_over_time(({redis}){R}) == 0"],  # 지금 0 — 끊긴 지 1분 안
+                                             danger=[f"last_over_time((({REDIS_DOWN_1M}) >= bool 4){R}) == 1"]), "E", "/^redis_up.*/",
+                                       match="byRegexp")
     p = stat_tile("발급 앱 up = 수집되는 api Pod 수(up 합) / 그 시점 Ready Pod — 같아야 정상, Ready 인데 수집 안 되는 Pod 가 1분 넘게 이어지면 "
                   "노랑(F2 수집 칸과 같다). 뜨고 내려갈 때 수집 대상이 먼저 빠지는 1분 안의 어긋남은 건너뛰고 그 앞 점을 보인다 — 숫자와 색이 같은 "
-                  "시점. redis_up = 1 이어야 정상, redis_up 또는 redis-exporter up 이 0 이면 빨강(Console 'Redis 연결 끊김'). "
+                  "시점. redis_up = 1 이어야 정상, 지금 0(redis_up 또는 redis-exporter up)이면 노랑, 0 인 채 1분 이어지면 빨강(Console "
+                  "'Redis 연결 끊김'). 이벤트 정리 중(issuance Deployment 삭제 표시 · 0 으로 줄임)은 빼서 종료 잡음은 울리지 않는다(F2 와 같다). "
                   "수집이 끊기면 아래 그래프가 비어 장애처럼 보인다(이벤트 12 는 redis-exporter 가 없어 '수집 없음')", 8, [
                       tile_target(up, up_name, alive=ALIVE, idle=NOT_COLLECTED),
                       tile_target(redis, "redis_up", redis_name, ALIVE, NOT_COLLECTED), up_max, up_color, redis_color],
@@ -189,8 +194,7 @@ def layers():
          "Ready Pod ≥ KEDA 최대(Console 'Pod 최대', 닿아 있던 분) · Hikari 대기(가장 높은 Pod) > 0 — F2 앱 Pod 칸과 같은 기준"),
         ("확장 막힘", {
             "pend": sql_input(lst(API_PENDING)), "pend5": sql_input(pend5),
-            "keda": sql_input('sum(increase(keda_scaler_detail_errors_total{exported_namespace="tenant-$tenant",'
-                              'scaledObject="issuance-$event"}[$__range]))'),
+            "keda": sql_input(f"sum(increase({KEDA_ERRORS}[$__range]))"),
             "req": sql_input(lst(APP_POOL_REQ)), "nodes": sql_input(lst(creating_nodes())),
             "slow": sql_input(lst(creating_nodes(NODE_SLOW)))}, [
             ("Pending Pod", val("pend"), f"{val('pend5')} = 1", num("@")),
@@ -198,7 +202,7 @@ def layers():
             ("app 풀 CPU Requests", val("req"), f"@ >= {APP_POOL_REQ_WARN}", pct_sql("@")),
             ("노드 생성 중", val("nodes"), f"{val('slow')} >= 1", num("@"))],
          "api Pending Pod 가 5분 내내 있음(Console) · KEDA 스케일러 오류 범위 합 ≥ 1(10-29 이후 이벤트만 수집 — 전에는 '–') · app 풀 CPU "
-         f"Requests ÷ 할당 가능(클러스터 전체) ≥ {pct(APP_POOL_REQ_WARN)} · 생긴 지 {NODE_SLOW // 60}분 넘었는데 Ready 가 아닌 app 노드(보통 "
+         f"Requests ÷ 할당 가능(클러스터 전체) ≥ {pct(APP_POOL_REQ_WARN)}(F2 자원 한계 주의) · 생긴 지 {NODE_SLOW // 60}분 넘었는데 Ready 가 아닌 app 노드(보통 "
          "21~46초에 Ready). 값 = 지금(Pending · 노드 = 지금 수, 오류 = 범위 합)"),
         ("ALB · 앞단", {
             "end": sql_input("vector(time())"),
@@ -249,7 +253,7 @@ def layers():
             ("OOMKilled", val("oom"), "@ >= 1", num("@")),
             ("Readiness 실패", val("rdy"), "@ >= 1", num("@"))],
          f"앱 5xx ÷ 요청(지금, 1m) ≥ {pct(ERR_WARN)}(Console 주의) · api · redis 컨테이너 재시작 범위 합 ≥ 1 · OOMKilled 컨테이너 ≥ 1 · "
-         "Readiness 실패한 api Pod(kubelet probe, 범위 안) ≥ 1"),
+         "Readiness 실패한 api Pod(kubelet probe, 범위 안) ≥ 1 — Readiness 실패는 기동 뒤 실패만(웜업 중 실패는 세지 않음)"),
     ]
 
 
@@ -353,12 +357,12 @@ def app_saturation():
 
 def scale_blocked():
     req = timeseries(f"app 풀 CPU Requests · Pending Pod · 기준 {pct(APP_POOL_REQ_WARN)}", "app 풀 CPU Requests = Running Pod 요청 ÷ 할당 "
-                     "가능(클러스터 전체, 이 이벤트가 있을 때만) — 차면 다음 Pod 는 새 노드를 기다린다. Pending Pod = 이 이벤트 api Pod(오른쪽 축). "
+                     "가능(클러스터 전체, 이 이벤트가 있을 때만) — 차면 다음 Pod 는 새 노드를 기다린다. 점선 = 주의 "
+                     f"{pct(APP_POOL_REQ_WARN)} · 위험 {pct(APP_POOL_REQ_DANGER)}(F2 자원 한계와 같다). Pending Pod = 이 이벤트 api Pod(오른쪽 축). "
                      "Requests 가 오르는데 Pending 이 오래 남으면 노드가 늦다", 12, [
                          prom(in_event(APP_POOL_REQ), "app 풀 CPU Requests"), prom(f"{API_PENDING} or on() {present()}", "Pending Pod")],
                      unit="percentunit", minmax=(0, None), no_value=EMPTY, overrides=[
-                         series("app 풀 CPU Requests", PURPLE, fill=20, thresholds=steps(GREEN, (APP_POOL_REQ_WARN, RED)),
-                                threshold_lines=True),
+                         series("app 풀 CPU Requests", PURPLE, fill=20, thresholds=APP_POOL_REQ_STEPS, threshold_lines=True),
                          series("Pending Pod", ORANGE, fill=0, right=True, unit="none", count=True)])
 
     def claims(metric):
@@ -374,32 +378,14 @@ def scale_blocked():
     return row("확장 막힘", [line(8, req, nodeclaim)])
 
 
-CW_LAG = 180  # 초 — CloudWatch 1분 지표가 늦게 들어오는 최대(1~3분). 범위 끝 이만큼은 '없음' 0 선을 긋지 않는다
-
-
 def alb_front():
-    # CloudWatch 는 5xx 가 0 인 분에는 점을 주지 않는다 — 이벤트 앱이 수집되는 분(1m 점) 중 두 계열 모두 점이 없는 분에 회색 0 선(API별 5xx · 4xx 와 같다).
-    # SQL 식과 같이 보내면 보이는 CloudWatch 계열이 long 형식(time · __value__)으로 와 이름 · 덮어쓰기가 깨진다 — 재료는 숨기고 SQL 이 표 하나로 낸다
     t5 = cw_expr(f"SUM({tg_search('HTTPCode_Target_5XX_Count', 'Sum')})", "대상 5xx/분", period="60", hide=True)
     e5 = cw("AWS/ApplicationELB", "HTTPCode_ELB_5XX_Count", {"LoadBalancer": ISSUANCE_ALB}, "Sum", "ELB 5xx/분", period="60", hide=True)
-    alive = prom(f"({present()}) or on() vector({NONE})", interval="1m", hide=True)  # 0행이면 SQL 표가 없다 — 이벤트 밖은 NONE 으로 채워 거른다
-    end = sql_input("vector(time())")
-    a, b, p, e = sql_refs(t5, e5, alive, end)
-
-    def per_minute(ref, value="", where="__value__ IS NOT NULL"):
-        return f"SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m{value} FROM {ref} WHERE {where}"
-
-    minutes = (f"SELECT m, MIN(t) AS t FROM ({per_minute(p, ', time AS t', f'__value__ <> {NONE}')} UNION ALL "
-               f"{per_minute(a, ', time AS t')} UNION ALL {per_minute(b, ', time AS t')}) u GROUP BY m")
-    q = (f"SELECT x.t AS Time, ta.v AS `대상 5xx/분`, eb.v AS `ELB 5xx/분`, CASE WHEN ev.m IS NOT NULL AND ta.v IS NULL AND eb.v IS NULL "
-         f"AND x.m * 60 <= (SELECT MAX(__value__) FROM {e}) - {CW_LAG} THEN 0 END AS `5xx 없음` FROM ({minutes}) x "
-         f"LEFT JOIN ({per_minute(a, ', SUM(__value__) AS v')} GROUP BY m) ta ON ta.m = x.m "
-         f"LEFT JOIN ({per_minute(b, ', SUM(__value__) AS v')} GROUP BY m) eb ON eb.m = x.m "
-         f"LEFT JOIN (SELECT DISTINCT m FROM ({per_minute(p, where=f'__value__ <> {NONE}')}) w) ev ON ev.m = x.m ORDER BY Time")
     five = timeseries("대상 5xx · ELB 5xx", "/분, CloudWatch 1분. 대상 5xx = 앱이 낸 5xx(이 테넌트 발급 대상 그룹 — 이름에 이벤트 id 가 없어 테넌트 "
                       "토큰 + 시간 범위, 같은 테넌트 이벤트가 겹치면 섞임) → 원인은 앱 쪽(앱 Pod 포화 · 앱 오류 줄). ELB 5xx = ALB 가 직접 만든 것"
                       "(대상 없음 · 시간 초과, ALB 전체) → Pod 가 Ready 에서 빠졌거나 응답이 늦다. 이벤트 중 둘 다 없는 분은 회색 0 선(CloudWatch 는 0 인 "
-                      f"분에 점을 주지 않는다) — 범위 끝 {CW_LAG // 60}분은 아직 안 들어왔을 수 있어 긋지 않는다", 12, [t5, e5, alive, end, sql(q)],
+                      f"분에 점을 주지 않는다) — 범위 끝 {CW_LAG // 60}분은 아직 안 들어왔을 수 있어 긋지 않는다", 12,
+                      cw_zero_line([("대상 5xx/분", t5), ("ELB 5xx/분", e5)], "5xx 없음", ["대상 5xx/분", "ELB 5xx/분"], present()),
                       count=True, no_value=EMPTY, transformations=drop_empty_series(), overrides=[
                           series("대상 5xx/분", ORANGE, fill=30), series("ELB 5xx/분", RED, fill=0), series("5xx 없음", GRAY, fill=0)])
 
@@ -466,7 +452,8 @@ def app_errors():
                            by_api("5xx"), by_api("4xx"), prom(none, "{{api}}")],
                        unit="reqps", minmax=(0, None), no_value=EMPTY, overrides=[series("4xx · 5xx 없음", GRAY, fill=0)])
     restarts = timeseries("재시작 · OOMKilled · Readiness 실패", "1분마다 — api · redis 컨테이너 재시작 수, 마지막 종료 이유가 OOMKilled 인 컨테이너 수, "
-                          "Readiness probe 가 실패한 횟수(kubelet, api Pod). Readiness 가 실패하면 ALB 대상에서 빠져 ELB 5xx 가 날 수 있다", 12, [
+                          "Readiness probe 가 실패한 횟수(kubelet, api Pod). Readiness 가 실패하면 ALB 대상에서 빠져 ELB 5xx 가 날 수 있다. "
+                          "Readiness 실패는 기동 뒤 실패만(웜업 중 실패는 세지 않음)", 12, [
                               prom(f"round(sum(increase({RESTARTS_SEL}[$__interval]))) or on() {present()}", "재시작", interval="1m"),
                               prom(f"sum({OOM_SEL}) or on() {present()}", "OOMKilled", interval="1m"),
                               prom(f'round(sum(increase(prober_probe_total{{{NS},{API_POD},probe_type="Readiness",result="failed"}}'
