@@ -1547,7 +1547,7 @@
       "type": "timeseries",
       "id": 13,
       "title": "앞단 5xx · ALB · CloudFront (공용)",
-      "description": "ALB 5xx = 발급 ALB 가 직접 만든 5xx(대상이 없거나 응답 없음, 1분 합 — 없으면 선이 없다). CloudFront 5xx 비율 = 배포 전체 5xx 비율(오른쪽 축 %, 요청이 있던 분만). 둘 다 모든 테넌트 합 — 이벤트로 나눌 차원이 없다. 튀면 앱에 닿기 전에 실패한 것(Pod 가 Ready 에서 빠질 때 등). CloudWatch 1분",
+      "description": "ALB 5xx = 발급 ALB 가 직접 만든 5xx(대상이 없거나 응답 없음, 1분 합). 이벤트 중 없는 분은 회색 0 선 'ALB 5xx 없음'(CloudWatch 는 0 인 분에 점을 주지 않는다 — 범위 끝 3분은 아직 안 들어왔을 수 있어 긋지 않는다). CloudFront 5xx 비율 = 배포 전체 5xx 비율(오른쪽 축 %, 요청이 있던 분만). 둘 다 모든 테넌트 합 — 이벤트로 나눌 차원이 없다. 튀면 앱에 닿기 전에 실패한 것(Pod 가 Ready 에서 빠질 때 등). CloudWatch 1분",
       "gridPos": {
         "h": 9,
         "w": 8,
@@ -1580,6 +1580,7 @@
           "metricQueryType": 0,
           "metricEditorMode": 0,
           "sqlExpression": "",
+          "hide": true,
           "refId": "A"
         },
         {
@@ -1604,7 +1605,46 @@
           "metricQueryType": 0,
           "metricEditorMode": 0,
           "sqlExpression": "",
+          "hide": true,
           "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(0 * max(up{job=\"issuance-$event\"})) or on() vector(-1)",
+          "legendFormat": "",
+          "instant": false,
+          "range": true,
+          "format": "time_series",
+          "interval": "1m",
+          "hide": true,
+          "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "vector(time())",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "hide": true,
+          "refId": "D"
+        },
+        {
+          "datasource": {
+            "type": "__expr__",
+            "uid": "__expr__"
+          },
+          "type": "sql",
+          "expression": "SELECT x.t AS Time, c0.v AS `ALB 5xx/분`, c1.v AS `CloudFront 5xx 비율`, CASE WHEN x.m BETWEEN (SELECT MIN(m) FROM (SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m FROM C WHERE __value__ <> -1) lo) AND (SELECT MAX(m) FROM (SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m FROM C WHERE __value__ <> -1) hi) AND c0.v IS NULL AND x.m * 60 <= (SELECT MAX(__value__) FROM D) - 180 THEN 0 END AS `ALB 5xx 없음` FROM (SELECT m, MIN(t) AS t FROM (SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m, time AS t FROM C WHERE __value__ <> -1 UNION ALL SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m, time AS t FROM A WHERE __value__ IS NOT NULL UNION ALL SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m, time AS t FROM B WHERE __value__ IS NOT NULL) u GROUP BY m) x LEFT JOIN (SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m, SUM(__value__) AS v FROM A WHERE __value__ IS NOT NULL GROUP BY m) c0 ON c0.m = x.m LEFT JOIN (SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m, SUM(__value__) AS v FROM B WHERE __value__ IS NOT NULL GROUP BY m) c1 ON c1.m = x.m ORDER BY Time",
+          "refId": "E"
         }
       ],
       "fieldConfig": {
@@ -1626,7 +1666,8 @@
             "thresholdsStyle": {
               "mode": "off"
             },
-            "axisSoftMin": 0
+            "axisSoftMin": 0,
+            "axisSoftMax": 1
           }
         },
         "overrides": [
@@ -1685,6 +1726,29 @@
               {
                 "id": "custom.axisSoftMax",
                 "value": 0.01
+              },
+              {
+                "id": "custom.spanNulls",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ALB 5xx 없음"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8e8e8e"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
               }
             ]
           }
@@ -2092,7 +2156,7 @@
       "type": "timeseries",
       "id": 17,
       "title": "상태 코드별 4xx · 5xx 누적",
-      "description": "이벤트 시작부터의 누적 건수(_count 그대로, 끝난 Pod 는 마지막 값) — 드문 409 · 5xx 도 첫 건부터 보인다(rate 는 첫 건을 놓친다). 401·403 = 세션 · 토큰, 409 = 시작 전 · 이미 발급, 그 밖의 4xx 는 코드 그대로. 한 건도 없으면 회색 0 선 '4xx · 5xx 없음'",
+      "description": "이벤트 시작부터의 누적 건수(_count 그대로, 끝난 Pod 는 마지막 값) — 드문 409 · 5xx 도 첫 건부터 보인다(rate 는 첫 건을 놓친다). 401·403 = 세션 · 토큰, 409 = 시작 전 · 이미 발급, 그 밖의 4xx 는 코드 그대로. 5xx · 409 가 한 건도 없으면 회색 0 선 '5xx · 409 없음', 생기면 그 코드 색 선",
       "gridPos": {
         "h": 6,
         "w": 8,
@@ -2110,7 +2174,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (grp) (label_replace(label_replace(label_replace(label_replace(last_over_time(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\",status=~\"4..|5..\"}[$__range]), \"grp\", \"$1\", \"status\", \"(.*)\"), \"grp\", \"401 · 403 세션 · 토큰\", \"status\", \"401|403\"), \"grp\", \"409 시작 전 · 이미 발급\", \"status\", \"409\"), \"grp\", \"5xx\", \"status\", \"5..\")) or (label_replace(0 * max(up{job=\"issuance-$event\"}), \"grp\", \"4xx · 5xx 없음\", \"\", \"\") unless on() sum(last_over_time(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\",status=~\"4..|5..\"}[$__range] @ end())))",
+          "expr": "sum by (grp) (label_replace(label_replace(label_replace(label_replace(last_over_time(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\",status=~\"4..|5..\"}[$__range]), \"grp\", \"$1\", \"status\", \"(.*)\"), \"grp\", \"401 · 403 세션 · 토큰\", \"status\", \"401|403\"), \"grp\", \"409 시작 전 · 이미 발급\", \"status\", \"409\"), \"grp\", \"5xx\", \"status\", \"5..\")) or (label_replace(0 * max(up{job=\"issuance-$event\"}), \"grp\", \"5xx · 409 없음\", \"\", \"\") unless on() sum(last_over_time(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\",status=~\"409|5..\"}[$__range] @ end())))",
           "legendFormat": "{{grp}}",
           "instant": false,
           "range": true,
@@ -2190,7 +2254,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "4xx · 5xx 없음"
+              "options": "5xx · 409 없음"
             },
             "properties": [
               {
@@ -5430,7 +5494,7 @@
           "type": "timeseries",
           "id": 47,
           "title": "api-gate Function · WAF Count (공용)",
-          "description": "api-gate(CloudFront Function) 실행 수 — 게이트(입장 닫힘 503 · 종료 404)와 시간 응답(/api/issuance/time)이 여기서 처리된다. Function 오류 · WAF Count(Count 모드 규칙에 걸린 요청, 규칙 합 — 막지 않고 센다)는 없으면 선이 없다. 모든 테넌트 합. CloudWatch us-east-1, 1분 합",
+          "description": "api-gate(CloudFront Function) 실행 수 — 게이트(입장 닫힘 503 · 종료 404)와 시간 응답(/api/issuance/time)이 여기서 처리된다. Function 오류는 이벤트 중 없는 분에 회색 0 선 'Function 오류 없음'(CloudWatch 는 0 인 분에 점을 주지 않는다 — 범위 끝 3분 제외). WAF Count(Count 모드 규칙에 걸린 요청, 규칙 합 — 막지 않고 센다)는 없으면 선이 없다. 모든 테넌트 합. CloudWatch us-east-1, 1분 합",
           "gridPos": {
             "h": 8,
             "w": 8,
@@ -5438,8 +5502,8 @@
             "y": 86
           },
           "datasource": {
-            "type": "cloudwatch",
-            "uid": "cloudwatch-use1"
+            "type": "datasource",
+            "uid": "-- Mixed --"
           },
           "targets": [
             {
@@ -5464,6 +5528,7 @@
               "metricQueryType": 0,
               "metricEditorMode": 0,
               "sqlExpression": "",
+              "hide": true,
               "refId": "A"
             },
             {
@@ -5488,6 +5553,7 @@
               "metricQueryType": 0,
               "metricEditorMode": 0,
               "sqlExpression": "",
+              "hide": true,
               "refId": "B"
             },
             {
@@ -5506,7 +5572,47 @@
               "metricQueryType": 0,
               "metricEditorMode": 1,
               "sqlExpression": "",
+              "statistic": "Average",
+              "hide": true,
               "refId": "C"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "editorMode": "code",
+              "expr": "(0 * max(up{job=\"issuance-$event\"})) or on() vector(-1)",
+              "legendFormat": "",
+              "instant": false,
+              "range": true,
+              "format": "time_series",
+              "interval": "1m",
+              "hide": true,
+              "refId": "D"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "editorMode": "code",
+              "expr": "vector(time())",
+              "legendFormat": "",
+              "instant": true,
+              "range": false,
+              "format": "table",
+              "hide": true,
+              "refId": "E"
+            },
+            {
+              "datasource": {
+                "type": "__expr__",
+                "uid": "__expr__"
+              },
+              "type": "sql",
+              "expression": "SELECT x.t AS Time, c0.v AS `Function 실행/분`, c1.v AS `Function 오류/분`, c2.v AS `WAF Count 매칭/분`, CASE WHEN x.m BETWEEN (SELECT MIN(m) FROM (SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m FROM D WHERE __value__ <> -1) lo) AND (SELECT MAX(m) FROM (SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m FROM D WHERE __value__ <> -1) hi) AND c1.v IS NULL AND x.m * 60 <= (SELECT MAX(__value__) FROM E) - 180 THEN 0 END AS `Function 오류 없음` FROM (SELECT m, MIN(t) AS t FROM (SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m, time AS t FROM D WHERE __value__ <> -1 UNION ALL SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m, time AS t FROM A WHERE __value__ IS NOT NULL UNION ALL SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m, time AS t FROM B WHERE __value__ IS NOT NULL UNION ALL SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m, time AS t FROM C WHERE __value__ IS NOT NULL) u GROUP BY m) x LEFT JOIN (SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m, SUM(__value__) AS v FROM A WHERE __value__ IS NOT NULL GROUP BY m) c0 ON c0.m = x.m LEFT JOIN (SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m, SUM(__value__) AS v FROM B WHERE __value__ IS NOT NULL GROUP BY m) c1 ON c1.m = x.m LEFT JOIN (SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m, SUM(__value__) AS v FROM C WHERE __value__ IS NOT NULL GROUP BY m) c2 ON c2.m = x.m ORDER BY Time",
+              "refId": "F"
             }
           ],
           "fieldConfig": {
@@ -5528,7 +5634,8 @@
                 "thresholdsStyle": {
                   "mode": "off"
                 },
-                "axisSoftMin": 0
+                "axisSoftMin": 0,
+                "axisSoftMax": 1
               }
             },
             "overrides": [
@@ -5548,6 +5655,10 @@
                   {
                     "id": "custom.fillOpacity",
                     "value": 30
+                  },
+                  {
+                    "id": "custom.spanNulls",
+                    "value": true
                   }
                 ]
               },
@@ -5578,6 +5689,29 @@
                       "mode": "fixed",
                       "fixedColor": "orange"
                     }
+                  },
+                  {
+                    "id": "custom.spanNulls",
+                    "value": true
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Function 오류 없음"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#8e8e8e"
+                    }
+                  },
+                  {
+                    "id": "custom.fillOpacity",
+                    "value": 0
                   }
                 ]
               }
@@ -5645,7 +5779,7 @@
           "type": "timeseries",
           "id": 48,
           "title": "ALB 대상 그룹 p99 · 5xx · 정상 대상",
-          "description": "이 테넌트 발급 대상 그룹(대상 그룹 이름에 이벤트 id 가 없어 테넌트 토큰 + 시간 범위로 고른다 — 같은 테넌트 이벤트가 겹치면 섞임). 대상 p99(왼쪽) · 대상이 돌려준 5xx(1분 합) · 정상 대상 수(오른쪽 축). 앱 p99(④)보다 크면 Tomcat 앞에서 기다린 시간이 있다는 뜻. CloudWatch 서울",
+          "description": "이 테넌트 발급 대상 그룹(대상 그룹 이름에 이벤트 id 가 없어 테넌트 토큰 + 시간 범위로 고른다 — 같은 테넌트 이벤트가 겹치면 섞임). 대상 p99(왼쪽) · 대상이 돌려준 5xx(1분 합) · 정상 대상 수(오른쪽 축). 대상 5xx 는 이벤트 중 없는 분에 회색 0 선 '대상 5xx 없음'(범위 끝 3분 제외). 앱 p99(④)보다 크면 Tomcat 앞에서 기다린 시간이 있다는 뜻. CloudWatch 서울",
           "gridPos": {
             "h": 8,
             "w": 8,
@@ -5653,8 +5787,8 @@
             "y": 86
           },
           "datasource": {
-            "type": "cloudwatch",
-            "uid": "cloudwatch-seoul"
+            "type": "datasource",
+            "uid": "-- Mixed --"
           },
           "targets": [
             {
@@ -5673,6 +5807,8 @@
               "metricQueryType": 0,
               "metricEditorMode": 1,
               "sqlExpression": "",
+              "statistic": "Average",
+              "hide": true,
               "refId": "A"
             },
             {
@@ -5691,6 +5827,8 @@
               "metricQueryType": 0,
               "metricEditorMode": 1,
               "sqlExpression": "",
+              "statistic": "Average",
+              "hide": true,
               "refId": "B"
             },
             {
@@ -5709,7 +5847,47 @@
               "metricQueryType": 0,
               "metricEditorMode": 1,
               "sqlExpression": "",
+              "statistic": "Average",
+              "hide": true,
               "refId": "C"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "editorMode": "code",
+              "expr": "(0 * max(up{job=\"issuance-$event\"})) or on() vector(-1)",
+              "legendFormat": "",
+              "instant": false,
+              "range": true,
+              "format": "time_series",
+              "interval": "1m",
+              "hide": true,
+              "refId": "D"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "editorMode": "code",
+              "expr": "vector(time())",
+              "legendFormat": "",
+              "instant": true,
+              "range": false,
+              "format": "table",
+              "hide": true,
+              "refId": "E"
+            },
+            {
+              "datasource": {
+                "type": "__expr__",
+                "uid": "__expr__"
+              },
+              "type": "sql",
+              "expression": "SELECT x.t AS Time, c0.v AS `대상 p99`, c1.v AS `대상 5xx/분`, c2.v AS `정상 대상`, CASE WHEN x.m BETWEEN (SELECT MIN(m) FROM (SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m FROM D WHERE __value__ <> -1) lo) AND (SELECT MAX(m) FROM (SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m FROM D WHERE __value__ <> -1) hi) AND c1.v IS NULL AND x.m * 60 <= (SELECT MAX(__value__) FROM E) - 180 THEN 0 END AS `대상 5xx 없음` FROM (SELECT m, MIN(t) AS t FROM (SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m, time AS t FROM D WHERE __value__ <> -1 UNION ALL SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m, time AS t FROM A WHERE __value__ IS NOT NULL UNION ALL SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m, time AS t FROM B WHERE __value__ IS NOT NULL UNION ALL SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m, time AS t FROM C WHERE __value__ IS NOT NULL) u GROUP BY m) x LEFT JOIN (SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m, SUM(__value__) AS v FROM A WHERE __value__ IS NOT NULL GROUP BY m) c0 ON c0.m = x.m LEFT JOIN (SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m, SUM(__value__) AS v FROM B WHERE __value__ IS NOT NULL GROUP BY m) c1 ON c1.m = x.m LEFT JOIN (SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m, SUM(__value__) AS v FROM C WHERE __value__ IS NOT NULL GROUP BY m) c2 ON c2.m = x.m ORDER BY Time",
+              "refId": "F"
             }
           ],
           "fieldConfig": {
@@ -5748,6 +5926,10 @@
                       "mode": "fixed",
                       "fixedColor": "orange"
                     }
+                  },
+                  {
+                    "id": "custom.spanNulls",
+                    "value": true
                   }
                 ]
               },
@@ -5789,6 +5971,41 @@
                     "value": {
                       "mode": "fixed",
                       "fixedColor": "green"
+                    }
+                  },
+                  {
+                    "id": "custom.fillOpacity",
+                    "value": 0
+                  },
+                  {
+                    "id": "custom.axisPlacement",
+                    "value": "right"
+                  },
+                  {
+                    "id": "unit",
+                    "value": "none"
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 0
+                  },
+                  {
+                    "id": "custom.spanNulls",
+                    "value": true
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "대상 5xx 없음"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#8e8e8e"
                     }
                   },
                   {

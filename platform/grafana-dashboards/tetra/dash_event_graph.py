@@ -6,12 +6,12 @@
 # 범례: Pod 별 계열은 숨기고 툴팁에만(grafana.timeseries) — 제목에 'Pod별'
 # 배치는 시안 FinalDetail — 요약 칸 큰 값은 범위 최대, 이름 줄의 '최대 시각 · 지금 값'은 PromQL 글자 라벨(peak_label, 범위 끝 @ end())
 from event_common import (ALIVE, API_GATE, API_PENDING, API_POD, API_READY, APP_NODES, CF, CLAIM, CLAIM_P95, EMPTY, EV, EXCL,
-                          HPA, HPA_DESIRED, ISSUANCE_ALB, JOB, NOT_COLLECTED, NS, OOM_SEL, P95, RDS, REDIS_EXPORTER_UP, REDIS_MEM,
+                          HPA, HPA_DESIRED, ISSUANCE_ALB, JOB, KEDA_ERRORS, NOT_COLLECTED, NS, OOM_SEL, P95, RDS, REDIS_EXPORTER_UP, REDIS_MEM,
                           REDIS_POD, REDIS_UP, REQ, RESTARTS_SEL, SESSIONS, THROTTLE, TOMCAT_THREADS, VARIABLES, WAITING,
                           admitted_per_sec, api_name, claim_heatmap, cursor_per_sec, error_ratio, event_list, in_event, pods,
                           present, quantile, redis_errors, rps, short_pod, startup_dist, tg_search)
 from grafana import (ANY_YELLOW, AT_LEAST_ONE, BLUE, CW_USE1, GRAY, GREEN, ORANGE, PURPLE, RED, REQUEST_FLOOR, YELLOW, by_name, cw,
-                     cw_expr, dashboard, drop_empty_series, line, link, of_max, peak_label, prom, ref_line, row, series, stack,
+                     cw_expr, cw_zero_line, dashboard, drop_empty_series, line, link, of_max, peak_label, prom, ref_line, row, series, stack,
                      stat_tile, steps, strip, text_labels, text_panel, tile_target, timeseries, value_map)
 
 UID = "tetra-event-graph"
@@ -73,16 +73,19 @@ def story():
                       unit="reqps", no_value=EMPTY, overrides=[
                           series("요청량", BLUE, fill=30),
                           series("발급 p95", ORANGE, fill=0, right=True, unit="s", thresholds=P95, threshold_lines=True)])
-    edge = timeseries("앞단 5xx · ALB · CloudFront (공용)", "ALB 5xx = 발급 ALB 가 직접 만든 5xx(대상이 없거나 응답 없음, 1분 합 — "
-                      "없으면 선이 없다). CloudFront 5xx 비율 = 배포 전체 5xx 비율(오른쪽 축 %, 요청이 있던 분만). 둘 다 모든 테넌트 합 — 이벤트로 "
-                      "나눌 차원이 없다. 튀면 앱에 닿기 전에 실패한 것(Pod 가 Ready 에서 빠질 때 등). CloudWatch 1분", 8, [
-                          cw("AWS/ApplicationELB", "HTTPCode_ELB_5XX_Count", {"LoadBalancer": ISSUANCE_ALB}, "Sum", "ALB 5xx/분",
-                             period="60"),
-                          cw("AWS/CloudFront", "5xxErrorRate", CF, "Average", "CloudFront 5xx 비율", period="60", ds=CW_USE1)],
-                      decimals=0, minmax=(0, None), no_value=EMPTY, transformations=drop_empty_series(), overrides=[
+    edge = timeseries("앞단 5xx · ALB · CloudFront (공용)", "ALB 5xx = 발급 ALB 가 직접 만든 5xx(대상이 없거나 응답 없음, 1분 합). 이벤트 중 "
+                      "없는 분은 회색 0 선 'ALB 5xx 없음'(CloudWatch 는 0 인 분에 점을 주지 않는다 — 범위 끝 3분은 아직 안 들어왔을 수 있어 긋지 "
+                      "않는다). CloudFront 5xx 비율 = 배포 전체 5xx 비율(오른쪽 축 %, 요청이 있던 분만). 둘 다 모든 테넌트 합 — 이벤트로 "
+                      "나눌 차원이 없다. 튀면 앱에 닿기 전에 실패한 것(Pod 가 Ready 에서 빠질 때 등). CloudWatch 1분", 8, cw_zero_line([
+                          ("ALB 5xx/분", cw("AWS/ApplicationELB", "HTTPCode_ELB_5XX_Count", {"LoadBalancer": ISSUANCE_ALB}, "Sum",
+                                            "ALB 5xx/분", period="60", hide=True)),
+                          ("CloudFront 5xx 비율", cw("AWS/CloudFront", "5xxErrorRate", CF, "Average", "CloudFront 5xx 비율", period="60",
+                                                   ds=CW_USE1, hide=True))], "ALB 5xx 없음", ["ALB 5xx/분"], present()),
+                      count=True, no_value=EMPTY, transformations=drop_empty_series(), overrides=[  # 횟수 축 — 0 선만 있어도 0~1
                           by_name("ALB 5xx/분", ("color", {"mode": "fixed", "fixedColor": ORANGE}), ("custom.drawStyle", "bars"),
                                   ("custom.fillOpacity", 80)),
-                          series("CloudFront 5xx 비율", RED, right=True, unit="percent", decimals=2, minmax=(0, None))])
+                          series("CloudFront 5xx 비율", RED, right=True, unit="percent", decimals=2, minmax=(0, None), span=True),
+                          series("ALB 5xx 없음", GRAY, fill=0)])
     return row("② 요청량 · 발급 p95 · 앞단 5xx", [line(9, load, edge)])
 
 
@@ -109,14 +112,16 @@ def traffic():
     status = (f'label_replace(label_replace(label_replace(label_replace(last_over_time({errs}[$__range]), "grp", "$1", "status", '
               f'"(.*)"), "grp", "401 · 403 세션 · 토큰", "status", "401|403"), "grp", "409 시작 전 · 이미 발급", "status", "409"), '
               f'"grp", "5xx", "status", "5..")')
-    none = (f'(label_replace({present()}, "grp", "4xx · 5xx 없음", "", "") '
-            f'unless on() sum(last_over_time({errs}[$__range] @ end())))')  # 이벤트는 있는데 4xx · 5xx 가 한 건도 없으면 0 선
+    watched = f'http_server_requests_seconds_count{{{EV},uri!~"{EXCL}",status=~"409|5.."}}'
+    none = (f'(label_replace({present()}, "grp", "5xx · 409 없음", "", "") '
+            f'unless on() sum(last_over_time({watched}[$__range] @ end())))')  # 이벤트는 있는데 5xx · 409 가 한 건도 없으면 0 선
     codes = timeseries("상태 코드별 4xx · 5xx 누적", "이벤트 시작부터의 누적 건수(_count 그대로, 끝난 Pod 는 마지막 값) — 드문 409 · 5xx 도 "
                        "첫 건부터 보인다(rate 는 첫 건을 놓친다). 401·403 = 세션 · 토큰, 409 = 시작 전 · 이미 발급, 그 밖의 4xx 는 "
-                       "코드 그대로. 한 건도 없으면 회색 0 선 '4xx · 5xx 없음'", 8, [prom(f"sum by (grp) ({status}) or {none}", "{{grp}}")],
+                       "코드 그대로. 5xx · 409 가 한 건도 없으면 회색 0 선 '5xx · 409 없음', 생기면 그 코드 색 선", 8,
+                       [prom(f"sum by (grp) ({status}) or {none}", "{{grp}}")],
                        count=True, no_value=EMPTY, step=True, overrides=[
                            series("401 · 403 세션 · 토큰", YELLOW), series("409 시작 전 · 이미 발급", ORANGE), series("5xx", RED),
-                           series("4xx · 5xx 없음", GRAY, fill=0)])
+                           series("5xx · 409 없음", GRAY, fill=0)])
 
     def total(cls):
         return (f'sum(last_over_time(http_server_requests_seconds_count{{{EV},uri!~"{EXCL}",status=~"{cls}.."}}[$__range])) '
@@ -231,8 +236,7 @@ def scaling():
                          "오류 = KEDA 가 지표를 못 읽은 횟수(오른쪽 축)", 6, [
                              prom(f'max(kube_horizontalpodautoscaler_status_target_metric{{{HPA},metric_target_type="average"}})',
                                   "트리거 값"),
-                             prom(in_event('sum(increase(keda_scaler_detail_errors_total{exported_namespace="tenant-$tenant",'
-                                           'scaledObject="issuance-$event"}[$__interval]))'), "스케일러 오류", interval="1m")],
+                             prom(in_event(f"sum(increase({KEDA_ERRORS}[$__interval]))"), "스케일러 오류", interval="1m")],
                          unit="reqps", minmax=(0, None), no_value=EMPTY, overrides=[
                              series("트리거 값", BLUE, thresholds=steps(BLUE, (KEDA_TARGET, RED)), threshold_lines=True),
                              series("스케일러 오류", ORANGE, right=True, fill=0, unit="none", count=True)])
@@ -295,24 +299,31 @@ def edge_aws():
                         cw("AWS/CloudFront", "Requests", CF, "Sum", "요청/분", period="60", ds=CW_USE1)],
                     decimals=0, minmax=(0, None), no_value=EMPTY, transformations=drop_empty_series(),
                     overrides=[series("요청/분", BLUE, fill=30)])
+    use1 = {"period": "60", "ds": CW_USE1, "hide": True}
     gate = timeseries("api-gate Function · WAF Count (공용)", "api-gate(CloudFront Function) 실행 수 — 게이트(입장 닫힘 503 · 종료 404)와 시간 "
-                      "응답(/api/issuance/time)이 여기서 처리된다. Function 오류 · WAF Count(Count 모드 규칙에 걸린 요청, 규칙 합 — 막지 않고 "
-                      "센다)는 없으면 선이 없다. 모든 테넌트 합. CloudWatch us-east-1, 1분 합", 8, [
-                          cw("AWS/CloudFront", "FunctionInvocations", API_GATE, "Sum", "Function 실행/분", period="60", ds=CW_USE1),
-                          cw("AWS/CloudFront", "FunctionExecutionErrors", API_GATE, "Sum", "Function 오류/분", period="60", ds=CW_USE1),
-                          cw_expr(f"SUM(SEARCH('{{AWS/WAFV2,Rule,WebACL}} MetricName=\"CountedRequests\" WebACL=\"{WAF}\" "
-                                  "NOT Rule=\"ALL\"', 'Sum', 60))", "WAF Count 매칭/분", period="60", ds=CW_USE1)],
-                      decimals=0, minmax=(0, None), no_value=EMPTY, transformations=drop_empty_series(), overrides=[
-                          series("Function 실행/분", "#73BFB8", fill=30), series("Function 오류/분", RED), series("WAF Count 매칭/분", ORANGE)])
+                      "응답(/api/issuance/time)이 여기서 처리된다. Function 오류는 이벤트 중 없는 분에 회색 0 선 'Function 오류 없음'(CloudWatch 는 "
+                      "0 인 분에 점을 주지 않는다 — 범위 끝 3분 제외). WAF Count(Count 모드 규칙에 걸린 요청, 규칙 합 — 막지 않고 센다)는 없으면 "
+                      "선이 없다. 모든 테넌트 합. CloudWatch us-east-1, 1분 합", 8, cw_zero_line([
+                          ("Function 실행/분", cw("AWS/CloudFront", "FunctionInvocations", API_GATE, "Sum", "Function 실행/분", **use1)),
+                          ("Function 오류/분", cw("AWS/CloudFront", "FunctionExecutionErrors", API_GATE, "Sum", "Function 오류/분", **use1)),
+                          ("WAF Count 매칭/분", cw_expr(f"SUM(SEARCH('{{AWS/WAFV2,Rule,WebACL}} MetricName=\"CountedRequests\" WebACL=\"{WAF}\" "
+                                                       "NOT Rule=\"ALL\"', 'Sum', 60))", "WAF Count 매칭/분", **use1))],
+                          "Function 오류 없음", ["Function 오류/분"], present()),
+                      count=True, no_value=EMPTY, transformations=drop_empty_series(), overrides=[
+                          series("Function 실행/분", "#73BFB8", fill=30, span=True), series("Function 오류/분", RED),
+                          series("WAF Count 매칭/분", ORANGE, span=True), series("Function 오류 없음", GRAY, fill=0)])
     alb = timeseries("ALB 대상 그룹 p99 · 5xx · 정상 대상", "이 테넌트 발급 대상 그룹(대상 그룹 이름에 이벤트 id 가 없어 테넌트 "
                      "토큰 + 시간 범위로 고른다 — 같은 테넌트 이벤트가 겹치면 섞임). 대상 p99(왼쪽) · 대상이 돌려준 5xx(1분 합) · 정상 대상 "
-                     "수(오른쪽 축). 앱 p99(④)보다 크면 Tomcat 앞에서 기다린 시간이 있다는 뜻. CloudWatch 서울", 8, [
-                         cw_expr(f"MAX({tg_search('TargetResponseTime', 'p99')})", "대상 p99", period="60"),
-                         cw_expr(f"SUM({tg_search('HTTPCode_Target_5XX_Count', 'Sum')})", "대상 5xx/분", period="60"),
-                         cw_expr(f"SUM({tg_search('HealthyHostCount', 'Minimum')})", "정상 대상", period="60")],
+                     "수(오른쪽 축). 대상 5xx 는 이벤트 중 없는 분에 회색 0 선 '대상 5xx 없음'(범위 끝 3분 제외). 앱 p99(④)보다 크면 Tomcat 앞에서 "
+                     "기다린 시간이 있다는 뜻. CloudWatch 서울", 8, cw_zero_line([
+                         ("대상 p99", cw_expr(f"MAX({tg_search('TargetResponseTime', 'p99')})", "대상 p99", period="60", hide=True)),
+                         ("대상 5xx/분", cw_expr(f"SUM({tg_search('HTTPCode_Target_5XX_Count', 'Sum')})", "대상 5xx/분", period="60", hide=True)),
+                         ("정상 대상", cw_expr(f"SUM({tg_search('HealthyHostCount', 'Minimum')})", "정상 대상", period="60", hide=True))],
+                         "대상 5xx 없음", ["대상 5xx/분"], present()),
                      unit="s", minmax=(0, None), no_value=EMPTY, transformations=drop_empty_series(), overrides=[
-                         series("대상 p99", ORANGE), series("대상 5xx/분", RED, right=True, unit="none", decimals=0),
-                         series("정상 대상", GREEN, right=True, unit="none", decimals=0, fill=0)])
+                         series("대상 p99", ORANGE, span=True), series("대상 5xx/분", RED, right=True, unit="none", decimals=0),
+                         series("정상 대상", GREEN, right=True, unit="none", decimals=0, fill=0, span=True),
+                         series("대상 5xx 없음", GRAY, right=True, unit="none", decimals=0, fill=0)])  # 대상 5xx/분과 같은 축(설정이 다르면 축이 하나 더 생긴다)
     rds = {"DBInstanceIdentifier": RDS}
     rds_graph = timeseries("RDS CPU · 연결 (공용) · 기준 80%", f"{RDS} CPU 사용률(왼쪽 축 %, 점선 = Console 주의 80%)과 연결 수(오른쪽 축) — 발급 "
                            "INSERT 가 몰리는 시각에 같이 본다. 공용 DB(모든 테넌트). CloudWatch 서울 1분", 8, [

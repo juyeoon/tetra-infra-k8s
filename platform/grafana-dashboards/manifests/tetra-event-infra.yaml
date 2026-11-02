@@ -607,7 +607,7 @@ data:
           "type": "canvas",
           "id": 3,
           "title": "",
-          "description": "Ready api Pod 가 1분 넘게 수집되지 않으면(up) 주의, redis_up · redis-exporter up 이 0 이면 위험(Console 'Redis 연결 끊김') — 끊기면 모든 패널이 비어 장애처럼 보인다. 부제 = 범위 최대. 칸 단계 = 범위 안 가장 나쁜 값",
+          "description": "Ready api Pod 가 1분 넘게 수집되지 않으면(up) 주의, redis_up · redis-exporter up 이 0 인 채 1분 이어지면 위험(Console 'Redis 연결 끊김' — 이벤트 정리 중(issuance Deployment 삭제 표시 · 0 으로 줄임)은 빼서 종료 잡음은 울리지 않는다) — 끊기면 모든 패널이 비어 장애처럼 보인다. 부제 = 범위 최대(redis_up 은 범위 끝, 정리 중 제외). 칸 단계 = 범위 안 가장 나쁜 값",
           "gridPos": {
             "h": 3,
             "w": 3,
@@ -625,7 +625,7 @@ data:
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(label_replace(label_replace(((max(vector(0) or (label_replace(vector(2), \"c\", \"1\", \"\", \"\") and on() (max_over_time(((min_over_time((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)))[1m:15s]) > 0) and (count_over_time((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)))[1m:15s]) >= 4))[$__range:15s]) > 0)) or (label_replace(vector(3), \"c\", \"2\", \"\", \"\") and on() (min_over_time((min(redis_up{event_id=\"$event\"}))[$__range:15s]) == 0)) or (label_replace(vector(3), \"c\", \"3\", \"\", \"\") and on() (min_over_time((min(up{job=~\".*redis.*\",event_id=\"$event\"}))[$__range:15s]) == 0)))) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) * on() group_left(u) count_values (\"u\", (round(max_over_time((sum(up{job=\"issuance-$event\"}))[$__range:15s])) or on() vector(-1))) * on() group_left(r) count_values (\"r\", (round(max_over_time((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))[$__range:15s])) or on() vector(-1))) * on() group_left(x) count_values (\"x\", (last_over_time((min(redis_up{event_id=\"$event\"}))[$__range:15s]) or on() vector(-1))), \"u\", \"–\", \"u\", \"-1\"), \"r\", \"–\", \"r\", \"-1\"), \"x\", \"–\", \"x\", \"-1\"), \"sub_src\", \";\", \"u\", \"r\", \"x\"), \"sub\", \"앱 up ${1}/${2} · redis_up ${3}\", \"sub_src\", \"(.*);(.*);(.*)\"), \"u\", \"\", \"\", \"\"), \"r\", \"\", \"\", \"\"), \"x\", \"\", \"\", \"\"), \"sub_src\", \"\", \"\", \"\") or on() label_replace(vector(NaN), \"sub\", \"이 구간에 이벤트 데이터 없음\", \"\", \"\")",
+              "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(label_replace(label_replace(((max(vector(0) or (label_replace(vector(2), \"c\", \"1\", \"\", \"\") and on() (max_over_time(((min_over_time((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)))[1m:15s]) > 0) and (count_over_time((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)))[1m:15s]) >= 4))[$__range:15s]) > 0)) or (label_replace(vector(3), \"c\", \"2\", \"\", \"\") and on() (max_over_time(((count_over_time(((((min(redis_up{event_id=\"$event\"})) == 0) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) == 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0))[1m:15s])) >= 4)[$__range:15s]) > 0)))) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) * on() group_left(u) count_values (\"u\", (round(max_over_time((sum(up{job=\"issuance-$event\"}))[$__range:15s])) or on() vector(-1))) * on() group_left(r) count_values (\"r\", (round(max_over_time((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))[$__range:15s])) or on() vector(-1))) * on() group_left(x) count_values (\"x\", (last_over_time(((min(redis_up{event_id=\"$event\"})) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0))[$__range:15s]) or on() vector(-1))), \"u\", \"–\", \"u\", \"-1\"), \"r\", \"–\", \"r\", \"-1\"), \"x\", \"–\", \"x\", \"-1\"), \"sub_src\", \";\", \"u\", \"r\", \"x\"), \"sub\", \"앱 up ${1}/${2} · redis_up ${3}\", \"sub_src\", \"(.*);(.*);(.*)\"), \"u\", \"\", \"\", \"\"), \"r\", \"\", \"\", \"\"), \"x\", \"\", \"\", \"\"), \"sub_src\", \"\", \"\", \"\") or on() label_replace(vector(NaN), \"sub\", \"이 구간에 이벤트 데이터 없음\", \"\", \"\")",
               "legendFormat": "",
               "instant": true,
               "range": false,
@@ -1939,7 +1939,7 @@ data:
           "type": "canvas",
           "id": 7,
           "title": "",
-          "description": "위험 = redis_up 0 · OOM · 거부된 연결 · CPU ≥ 90%(단일 스레드 1코어). 주의 = 메모리 ≥ 80%(Console) · 재시작. 부제 = 범위 최대(연결은 범위 끝). 칸 단계 = 범위 안 가장 나쁜 값",
+          "description": "위험 = redis_up · redis-exporter up 0 이 1분 이어짐(수집 칸과 같다 — 이벤트 정리 중 제외) · OOM · 거부된 연결 · CPU ≥ 90%(단일 스레드 1코어). 주의 = 메모리 ≥ 80%(Console) · 재시작. 부제 = 범위 최대(연결은 범위 끝). 칸 단계 = 범위 안 가장 나쁜 값",
           "gridPos": {
             "h": 3,
             "w": 3,
@@ -1957,7 +1957,7 @@ data:
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(label_replace(label_replace(((max(vector(0) or (label_replace(vector(2), \"c\", \"1\", \"\", \"\") and on() (max_over_time((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"}))[$__range:15s]) >= 0.8)) or (label_replace(vector(2), \"c\", \"2\", \"\", \"\") and on() (round(sum(increase(kube_pod_container_status_restarts_total{namespace=\"tenant-$tenant\",pod=~\"redis-$event-.*\",container=\"redis\"}[$__range]))) >= 1)) or (label_replace(vector(3), \"c\", \"3\", \"\", \"\") and on() (min_over_time((min(redis_up{event_id=\"$event\"}))[$__range:15s]) == 0)) or (label_replace(vector(3), \"c\", \"4\", \"\", \"\") and on() (max_over_time((sum(rate(redis_rejected_connections_total{event_id=\"$event\"}[1m])) + (sum(rate(redis_errors_total{event_id=\"$event\",err=~\"OOM.*\"}[1m])) or on() 0 * min(redis_up{event_id=\"$event\"})))[$__range:15s]) > 0)) or (label_replace(vector(3), \"c\", \"5\", \"\", \"\") and on() (max_over_time((sum(rate(container_cpu_usage_seconds_total{namespace=\"tenant-$tenant\",pod=~\"redis-$event-.*\",container=\"redis\"}[1m])))[$__range:15s]) >= 0.9)))) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) * on() group_left(c) count_values (\"c\", (round(max_over_time((sum(rate(container_cpu_usage_seconds_total{namespace=\"tenant-$tenant\",pod=~\"redis-$event-.*\",container=\"redis\"}[1m])))[$__range:15s]) * 100) or on() vector(-1))) * on() group_left(m) count_values (\"m\", (round(max_over_time((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"}))[$__range:15s]) * 100) or on() vector(-1))) * on() group_left(n) count_values (\"n\", (round(last_over_time((max(redis_connected_clients{event_id=\"$event\"}))[$__range:15s])) or on() vector(-1))), \"c\", \"–\", \"c\", \"-1\"), \"m\", \"–\", \"m\", \"-1\"), \"n\", \"–\", \"n\", \"-1\"), \"sub_src\", \";\", \"c\", \"m\", \"n\"), \"sub\", \"CPU ${1}% · 메모리 ${2}% · 연결 ${3}\", \"sub_src\", \"(.*);(.*);(.*)\"), \"c\", \"\", \"\", \"\"), \"m\", \"\", \"\", \"\"), \"n\", \"\", \"\", \"\"), \"sub_src\", \"\", \"\", \"\") or on() label_replace(vector(NaN), \"sub\", \"이 구간에 이벤트 데이터 없음\", \"\", \"\")",
+              "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(label_replace(label_replace(((max(vector(0) or (label_replace(vector(2), \"c\", \"1\", \"\", \"\") and on() (max_over_time((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"}))[$__range:15s]) >= 0.8)) or (label_replace(vector(2), \"c\", \"2\", \"\", \"\") and on() (round(sum(increase(kube_pod_container_status_restarts_total{namespace=\"tenant-$tenant\",pod=~\"redis-$event-.*\",container=\"redis\"}[$__range]))) >= 1)) or (label_replace(vector(3), \"c\", \"3\", \"\", \"\") and on() (max_over_time(((count_over_time(((((min(redis_up{event_id=\"$event\"})) == 0) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) == 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0))[1m:15s])) >= 4)[$__range:15s]) > 0)) or (label_replace(vector(3), \"c\", \"4\", \"\", \"\") and on() (max_over_time((sum(rate(redis_rejected_connections_total{event_id=\"$event\"}[1m])) + (sum(rate(redis_errors_total{event_id=\"$event\",err=~\"OOM.*\"}[1m])) or on() 0 * min(redis_up{event_id=\"$event\"})))[$__range:15s]) > 0)) or (label_replace(vector(3), \"c\", \"5\", \"\", \"\") and on() (max_over_time((sum(rate(container_cpu_usage_seconds_total{namespace=\"tenant-$tenant\",pod=~\"redis-$event-.*\",container=\"redis\"}[1m])))[$__range:15s]) >= 0.9)))) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) * on() group_left(c) count_values (\"c\", (round(max_over_time((sum(rate(container_cpu_usage_seconds_total{namespace=\"tenant-$tenant\",pod=~\"redis-$event-.*\",container=\"redis\"}[1m])))[$__range:15s]) * 100) or on() vector(-1))) * on() group_left(m) count_values (\"m\", (round(max_over_time((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"}))[$__range:15s]) * 100) or on() vector(-1))) * on() group_left(n) count_values (\"n\", (round(last_over_time((max(redis_connected_clients{event_id=\"$event\"}))[$__range:15s])) or on() vector(-1))), \"c\", \"–\", \"c\", \"-1\"), \"m\", \"–\", \"m\", \"-1\"), \"n\", \"–\", \"n\", \"-1\"), \"sub_src\", \";\", \"c\", \"m\", \"n\"), \"sub\", \"CPU ${1}% · 메모리 ${2}% · 연결 ${3}\", \"sub_src\", \"(.*);(.*);(.*)\"), \"c\", \"\", \"\", \"\"), \"m\", \"\", \"\", \"\"), \"n\", \"\", \"\", \"\"), \"sub_src\", \"\", \"\", \"\") or on() label_replace(vector(NaN), \"sub\", \"이 구간에 이벤트 데이터 없음\", \"\", \"\")",
               "legendFormat": "",
               "instant": true,
               "range": false,
@@ -3591,6 +3591,26 @@ data:
                   "options": "app 풀 CPU Requests"
                 },
                 "properties": [
+                  {
+                    "id": "thresholds",
+                    "value": {
+                      "mode": "absolute",
+                      "steps": [
+                        {
+                          "color": "green",
+                          "value": null
+                        },
+                        {
+                          "color": "yellow",
+                          "value": 0.7
+                        },
+                        {
+                          "color": "red",
+                          "value": 0.85
+                        }
+                      ]
+                    }
+                  },
                   {
                     "id": "mappings",
                     "value": [
@@ -6786,7 +6806,7 @@ data:
           "type": "stat",
           "id": 21,
           "title": "",
-          "description": "범위 안 재시작 합 · OOMKilled 컨테이너 · Readiness 실패(kubelet probe, 실패한 적 있는 api Pod 수 — 기동 중에도 생긴다) · 이미지 받기 실패(ErrImagePull · ImagePullBackOff 였던 Pod 수). 재시작 · Readiness 1 이상 주황, OOM · 이미지 빨강",
+          "description": "범위 안 재시작 합 · OOMKilled 컨테이너 · Readiness 실패(kubelet probe, 실패한 적 있는 api Pod 수) · 이미지 받기 실패(ErrImagePull · ImagePullBackOff 였던 Pod 수). 재시작 · Readiness 1 이상 주황, OOM · 이미지 빨강. Readiness 실패는 기동 뒤 실패만(웜업 중 실패는 세지 않음)",
           "gridPos": {
             "h": 2,
             "w": 12,

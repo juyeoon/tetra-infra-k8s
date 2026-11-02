@@ -4,11 +4,12 @@
 # CloudFront · api-gate · RDS 는 공용 구간 — 이벤트별 숫자가 없어 '공용 · 전체'. CloudWatch 칸은 SQL 서버 식으로 판정(이벤트 밖은 '–')
 # 칸 값은 범위 안 가장 나쁜 값(최대). 기준은 Console TrafficRules · F1 상수(event_common). Loki 가 필요한 것(k8s 이벤트 로그 · 주석)은 Loki 뒤에
 from dash_platform import ADDONS_OK, NODE_CPU, RUNNING, SYSTEM_READY
-from event_common import (ALIVE, API_GATE, API_PENDING, API_POD, API_READY, APP_NODES, APP_PODS, CF, CLAIM_P95, EMPTY, ERR_DANGER,
-                          ERR_WARN, EV, EXCL, HPA_DESIRED, HPA_MAX, ISSUANCE_ALB, JOB, NS, OOM_SEL, P95_DANGER, P95_WARN, RDS,
-                          RDS_MAX_CONNECTIONS, REDIS_EXPORTER_UP, REDIS_MEM, REDIS_POD, REDIS_UP, REQ, RESTARTS_SEL, SESSIONS,
-                          THROTTLE, TOMCAT_THREADS, VARIABLES, api_name, claim_heatmap, error_ratio, first_seen, in_event, last_seen,
-                          pods, present, quantile, redis_errors, rps, short_pod, startup_dist, startup_max, tg_search)
+from event_common import (ALIVE, API_GATE, API_PENDING, API_POD, API_READY, APP_NODES, APP_PODS, APP_POOL_REQ_DANGER,
+                          APP_POOL_REQ_STEPS, CF, CLAIM_P95, CLEANUP, EMPTY, ERR_DANGER, ERR_WARN, EV, EXCL, HPA_DESIRED, HPA_MAX, ISSUANCE_ALB, JOB, KEDA_ERRORS, NS, OOM_SEL,
+                          P95_DANGER, P95_WARN, RDS, RDS_CONN_DANGER, RDS_CONN_WARN, RDS_CPU_WARN, RDS_MAX_CONNECTIONS, REDIS_CPU_DANGER,
+                          REDIS_DOWN_1M, REDIS_MEM, REDIS_MEM_WARN, REDIS_POD, REDIS_UP, REQ, RESTARTS_SEL, SESSIONS, THROTTLE, THROTTLE_DANGER,
+                          TOMCAT_THREADS, VARIABLES, api_name, claim_heatmap, error_ratio, first_seen, in_event, last_seen, pods,
+                          present, quantile, redis_errors, rps, short_pod, startup_dist, startup_max, tg_search)
 from grafana import (ANY_RED, BLUE, CW_USE1, GREEN, HEAT_BLUE, ORANGE, PURPLE, RED, TRANSPARENT, YELLOW, bar_lcd, by_name, cw,
                      cw_expr, dashboard, gray_empty, html_graphics, line, link, marked_cell, nan_free, of_max, polystat,
                      prom, query_var, ref_at, ref_line, row, series, sql, sql_refs, stack, status_tile, steps, strip, table,
@@ -153,15 +154,18 @@ def lasting(x, window, points):
     return f"max_over_time(((min_over_time(({x}){w}) > 0) and (count_over_time(({x}){w}) >= {points})){R}) > 0"
 
 
+REDIS_DOWN_LASTED = f"max_over_time((({REDIS_DOWN_1M}) >= 4){R}) > 0"  # 범위 안에 Redis 끊김이 1분 이어진 적이 있다(이벤트 정리 중 제외)
+
+
 def tiles():
     up_sum = f"sum(up{{{JOB}}})"
     unscraped = (f'count(((kube_pod_status_ready{{{NS},condition="true"}} == 1) * on(namespace,pod) group_left() {pods("api")}) '
                  f"unless on(pod) (up{{{JOB}}} == 1))")  # Ready 인데 수집이 안 되는 api Pod
-    collect = gated_tile("수집", "Ready api Pod 가 1분 넘게 수집되지 않으면(up) 주의, redis_up · redis-exporter up 이 0 이면 위험(Console "
-                         "'Redis 연결 끊김') — 끊기면 모든 패널이 비어 장애처럼 보인다. 부제 = 범위 최대",
-                         worst(warn=[lasting(unscraped, "1m", 4)],
-                               danger=[f"min_over_time(({REDIS_UP}){R}) == 0", f"min_over_time(({REDIS_EXPORTER_UP}){R}) == 0"]),
-                         [("u", f"round({pk(up_sum)})"), ("r", f"round({pk(API_READY)})"), ("x", lst(REDIS_UP))],
+    collect = gated_tile("수집", "Ready api Pod 가 1분 넘게 수집되지 않으면(up) 주의, redis_up · redis-exporter up 이 0 인 채 1분 이어지면 위험"
+                         "(Console 'Redis 연결 끊김' — 이벤트 정리 중(issuance Deployment 삭제 표시 · 0 으로 줄임)은 빼서 종료 잡음은 울리지 않는다) — "
+                         "끊기면 모든 패널이 비어 장애처럼 보인다. 부제 = 범위 최대(redis_up 은 범위 끝, 정리 중 제외)",
+                         worst(warn=[lasting(unscraped, "1m", 4)], danger=[REDIS_DOWN_LASTED]),
+                         [("u", f"round({pk(up_sum)})"), ("r", f"round({pk(API_READY)})"), ("x", lst(f"({REDIS_UP}) unless on() {CLEANUP}"))],
                          [("sub", ["u", "r", "x"], [("(.*);(.*);(.*)", "앱 up ${1}/${2} · redis_up ${3}")])])
     cf = {"DistributionId": CF["DistributionId"], "Region": "Global"}
     edge = sql_tile("엣지 (공용)", "CloudFront(배포 하나 · 모든 테넌트 합) 5xx 비율 1분 최대 — 주의 1% · 위험 2%(Console 5xx 기준). api-gate "
@@ -195,13 +199,14 @@ def tiles():
                    "CONCAT(COALESCE(CAST(ready AS SIGNED), '–'), '/', COALESCE(CAST(mx AS SIGNED), '–'), ' · 5xx ', "
                    "CAST(elb + t5 AS SIGNED), ' · p99 ', COALESCE(CONCAT(CAST(ROUND(p99 * 1000) AS SIGNED), 'ms'), '–'))")
     err, p95, thr = pk(nan_free(error_ratio())), pk(nan_free(CLAIM_P95)), pk(nan_free(THROTTLE))
-    app = gated_tile("앱 Pod", "위험 = 5xx ≥ 2% · 발급 p95 ≥ 2초 · CPU 스로틀 ≥ 50%(PoC R3) · Tomcat 바쁜 스레드 ≥ 200 · Hikari 타임아웃 · "
+    app = gated_tile("앱 Pod", f"위험 = 5xx ≥ 2% · 발급 p95 ≥ 2초 · CPU 스로틀 ≥ {THROTTLE_DANGER:.0%}(PoC R3) · Tomcat 바쁜 스레드 ≥ "
+                     f"{TOMCAT_THREADS} · Hikari 타임아웃 · "
                      "OOMKilled · 메모리 ≥ 85%. 주의 = 5xx ≥ 1% · p95 ≥ 500ms · Pod 최대(Ready = KEDA 최대) · 재시작 · Hikari 대기. "
                      "부제(한 줄) = 범위 끝 Ready / KEDA 최대 · 발급 p95 · 5xx 범위 최대(1분 창)",
                      worst(warn=[f"{err} >= {ERR_WARN}", f"{p95} >= {P95_WARN}", POD_AT_MAX,
                                  f"round(sum(increase(kube_pod_container_status_restarts_total{{{NS},{API_POD}}}[$__range]))) >= 1",
                                  f"{pk(f'max(hikaricp_connections_pending{{{JOB}}})')} > 0"],
-                           danger=[f"{err} >= {ERR_DANGER}", f"{p95} >= {P95_DANGER}", f"{thr} >= 0.5",
+                           danger=[f"{err} >= {ERR_DANGER}", f"{p95} >= {P95_DANGER}", f"{thr} >= {THROTTLE_DANGER}",
                                    f"{pk(f'max(tomcat_threads_busy_threads{{{JOB}}})')} >= {TOMCAT_THREADS}",
                                    f"sum(increase(hikaricp_connections_timeout_total{{{JOB}}}[$__range])) >= 1",
                                    f'sum(max_over_time(kube_pod_container_status_last_terminated_reason{{{NS},{API_POD},'
@@ -211,23 +216,24 @@ def tiles():
                      [("sub", ["r", "m", "p", "e"], [("(.*);(.*);(.*);(.*)", "${1}/${2} · p95 ${3}ms · 5xx ${4}%"),
                                                      ("(.*);(.*);–;(.*)", "${1}/${2} · p95 – · 5xx ${3}%")])])
     redis_restarts = f'kube_pod_container_status_restarts_total{{{NS},{REDIS_POD},container="redis"}}'
-    redis = gated_tile("Redis", "위험 = redis_up 0 · OOM · 거부된 연결 · CPU ≥ 90%(단일 스레드 1코어). 주의 = 메모리 ≥ 80%(Console) · 재시작. "
-                       "부제 = 범위 최대(연결은 범위 끝)",
-                       worst(warn=[f"{pk(REDIS_MEM)} >= 0.8", f"round(sum(increase({redis_restarts}[$__range]))) >= 1"],
-                             danger=[f"min_over_time(({REDIS_UP}){R}) == 0", f"{pk(redis_errors('1m'))} > 0", f"{pk(REDIS_CPU)} >= 0.9"]),
+    redis = gated_tile("Redis", "위험 = redis_up · redis-exporter up 0 이 1분 이어짐(수집 칸과 같다 — 이벤트 정리 중 제외) · OOM · 거부된 연결 · "
+                       f"CPU ≥ {REDIS_CPU_DANGER:.0%}(단일 스레드 1코어). 주의 = 메모리 ≥ {REDIS_MEM_WARN:.0%}(Console) · 재시작. 부제 = 범위 최대(연결은 범위 끝)",
+                       worst(warn=[f"{pk(REDIS_MEM)} >= {REDIS_MEM_WARN}", f"round(sum(increase({redis_restarts}[$__range]))) >= 1"],
+                             danger=[REDIS_DOWN_LASTED, f"{pk(redis_errors('1m'))} > 0", f"{pk(REDIS_CPU)} >= {REDIS_CPU_DANGER}"]),
                        [("c", f"round({pk(REDIS_CPU)} * 100)"), ("m", f"round({pk(REDIS_MEM)} * 100)"),
                         ("n", f"round({lst(f'max(redis_connected_clients{{{EV}}})')})")],
                        [("sub", ["c", "m", "n"], [("(.*);(.*);(.*)", "CPU ${1}% · 메모리 ${2}% · 연결 ${3}")])])
     rds_dims = {"DBInstanceIdentifier": RDS}
-    warn_conn, danger_conn = round(RDS_MAX_CONNECTIONS * 0.7), round(RDS_MAX_CONNECTIONS * 0.85)
-    rds = sql_tile("RDS (공용)", f"{RDS}(모든 테넌트 공용) — 위험 = 연결 ≥ {danger_conn}(max_connections {RDS_MAX_CONNECTIONS} 의 85%), 주의 = CPU ≥ "
-                   f"80%(Console) · 연결 ≥ {warn_conn}(70%). 쓰기 지연은 판정하지 않고 숫자만. 1분 최대, CloudWatch 서울, 범위에 이 이벤트가 "
+    warn_conn, danger_conn = round(RDS_MAX_CONNECTIONS * RDS_CONN_WARN), round(RDS_MAX_CONNECTIONS * RDS_CONN_DANGER)
+    rds = sql_tile("RDS (공용)", f"{RDS}(모든 테넌트 공용) — 위험 = 연결 ≥ {danger_conn}(max_connections {RDS_MAX_CONNECTIONS} 의 "
+                   f"{RDS_CONN_DANGER:.0%}), 주의 = CPU ≥ {RDS_CPU_WARN}%(Console) · 연결 ≥ {warn_conn}({RDS_CONN_WARN:.0%}). 쓰기 지연은 판정하지 "
+                   "않고 숫자만. 1분 최대, CloudWatch 서울, 범위에 이 이벤트가 "
                    "있을 때만", [
                        cw("AWS/RDS", "CPUUtilization", rds_dims, "Average", "CPU", period="60", hide=True),
                        cw("AWS/RDS", "DatabaseConnections", rds_dims, "Maximum", "연결", period="60", hide=True),
                        cw("AWS/RDS", "WriteLatency", rds_dims, "Average", "쓰기 지연", period="60", hide=True)],
                    {"cpu": agg("MAX", 0), "conn": agg("MAX", 1), "wl": agg("MAX", 2)},
-                   level_sql([f"conn >= {danger_conn}"], ["cpu >= 80", f"conn >= {warn_conn}"]),
+                   level_sql([f"conn >= {danger_conn}"], [f"cpu >= {RDS_CPU_WARN}", f"conn >= {warn_conn}"]),
                    "CONCAT('CPU ', CAST(ROUND(cpu) AS SIGNED), '% · 연결 ', CAST(conn AS SIGNED), ' · 쓰기 ', "
                    "FORMAT(wl * 1000, 1), 'ms')")
     scale = gated_tile("확장", "진행 중(파랑) = 범위 끝 KEDA 목표 > Ready. 주의 = Pending 이 5분 넘게 이어짐(Console) · Pod 최대 · Pod 기동(생성 → "
@@ -235,8 +241,7 @@ def tiles():
                        worst(progress=[f"{lst(HPA_DESIRED)} > {lst(API_READY)}"],
                              warn=[lasting(API_PENDING, "5m", 20), POD_AT_MAX,
                                    f"{startup_max()} >= 90"],
-                             danger=['sum(increase(keda_scaler_detail_errors_total{exported_namespace="tenant-$tenant",'
-                                     'scaledObject="issuance-$event"}[$__range])) >= 1']),
+                             danger=[f"sum(increase({KEDA_ERRORS}[$__range])) >= 1"]),
                        [("d", f"round({lst(HPA_DESIRED)})"), ("r", f"round({lst(API_READY)})"), ("p", f"round({lst(API_PENDING)})")],
                        [("sub", ["d", "r", "p"], [("(.*);(.*);(.*)", "KEDA 목표 ${1} · Ready ${2} · Pending ${3}"),
                                                   ("(.*);(.*);0", "KEDA 목표 ${1} · Ready ${2}")])])  # Pending 은 있을 때만 — 칸 부제 한 줄
@@ -298,23 +303,24 @@ def saturation():
     at_max = {**steps(GREEN, (100, ORANGE)), "mode": "percentage"}  # 최대에 닿으면 주황(Console 주의 'Pod 최대')
     dash = ("mappings", [gray_empty("–")])
     lcd = bar_lcd("자원 한계", "범위 안 최대(Bar gauge Retro LCD). Ready Pod · KEDA 목표 = KEDA 최대 Pod 대비(값 / 최대, 닿으면 주황), CPU "
-                  "스로틀은 50% 가 끝(PoC R3 포화), Tomcat = 바쁜 스레드 ÷ 최대(가장 높은 Pod), DB 커넥션 = Hikari 사용 중 ÷ Pod 당 풀(지표 값, "
+                  f"스로틀은 {THROTTLE_DANGER:.0%} 가 끝(PoC R3 포화), Tomcat = 바쁜 스레드 ÷ 최대(가장 높은 Pod), DB 커넥션 = Hikari 사용 중 ÷ Pod 당 풀(지표 값, "
                   f"없으면 5), Redis CPU = 1코어 대비(단일 스레드), RDS 연결 = max_connections {RDS_MAX_CONNECTIONS} 대비(공용 · CloudWatch 1분 "
-                  "최대), app 풀 CPU Requests = Running Pod 요청 ÷ 할당 가능(클러스터 전체 — 85% 넘으면 다음 Pod 는 새 노드를 기다린다). KEDA "
+                  f"최대), app 풀 CPU Requests = Running Pod 요청 ÷ 할당 가능(클러스터 전체 — {APP_POOL_REQ_DANGER:.0%} 넘으면 다음 Pod 는 새 노드를 기다린다). KEDA "
                   "줄은 이벤트(ScaledObject)가 있을 때만 — 밖에서는 '이벤트 없음'", 8, targets,
                   transformations=[keda_t, hikari_t, {"id": "joinByField", "options": {"byField": "Time", "mode": "outer"}},
                                    {"id": "organize", "options": {"excludeByName": {"Time": True},
                                                                   "indexByName": {n: i for i, n in enumerate(names)}}}],
                   calc="max", no_value=EMPTY, overrides=[
         by_name(names[0], ("thresholds", at_max), dash), by_name(names[1], ("thresholds", at_max), ("mappings", [gray_empty("이벤트 없음")])),
-        by_name(names[2], ("max", 0.5), ("thresholds", steps(GREEN, (0.35, YELLOW), (0.5, RED))), dash),
+        by_name(names[2], ("max", THROTTLE_DANGER), ("thresholds", steps(GREEN, (0.35, YELLOW), (THROTTLE_DANGER, RED))), dash),
         by_name(names[3], dash),
         by_name(names[4], ("thresholds", {**steps(GREEN, (70, YELLOW), (85, RED)), "mode": "percentage"}), dash),
-        by_name(names[5], ("thresholds", steps(GREEN, (0.7, YELLOW), (0.9, RED))), dash),
-        by_name(names[6], ("thresholds", steps(GREEN, (0.8, YELLOW), (0.95, RED))), dash),
+        by_name(names[5], ("thresholds", steps(GREEN, (0.7, YELLOW), (REDIS_CPU_DANGER, RED))), dash),
+        by_name(names[6], ("thresholds", steps(GREEN, (REDIS_MEM_WARN, YELLOW), (0.95, RED))), dash),
         by_name(names[7], ("unit", f"suffix: / {RDS_MAX_CONNECTIONS}"), ("max", RDS_MAX_CONNECTIONS),
-                ("thresholds", steps(GREEN, (round(RDS_MAX_CONNECTIONS * 0.7), YELLOW), (round(RDS_MAX_CONNECTIONS * 0.85), RED)))),
-        by_name(names[8], ("mappings", [gray_empty("노드 없음")]))])
+                ("thresholds", steps(GREEN, (round(RDS_MAX_CONNECTIONS * RDS_CONN_WARN), YELLOW),
+                                     (round(RDS_MAX_CONNECTIONS * RDS_CONN_DANGER), RED)))),
+        by_name(names[8], ("thresholds", APP_POOL_REQ_STEPS), ("mappings", [gray_empty("노드 없음")]))])
     pod_ready = f"({POD_READY})"
     pods_expr = short_pod(f"(({POD_CPU}) and on(pod) ({pod_ready} == 1)) or (({pod_ready} == 0) * 0 - 1)")
     pods_poly = polystat("Pod CPU ÷ requests", "이 이벤트 api Pod 마다 CPU 사용 ÷ requests. 값 = 범위 안 최대(지난 범위도 마지막 값이 "
@@ -371,8 +377,9 @@ def scaling():
                                                                    for v in range(TOP + 1)]))),
                       by_name("app 노드", ("mappings", value_map(*[(v, str(v), PURPLE if v else DIM) for v in range(TOP + 1)])))])
     over_range = present(over_range=True)
-    events = strip("범위 안 재시작 합 · OOMKilled 컨테이너 · Readiness 실패(kubelet probe, 실패한 적 있는 api Pod 수 — 기동 중에도 생긴다) · "
-                   "이미지 받기 실패(ErrImagePull · ImagePullBackOff 였던 Pod 수). 재시작 · Readiness 1 이상 주황, OOM · 이미지 빨강", 12, [
+    events = strip("범위 안 재시작 합 · OOMKilled 컨테이너 · Readiness 실패(kubelet probe, 실패한 적 있는 api Pod 수) · "
+                   "이미지 받기 실패(ErrImagePull · ImagePullBackOff 였던 Pod 수). 재시작 · Readiness 1 이상 주황, OOM · 이미지 빨강. "
+                   "Readiness 실패는 기동 뒤 실패만(웜업 중 실패는 세지 않음)", 12, [
                        prom(f"round(sum(increase({RESTARTS_SEL}[$__range]))) or on() {over_range}", "재시작", instant=True),
                        prom(f"sum(max_over_time({OOM_SEL}[$__range])) or on() {over_range}", "OOMKilled", instant=True),
                        prom(f'count(sum by (pod) (increase(prober_probe_total{{{NS},{API_POD},probe_type="Readiness",result="failed"}}'

@@ -77,6 +77,8 @@ platform/grafana-dashboards/
   - HTML graphics JS 는 패널 데이터(`data.series`)만 쓴다 — 외부 스크립트 · 네트워크 · 글자 실행 · innerHTML 금지(build.py 금지어 검사), 글자는 `textContent`로만.
   - 이벤트 대시보드 규칙(도우미 기본값 — F2 · F3 도 같다):
     - 빈 상태: 시간 범위에 이벤트 데이터가 없으면 모든 패널이 같은 작은 회색 글자(`EMPTY`), 요약 칸은 회색 '–'. '수집 없음'은 이벤트는 있는데 수집이 안 된 경우만. CloudWatch 는 점이 없어도 빈 계열을 돌려줘 빈 축이 그려지므로 `drop_empty_series()` 변환을 붙인다. 히트맵은 빈 상태 글자를 바꿀 수 없다(Grafana 기본 No data).
+    - 0 인데 '없음'이 되지 않게: 이벤트 중 횟수가 한 번도 없으면 0(그래프는 회색 '… 없음' 0 선, 칸은 0), 이벤트 밖은 빈 상태 글자. CloudWatch 는 0 인 분에 점을 주지 않아 `cw_zero_line`(SQL 식)이 이벤트 중 점이 없는 분에 0 선을 긋는다 — 범위 끝 3분은 아직 안 들어왔을 수 있어 긋지 않고, CloudWatch 재료는 숨긴다(SQL 식과 같이 보내면 보이는 계열이 long 형식으로 와 이름 · 덮어쓰기가 깨진다). 지표 수는 그대로. `FILL(SUM(SEARCH))`는 쓰지 않는다(SEARCH 가 못 찾으면 오류이거나 계열이 사라진다). 플랫폼 ⑦ 은 이벤트가 없어 범위 전체(5분 칸).
+    - Redis 끊김: redis_up · redis-exporter up 이 0 인 채 1분 이어지면 빨강(`event_common.REDIS_DOWN_1M` ≥ 4 — 15초 점 4개). 이벤트 정리 중(issuance Deployment 삭제 표시 · spec 0, `CLEANUP`)은 빼서 끝날 때 exporter 가 먼저 끊기는 한 점은 울리지 않는다. Console · 경보도 같은 식(경보는 for: 2m).
     - 요약 칸(`stat_tile`): 큰 값 = 범위 안 최대, 이름 줄 = '<이름> · 최대에 처음 닿은 시각 · 지금 <마지막 값>'(`peak_label`), 'N / 최대'는 `of_max`.
       장애 대응(F3)은 관제라서 큰 값 = 지금(범위 안 마지막 값, `calc="lastNotNull"`), 이름 줄 = '<이름> · 최대 <범위 최대> · 기준 <값>'(`range_max_label`). 기준이 여럿인 칸(실제 입장 · Ready Pod)의 색은 단계(`worst`)로 — `level_color`.
     - 계층 판정 칸(`verdict_cell`, Canvas): SQL 식 한 줄이 lv(기준을 넘은 항목 수 0 정상 · 1 의심 · 2 이상 원인) · v<i>(항목 값 글자) · m<i>(항목 색)를 낸다. 기준 숫자는 F2 계층 상태 칸 · Console 과 같게 `event_common` 상수로. Grafana 줄(row)은 데이터로 펼칠 수 없어 판정 칸은 줄 밖, 그래프만 계층마다 줄.
@@ -87,6 +89,7 @@ platform/grafana-dashboards/
   - 새 대시보드: `dash_<이름>.py`(build() 가 grafana.dashboard(...) 를 돌려준다) → build.py 의 DASHBOARDS 에 넣는다 → 목록에 `kind: tetra` 항목 → build.py → gen-dashboards.py. 모듈 이름을 `platform` 처럼 표준 라이브러리와 같게 짓지 않는다.
 - 링크 · 경보는 대시보드 uid로 건다. 폴더 uid는 Grafana가 뜰 때마다 새로 만들어진다.
 - 이벤트 그래프 상세로 바로 가는 링크(Console · 알림 등): `/d/tetra-event-graph?var-tenant=<tenant_id>&var-event=<event_id>&from=<epoch ms>&to=<epoch ms>` — 실시간으로 볼 때는 `&refresh=30s`를 붙인다(기본은 새로고침 꺼짐). 대시보드 안에서는 맨 위 이벤트 목록의 이벤트 번호를 누르면 그 이벤트 구간(앞뒤 5분)으로 간다.
+- 장애 대응으로 바로 가는 링크(경보 등): `/d/tetra-incident?var-tenant=<tenant_id>&var-event=<event_id>&from=<epoch ms>&to=now` — 기본은 최근 15분 · 10초 갱신이고, 이벤트를 골라도 시간 범위는 따라가지 않는다(지난 이벤트는 위 링크 '이벤트 전체' · '장애 구간'). 경보 결과에 tenant_id · event_id 라벨이 남아야 링크를 만들 수 있다. from 은 경보 시작 − 15분 정도 — 범위가 길수록 `[$__range:15s]` 서브쿼리가 무거워진다.
 - 폴더는 `/`로 두 단계까지(`참고/Kubernetes`) — 깊이 한도를 넘으면 Grafana가 그 회차의 대시보드 읽기를 통째로 멈춘다. kube-prometheus-stack 기본 대시보드의 폴더는 `platform/kube-prometheus-stack/values.yaml`의 `grafana.sidecar.dashboards.annotations`.
 - 대시보드를 추가 · 삭제 · 폴더 이동해도 Grafana는 다시 뜨지 않는다(사이드카가 바로 반영). 비게 된 폴더는 Grafana가 다음에 뜰 때까지 남는다.
 - 생성 · 검사(저장소 루트, Python 3 표준 라이브러리만) — Tetra 를 고쳤으면 `tetra/build.py` 먼저:

@@ -94,10 +94,12 @@ def count_axis(decimals=None, minmax=None, soft_max=None):
 
 
 def series(name, color=None, display=None, dashed=False, fill=None, right=False, unit=None, minmax=None,
-           thresholds=None, threshold_lines=False, decimals=None, no_stack=False, soft_max=None, count=False):
+           thresholds=None, threshold_lines=False, decimals=None, no_stack=False, soft_max=None, count=False, span=False):
     """시계열 한 줄(범례 이름 · 표 열)의 덮어쓰기 — 이름 바꾸기 · 색 고정 · 점선 · 채움 · 오른쪽 축 · 단위 · 임계선
     no_stack = 쌓기(stack) 패널에서 이 줄만 쌓지 않는다(기준선). soft_max = 축을 적어도 여기까지(횟수 축의 1 등 — 임계선과는 같이 쓰지 않는다)
-    count = 이 줄의 축을 횟수 축으로(count_axis — 오른쪽 축의 오류 수 등). unit 을 바꾸면 그 축의 0 바닥도 ZERO_FLOOR 로"""
+    count = 이 줄의 축을 횟수 축으로(count_axis — 오른쪽 축의 오류 수 등). unit 을 바꾸면 그 축의 0 바닥도 ZERO_FLOOR 로.
+    같은 축의 줄끼리 축 설정(unit · decimals · min · soft_max)이 다르면 Grafana 가 축을 하나 더 그린다.
+    span = 빈 칸(NULL)을 건너 이어 그린다 — cw_zero_line 표에서 0 선이 없는 열(다른 열의 분에 NULL 이 생겨 외딴 점이 안 보인다)"""
     if count:
         decimals, minmax, soft_max = count_axis(decimals, minmax, soft_max)
     elif soft_max is None and unit and not fixed_max(minmax):
@@ -128,6 +130,8 @@ def series(name, color=None, display=None, dashed=False, fill=None, right=False,
         props.append(("custom.stacking", {"mode": "none", "group": "A"}))
     if soft_max is not None:
         props.append(("custom.axisSoftMax", soft_max))
+    if span:
+        props.append(("custom.spanNulls", True))
     return by_name(name, *props)
 
 
@@ -171,7 +175,7 @@ def cw(namespace, metric, dims, stat, label, period="3600", ds=CW_SEOUL, hide=Fa
 
 def cw_expr(expression, label, period="3600", ds=CW_SEOUL, hide=False):
     """CloudWatch 식 (SEARCH · SUM 등, ds = CW_SEOUL · CW_USE1). 요금은 SEARCH 가 찾은 지표 수만큼
-    SEARCH 가 아무것도 못 찾으면 SUM(SEARCH) 는 빈 결과, FILL(SUM(SEARCH), 0) 은 오류
+    SEARCH 가 아무것도 못 찾으면 SUM(SEARCH) 는 빈 결과(0행 표), FILL(SUM(SEARCH), 0) 은 오류(InternalError)이거나 계열이 사라진다
     hide(SQL 식의 재료)면 statistic 을 넣는다 — 식에는 쓰이지 않지만 서버가 없으면 거절한다(브라우저 패널은 기본값을 채운다)"""
     t = {"datasource": ds, "queryMode": "Metrics", "region": "default", "id": "", "namespace": "",
          "period": period, "matchExact": True, "expression": expression, "label": label,
@@ -654,6 +658,40 @@ def drop_empty_series():
                                                  "binary": {"left": {"fixed": "0"}, "operator": "*", "right": {"fixed": "0"}}}},
             {"id": "partitionByValues", "options": {"fields": ["rows"], "keepFields": False, "naming": {"asLabels": False}}},
             {"id": "renameByRegex", "options": {"regex": "/^(.+?) (?:\\{.*\\}|\\1)$/", "renamePattern": "$1"}}]
+
+
+CW_LAG = 180  # 초 — CloudWatch 1분 지표가 늦게 들어오는 최대(1~3분). 범위 끝 이만큼은 '없음' 0 선을 긋지 않는다
+
+
+def cw_zero_line(columns, zero, empty_of, grid, bucket=60):
+    """CloudWatch 계열 + '없음' 0 선(SQL 식) — CloudWatch 는 횟수가 0 인 칸에 점을 주지 않아 0 인데 선이 없다.
+    grid(Prometheus 식 — 값이 있는 처음 ~ 끝 칸 사이에만 0 을 긋는다: 이벤트 대시보드는 present(), 플랫폼은 vector(1)) 안에서 empty_of
+    계열이 모두 점이 없는 칸에 zero 이름의 0. 처음 ~ 끝으로 보는 것은 범위가 길면 Prometheus 간격이 칸보다 커져 점이 듬성듬성해서.
+    범위 끝은 아직 안 들어왔을 수 있어 칸이 끝나고 CW_LAG − 1분 지난 칸만(1분 칸이면 범위 끝 3분을 뺀다).
+    columns = [(이름, 숨긴 CloudWatch 쿼리)] — 열마다 계열 하나(지표 하나 · SUM(SEARCH) 등). 재료를 숨기는 것은 SQL 식과 같이 보내면 보이는
+    CloudWatch 계열이 long 형식(time · __value__)으로 와 이름 · 덮어쓰기가 깨져서 — SQL 이 Time · 이름 열 표 하나로 낸다(empty_of 밖의
+    열은 다른 열의 분에 NULL 이 생기니 series(span=True) 로 이어 그린다 — 따로 그리던 때와 같은 모양).
+    FILL(SUM(SEARCH), 0) 은 SEARCH 가 못 찾으면 0 을 채우지 못해(cw_expr) 쓰지 않는다. 지표 수(요금)는 columns 그대로. 돌려준 쿼리 목록을 패널 쿼리로"""
+    assert all(q.get("hide") for _, q in columns), "CloudWatch 재료는 hide=True"
+    none = -1  # grid 가 0행이면 SQL 표가 없다 — 이 값으로 채워 거른다
+    targets = [q for _, q in columns] + [prom(f"({grid}) or on() vector({none})", interval=f"{bucket // 60}m", hide=True),
+                                         prom("vector(time())", instant=True, table=True, hide=True)]  # 범위 끝 시각
+    *cols, g, end = sql_refs(*targets)
+    live = f"__value__ <> {none}"
+
+    def per(ref, value="", where="__value__ IS NOT NULL"):
+        return f"SELECT FLOOR(UNIX_TIMESTAMP(time) / {bucket}) AS m{value} FROM {ref} WHERE {where}"
+
+    slots = " UNION ALL ".join([per(g, ", time AS t", live)] + [per(r, ", time AS t") for r in cols])
+    names = [n for n, _ in columns]
+    empty = " AND ".join(f"c{names.index(n)}.v IS NULL" for n in empty_of)
+    q = (f"SELECT x.t AS Time, {', '.join(f'c{i}.v AS `{n}`' for i, n in enumerate(names))}, CASE WHEN x.m BETWEEN "
+         f"(SELECT MIN(m) FROM ({per(g, where=live)}) lo) AND (SELECT MAX(m) FROM ({per(g, where=live)}) hi) AND {empty} "
+         f"AND x.m * {bucket} <= (SELECT MAX(__value__) FROM {end}) - {CW_LAG + bucket - 60} THEN 0 END AS `{zero}` "
+         f"FROM (SELECT m, MIN(t) AS t FROM ({slots}) u GROUP BY m) x "
+         + " ".join(f"LEFT JOIN ({per(r, ', SUM(__value__) AS v')} GROUP BY m) c{i} ON c{i}.m = x.m" for i, r in enumerate(cols))
+         + " ORDER BY Time")
+    return targets + [sql(q)]
 
 
 def timeline(title, desc, w, targets, mappings, show_value="never", overrides=None, no_value=None):

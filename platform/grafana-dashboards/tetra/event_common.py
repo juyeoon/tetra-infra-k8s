@@ -145,6 +145,12 @@ HPA_MAX = f"max(kube_horizontalpodautoscaler_spec_max_replicas{{{HPA}}})"
 APP_NODES = '(count(kube_node_labels{label_tetra_io_pool="app"}) or vector(0))'  # 클러스터 전체 app 풀
 REDIS_UP = f"min(redis_up{{{EV}}})"
 REDIS_EXPORTER_UP = f'min(up{{job=~".*redis.*",{EV}}})'
+# 이벤트 정리 중 = issuance Deployment 삭제 표시가 있거나 0 으로 줄였다 — 끝날 때 exporter 가 먼저 끊기는 한 점(이벤트 14)을 Redis 끊김에서 뺀다
+CLEANUP = (f'(kube_deployment_deletion_timestamp{{{NS},deployment="issuance-$event"}} '
+           f'or kube_deployment_spec_replicas{{{NS},deployment="issuance-$event"}} == 0)')
+REDIS_DOWN = f"((({REDIS_UP}) == 0) or on() (({REDIS_EXPORTER_UP}) == 0)) unless on() {CLEANUP}"  # Redis 끊김 — 끊긴 점만 남는다(값 0)
+REDIS_DOWN_1M = f"count_over_time(({REDIS_DOWN})[1m:15s])"  # 지난 1분의 끊긴 점 수 — 4(15초 점 모두)면 1분 이어진 끊김 → 화면 빨강
+# Console · 경보도 같은 식(테넌트 · 이벤트별 — by (tenant_id, event_id) · label_replace), 경보는 for: 2m
 
 # ---------- 대상 · 기준 · 식 (F1 그래프 상세 · F2 이벤트 인프라가 같이 쓴다) ----------
 CF = {"DistributionId": "E4Z6V7C21VKLY", "Region": "Global"}  # 멀티테넌트 배포 하나(tetra-dev-mt) — 이벤트 차원이 없다
@@ -164,13 +170,15 @@ RESTARTS_SEL = f"kube_pod_container_status_restarts_total{{{NS},{APP_PODS}}}"  #
 OOM_SEL = f'kube_pod_container_status_last_terminated_reason{{{NS},{APP_PODS},reason="OOMKilled"}}'
 
 
-# F3 장애 대응 계층 판정 칸 기준 — F2 계층 상태 칸과 같은 숫자(F2 는 dash_event_infra 안에 같은 값을 쓴다)
+# 계층 기준 — F2 계층 상태 칸 · 자원 한계와 F3 판정 칸이 같은 숫자
 THROTTLE_DANGER = 0.5  # CPU 스로틀(가장 높은 Pod) — PoC R3 포화
 REDIS_CPU_DANGER = 0.9  # Redis CPU — 단일 스레드 1코어
 REDIS_MEM_WARN = 0.8  # Redis 메모리 — Console REDIS_MEMORY_WARN
-RDS_CPU_WARN = 80  # RDS CPU % — Console RDS_CPU_WARN_PERCENT
-RDS_CONN_WARN = 0.7  # RDS 연결 ÷ max_connections — F2 RDS 칸 주의
-APP_POOL_REQ_WARN = 0.8  # app 풀 CPU Requests ÷ 할당 가능 — 넘으면 다음 Pod 는 새 노드를 기다리기 쉽다(시안 · 지침 80%)
+RDS_CPU_WARN = 80  # RDS CPU % — Console RDS_CPU_WARN_PERCENT (정수 — SQL 글자에 그대로 들어간다)
+RDS_CONN_WARN, RDS_CONN_DANGER = 0.7, 0.85  # RDS 연결 ÷ max_connections — F2 RDS 칸 주의 · 위험
+KEDA_ERRORS = 'keda_scaler_detail_errors_total{exported_namespace="tenant-$tenant",scaledObject="issuance-$event"}'  # KEDA 가 지표를 못 읽은 횟수
+APP_POOL_REQ_WARN, APP_POOL_REQ_DANGER = 0.7, 0.85  # app 풀 CPU Requests ÷ 할당 가능 — F2 자원 한계 주의 · 위험(F3 판정은 주의)
+APP_POOL_REQ_STEPS = steps(GREEN, (APP_POOL_REQ_WARN, YELLOW), (APP_POOL_REQ_DANGER, RED))
 NODE_SLOW = 180  # 초 — app 노드가 생긴 지 이만큼 지나도 Ready 가 아니면 늦다(Ready 까지 보통 21~46초, 이벤트 13 · 14)
 TICKET = 'uri=~".*/ticket"'  # 번호표
 
