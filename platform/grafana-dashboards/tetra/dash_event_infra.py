@@ -540,6 +540,7 @@ def build():
                     tooltip="이 이벤트 데이터 구간(앞뒤 5분)으로 — 이력"),
                link(UID, "장애 구간", "var-tenant=${tenant}&var-event=${event}&from=${inc_from}&to=${inc_to}", keep_time=False,
                     tooltip="앱 5xx ≥ 2% 또는 발급 p95 ≥ 2초인 첫 시각 ~ 마지막 시각(앞뒤 5분), 없으면 이벤트 전체"),
-               link("tetra-event-graph", "Tetra / 이벤트 그래프 상세", "var-tenant=${tenant}&var-event=${event}")],
+               link("tetra-event-graph", "Tetra / 이벤트 그래프 상세", "var-tenant=${tenant}&var-event=${event}"),
+               link("tetra-incident", "Tetra / 이벤트 장애 대응", "var-tenant=${tenant}&var-event=${event}")],
         tags=["tetra", "event"], time_from="now-30m", refresh="10s", variables=INFRA_VARIABLES,
         quick_ranges=[("최근 30분", "now-30m"), ("최근 1시간", "now-1h"), ("최근 3시간", "now-3h")])

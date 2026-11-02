@@ -420,6 +420,18 @@ def of_max(expr, ref_id="B", field=None, match="byName"):
     return q, {"id": "configFromData", "options": opts}
 
 
+def level_color(level, ref_id, field=None, match="byName"):
+    """요약 칸 배경색을 값이 아니라 단계(level — LEVELS 의 0 · 2 · 3, PromQL 값 하나)로 — 지금 값과 기준이 여러 개인 칸(실제 입장 ·
+    Ready Pod 등). (쿼리, 변환) 을 돌려준다 — 쿼리는 칸의 ref_id 번째(instant 표: 라벨 color = TILE_SHADE 색), configFromData 가
+    필드 색을 고정색으로 바꾼다(임계값은 쓰이지 않는다). 값이 없으면(빈 칸) 매핑의 회색이 이긴다. field · match = of_max 와 같다"""
+    rules = [(str(v), TILE_SHADE.get(c, c)) for v, _, c in LEVELS]
+    q = prom(text_labels("vector(1)", [("lv", level)], [("color", ["lv"], rules)]), instant=True, table=True)
+    opts = {"configRefId": ref_id, "mappings": [{"fieldName": "color", "handlerKey": "color", "reducerId": "lastNotNull"}]}
+    if field:
+        opts["applyTo"] = {"id": match, "options": field}
+    return q, {"id": "configFromData", "options": opts}
+
+
 def bar_lcd(title, desc, w, targets, unit="percentunit", thresholds=USAGE, minmax=(0, 1), decimals=0,
             name_placement="auto", vertical=False, no_value="0", links=None, overrides=None, display_name=None, calc="lastNotNull",
             transformations=None):
@@ -737,6 +749,69 @@ def status_tile(title, desc, w, targets, value="Value", sub="sub", transformatio
                                                                       "result": {"text": TILE_EMPTY, "color": GRAY, "index": len(LEVELS)}}}]
     return _panel("canvas", "", desc, w, targets, mappings=mappings, no_value=TILE_EMPTY, decimals=0, transparent=True,
                   transformations=transformations, color={"mode": "fixed", "fixedColor": GRAY},
+                  options={"inlineEditing": False, "panZoom": False, "zoomToContent": False, "showAdvancedTypes": False,
+                           "tooltip": {"mode": "none", "disableForOneClick": False}, "root": root})
+
+
+# ---------- 계층 판정 칸 (Canvas) — 배지(원인 · 의심 · 정상) · 계층 이름 · 기준 항목 줄(이름 · 지금 값) ----------
+VERDICTS = ((0, "정상", GREEN), (1, "의심", YELLOW), (2, "원인", RED))  # 기준을 넘은 항목 수 0 · 1 · 2 이상
+NO_DATA, NUMBER_ONLY = -1, 9  # 판정 값 — 이벤트는 있는데 항목이 모두 비었다('수집 없음') · 판정하지 않는 숫자(항목 글자 색 = 회색)
+ITEM_ROW = 22  # 항목 줄 간격 px
+
+
+def _verdict_map(shade):
+    """판정 값 → 글자 · 색. shade = 배지 배경(TILE_SHADE 진한 색) / 아니면 항목 글자 색(밝은 색)"""
+    items = [(v, t, TILE_SHADE.get(c, c) if shade else c) for v, t, c in VERDICTS]
+    return value_map(*items, (NO_DATA, "수집 없음", GRAY), (NUMBER_ONLY, "", EMPTY_TEXT)) + [
+        {"type": "special", "options": {"match": "null+nan", "result": {"text": TILE_EMPTY, "color": GRAY, "index": len(items) + 2}}}]
+
+
+def verdict_cell(title, desc, w, targets, items, level="lv"):
+    """계층 판정 칸 (Canvas) — 왼쪽 위 배지(필드 level: VERDICTS 글자 · 진한 색, 이벤트 밖 '–') · 계층 이름(고정 글자) · 항목 줄마다
+    이름(고정) · 지금 값(글자 필드 v1, v2 … — 오른쪽 정렬, 색 = 필드 m1, m2 … 의 판정 값: 넘은 항목은 칸 판정 색, 아니면 초록,
+    판정하지 않는 숫자는 회색). 필드는 SQL 식 한 줄(AS 이름). 제목 없는 투명 패널 — 기준은 설명 (i)"""
+    def text(name, place, constraint, size, value, color, align="left"):
+        return {"type": "text", "name": name, "config": {"text": value, "color": color, "size": size, "align": align, "valign": "middle"},
+                "constraint": {"horizontal": constraint, "vertical": "top"}, "placement": {**place, "rotation": 0},
+                "background": {"color": {"fixed": TRANSPARENT}}, "border": {"color": {"fixed": TRANSPARENT}}}
+
+    badge = {"type": "rectangle", "name": "배지",
+             "config": {"text": {"mode": "field", "field": level, "fixed": TILE_EMPTY}, "color": {"fixed": "#ffffff"}, "size": 12,
+                        "align": "center", "valign": "middle"},
+             "constraint": {"horizontal": "left", "vertical": "top"},
+             "placement": {"left": 10, "top": 9, "width": 46, "height": 22, "rotation": 0},
+             "background": {"color": {"field": level, "fixed": GRAY}}, "border": {"color": {"fixed": TRANSPARENT}, "radius": 3}}
+    elements = [badge, text("계층", {"left": 64, "right": 8, "top": 8, "height": 24}, "leftright", 14,
+                            {"mode": "fixed", "fixed": title}, {"fixed": "#ffffff"})]
+    for i, name in enumerate(items, 1):
+        top = 40 + (i - 1) * ITEM_ROW
+        elements += [text(f"항목 {i}", {"left": 10, "right": 96, "top": top, "height": 20}, "leftright", 12,
+                          {"mode": "fixed", "fixed": name}, {"fixed": EMPTY_TEXT}),
+                     text(f"값 {i}", {"right": 10, "width": 92, "top": top, "height": 20}, "right", 12,
+                          {"mode": "field", "field": f"v{i}", "fixed": TILE_EMPTY}, {"field": f"m{i}", "fixed": GRAY}, align="right")]
+    root = {"type": "frame", "name": "칸", "elements": elements, "background": {"color": {"fixed": EMPTY_BG}},
+            "border": {"color": {"fixed": TRANSPARENT}, "radius": 4}}
+    marks = "/^m[0-9]+$/"
+    return _panel("canvas", "", desc, w, targets, no_value=TILE_EMPTY, decimals=0, transparent=True,
+                  color={"mode": "fixed", "fixedColor": GRAY},
+                  overrides=[by_name(level, ("mappings", _verdict_map(True))),
+                             {"matcher": {"id": "byRegexp", "options": marks}, "properties": [{"id": "mappings", "value": _verdict_map(False)}]}],
+                  options={"inlineEditing": False, "panZoom": False, "zoomToContent": False, "showAdvancedTypes": False,
+                           "tooltip": {"mode": "none", "disableForOneClick": False}, "root": root})
+
+
+def outline_tile(title, desc, w, targets, value="Value", big="top", sub="sub"):
+    """테두리 칸 (Canvas) — 칸 이름(고정) · 큰 글자(글자 필드 big) · 부제(글자 필드 sub). 테두리 · 큰 글자 색 = 필드 value 의 판정 값
+    (VERDICTS 밝은 색, 값이 없으면 회색). 배경은 패널 바탕색 — 요약 칸(배경색) 옆에서 '판정 결과'로 구별된다"""
+    name_px, big_px, sub_px = TILE_TEXT[0], 24, TILE_TEXT[0]
+    texts = [_canvas_text("칸 이름", 8, 18, name_px, {"mode": "fixed", "fixed": title}, EMPTY_TEXT),
+             _canvas_text("큰 글자", 28, 40, big_px, {"mode": "field", "field": big, "fixed": TILE_EMPTY}, "#ffffff"),
+             _canvas_text("부제", 72, 34, sub_px, {"mode": "field", "field": sub, "fixed": ""}, EMPTY_TEXT, valign="top")]
+    texts[1]["config"]["color"] = {"field": value, "fixed": GRAY}
+    root = {"type": "frame", "name": "칸", "elements": texts, "background": {"color": {"fixed": EMPTY_BG}},
+            "border": {"color": {"field": value, "fixed": GRAY}, "width": 2, "radius": 4}}
+    return _panel("canvas", "", desc, w, targets, mappings=_verdict_map(False), no_value=TILE_EMPTY, decimals=0, transparent=True,
+                  color={"mode": "fixed", "fixedColor": GRAY},
                   options={"inlineEditing": False, "panZoom": False, "zoomToContent": False, "showAdvancedTypes": False,
                            "tooltip": {"mode": "none", "disableForOneClick": False}, "root": root})
 

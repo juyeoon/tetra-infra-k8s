@@ -2,9 +2,9 @@
 # 쿼리는 Console OPS-05(tetra-mvp-operations-console-api TrafficQueries)와 같게. 이벤트 = 변수 $tenant · $event (API 는 $api)
 # 앱 · Redis 지표는 event_id 라벨(Micrometer 태그 · PodMonitor relabel). cAdvisor · kube-state-metrics 에는 없어서 Pod 이름
 # (issuance-<id>-… · redis-<id>-…) 또는 kube_pod_labels{label_tetra_io_event_id} 로 거른다. 네임스페이스 = tenant-<tenant_id>
-from grafana import (BLUE, GRAY, GREEN, HEAT_ORANGE, ORANGE, RED, TEXT, YELLOW, bar_buckets, column_link, custom_var, heatmap,
-                     hidden_column, markdown_cell, number_cell, pill_cell, prom, query_var, row_highlight, steps, table, text_labels,
-                     text_map)
+from grafana import (BLUE, GRAY, GREEN, HEAT_ORANGE, ORANGE, RANGE_STEP, RED, TEXT, YELLOW, bar_buckets, column_link, custom_var,
+                     heatmap, hidden_column, markdown_cell, nan_free, number_cell, pill_cell, prom, query_var, row_highlight, steps,
+                     table, text_labels, text_map)
 
 # ---------- 이벤트 시작 · 끝 — 값 목록은 보존 기간(14일) 안, 시간 범위와 상관없이 ----------
 SPAN = "[28d] offset -14d"  # 시간 범위 끝의 앞뒤 14일 — 지난 이벤트를 보고 있어도 그 뒤 이벤트까지 나온다
@@ -164,6 +164,48 @@ RESTARTS_SEL = f"kube_pod_container_status_restarts_total{{{NS},{APP_PODS}}}"  #
 OOM_SEL = f'kube_pod_container_status_last_terminated_reason{{{NS},{APP_PODS},reason="OOMKilled"}}'
 
 
+# F3 장애 대응 계층 판정 칸 기준 — F2 계층 상태 칸과 같은 숫자(F2 는 dash_event_infra 안에 같은 값을 쓴다)
+THROTTLE_DANGER = 0.5  # CPU 스로틀(가장 높은 Pod) — PoC R3 포화
+REDIS_CPU_DANGER = 0.9  # Redis CPU — 단일 스레드 1코어
+REDIS_MEM_WARN = 0.8  # Redis 메모리 — Console REDIS_MEMORY_WARN
+RDS_CPU_WARN = 80  # RDS CPU % — Console RDS_CPU_WARN_PERCENT
+RDS_CONN_WARN = 0.7  # RDS 연결 ÷ max_connections — F2 RDS 칸 주의
+APP_POOL_REQ_WARN = 0.8  # app 풀 CPU Requests ÷ 할당 가능 — 넘으면 다음 Pod 는 새 노드를 기다리기 쉽다(시안 · 지침 80%)
+NODE_SLOW = 180  # 초 — app 노드가 생긴 지 이만큼 지나도 Ready 가 아니면 늦다(Ready 까지 보통 21~46초, 이벤트 13 · 14)
+TICKET = 'uri=~".*/ticket"'  # 번호표
+
+
+def ticket_fail_ratio(window="1m"):
+    """번호표 실패 = /ticket 5xx ÷ /ticket 요청. 409(시작 전 · 종료 · 이미 발급) · 401 · 403(세션 · 토큰)은 앱이 정한 정상 거절이라 넣지 않는다"""
+    req = f"http_server_requests_seconds_count{{{EV},{TICKET}}}"
+    total = f"sum(rate({req}[{window}]))"
+    err = f'sum(rate(http_server_requests_seconds_count{{{EV},{TICKET},status=~"5.."}}[{window}]))'
+    return f"(({err}) or on() 0 * {total}) / {total}"
+
+
+AT_MAX = f"({API_READY} >= bool {HPA_MAX})"  # 1 = Ready Pod 가 KEDA 최대에 닿음, 0 = 아래(둘 다 있을 때만)
+
+
+def at_max_minutes(r):
+    """범위 끝(마지막 점)까지 Ready Pod 가 KEDA 최대에 이어서 붙어 있던 분 — 마지막 점이 최대가 아니면 0. r = '[$__range:15s]'
+    마지막으로 최대 아래였던 시각부터 잰다(범위 안에 아래였던 적이 없으면 범위 첫 점부터)"""
+    last = f"last_over_time({AT_MAX}{r})"
+    t_last = f"max_over_time((timestamp({AT_MAX})){r})"
+    t_below = f"(max_over_time((timestamp({AT_MAX} == 0)){r}) or on() (min_over_time((timestamp({AT_MAX})){r}) - 15))"
+    return f"((({t_last}) - ({t_below})) / 60 * ({last}))"
+
+
+APP_NODE = 'kube_node_labels{label_tetra_io_pool="app"}'
+
+
+def creating_nodes(older_than=0):
+    """생긴 지 10분 안인데 Ready 가 아닌 app 노드 수(클러스터 전체) — older_than 초 넘게 그런 노드만 셀 수도 있다. 없으면 0"""
+    age = "(time() - kube_node_created)"
+    young = f"({age} < 600)" + (f" and on(node) ({age} > {older_than})" if older_than else "")
+    return (f'(count((kube_node_status_condition{{condition="Ready",status="true"}} == 0) * on(node) group_left() {APP_NODE} '
+            f"and on(node) {young}) or on() vector(0))")
+
+
 def redis_errors(window):
     """Redis 오류/s = 메모리 부족(OOM) 명령 + 거부된 연결. err=ERR 는 exporter 자체 명령 오류라 뺀다. OOM 시리즈는 생길 때만 있다"""
     return (f"sum(rate(redis_rejected_connections_total{{{EV}}}[{window}])) + "
@@ -187,6 +229,24 @@ def startup_max():
     """범위 안 api Pod 기동(생성 → Ready) 시간 중 가장 긴 것(초) — 확장 칸 판정"""
     return (f"max((max by (pod) (last_over_time(kube_pod_status_ready_time{{{NS}}}[$__range])) - max by (pod) "
             f"(last_over_time(kube_pod_created{{{NS}}}[$__range]))) and on(pod) last_over_time({pods('api')}[$__range]))")
+
+
+def range_max_label(expr, title, tail="", scale=1, suffix="", step=1, small=False, extra=()):
+    """요약 칸 이름 줄(지금 값이 큰 값인 칸) — 라벨 name = '<title> · 최대 <범위 최대><suffix> · <tail>'. 범위 최대는 범위 끝(@ end())에
+    한 번 계산 — 범위 쿼리의 모든 점에 같은 라벨. extra = [(이름, 식)] — tail 안 ${이름} 자리에 넣을 정수(천 단위 쉼표)
+    scale · step · small = peak_label 과 같다(초 → ms 1000, 비율 → % 100, 반올림 단위, 10 미만 소수 둘째 자리)"""
+    x = nan_free(expr)
+    m = f"(max_over_time({x}{RANGE_STEP}) * {scale})" if scale != 1 else f"max_over_time({x}{RANGE_STEP})"
+    if small:
+        shown = f"((round({m}) and on() ({m} >= 10)) or on() round({m}, 0.01))"
+    else:
+        shown = f"round({m}, {step})" if step != 1 else f"round({m})"
+    names = [n for n, _ in extra]
+    tpl = f"{title} · 최대 ${{1}}{suffix}" + (f" · {tail}" if tail else "")
+    for i, n in enumerate(names):
+        tpl = tpl.replace(f"${{{n}}}", f"${{{i + 2}}}")
+    return text_labels(x, [("pk", shown), *extra], [("name", ["pk", *names], [(";".join(["(.*)"] * (1 + len(names))), tpl)])],
+                       commas=("pk", *names))
 
 
 def claim_heatmap(title, w, scheme=HEAT_ORANGE):
