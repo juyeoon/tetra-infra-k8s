@@ -14,6 +14,7 @@ infra-k8s/
 │  ├─ keda/                       wave 0
 │  ├─ kube-prometheus-stack/      wave 0 + manifests(wave -1): gp3 StorageClass
 │  ├─ grafana-dashboards/         wave 1 — Grafana 대시보드 ConfigMap (아래 「Grafana 대시보드」)
+│  ├─ alert-rules/                wave 1 — Tetra 경보 규칙 PrometheusRule (아래 「경보」)
 │  ├─ ingress-keeper/             wave 2 — keeper Ingress → 발급 ALB tetra-dev-issuance-alb
 │  ├─ prometheus-nlb/             wave 2 — TargetGroupBinding → 36-monitoring NLB 대상 그룹
 │  ├─ workflow-access/            Role argocd/tetra-workflow (워크플로우 refresh 용)
@@ -24,7 +25,7 @@ infra-k8s/
 ├─ argocd/  projects/  appsets/   AppProject tenants · events / ApplicationSet tenants · events (← ops-values)
 ├─ ci/platform-template.sh        platform 차트를 두 번 렌더링해 달라지는지 검사 (CI platform:template)
 ├─ ci/gen-dashboards.py           Grafana 대시보드 ConfigMap 생성 · 검사 (CI dashboards:check)
-└─ .gitlab-ci.yml                 MR: helm lint · template / main: 차트 게시 / MR · main: platform 렌더링 · 대시보드 검사
+└─ .gitlab-ci.yml                 MR: helm lint · template / main: 차트 게시 / MR · main: platform 렌더링 · 대시보드 검사 · 경보 규칙 검사
 ```
 
 ## 규칙
@@ -102,6 +103,47 @@ platform/grafana-dashboards/
 1. 고정 버전 URL(GitHub 태그 파일 · grafana.com `/api/dashboards/<id>/revisions/<rev>/download`)에서 받아 `sources/<name>.json`에 그대로 둔다.
 2. `dashboards.yaml`에 항목을 넣는다 — sha256은 `sha256sum sources/<name>.json`, uid는 원본 값(없거나 겹치면 새로). 가져오기 입력 `${DS_*}` · 작성자 uid는 `datasources`, 데이터 소스 변수 · 변수 값은 `vars`, 없는 변수는 `add_vars`(원본은 그대로).
 3. `python3 ci/gen-dashboards.py` → `python3 ci/gen-dashboards.py --check` → sources/ · dashboards.yaml · manifests/를 같이 커밋한다.
+
+## 경보
+
+Prometheus 규칙 → Alertmanager. Tetra 규칙은 `platform/alert-rules/`, 그 밖은 kube-prometheus-stack 기본 규칙이다 — 늘 참이거나 Tetra 규칙과 겹치는 5개(Quota · Overcommit 4 · KubeHpaMaxedOut)는 `platform/kube-prometheus-stack/values.yaml` `defaultRules.disabled`. Alertmanager 수신자는 아직 `null`이라 경보는 Grafana Tetra / 플랫폼의 경보 목록과 Prometheus `ALERTS`에서만 보인다.
+
+```
+platform/alert-rules/
+├─ application.yaml   ArgoCD 앱 alert-rules (wave 1) — manifests/ 만 올린다. 식이 틀리면 웹훅이 막아 이 앱 sync 만 실패
+├─ manifests/         PrometheusRule(라벨 release: kube-prometheus-stack) tetra-event · tetra-platform — spec 을 마지막 최상위 키로
+└─ tests/             promtool 단위 시험 — CI alerts:rules 만 읽는다
+```
+
+| 규칙 | 위험 | 주의 | 내용 |
+| --- | --- | --- | --- |
+| TetraEvent5xxRatio | ≥ 2% · 1분 | ≥ 1% · 2분 | 5xx ÷ 요청(health · actuator 제외) — 요청 1 rps 이상일 때만 |
+| TetraEventP95 | ≥ 2초 · 2분 | ≥ 500ms · 2분 | 발급 · 번호표 p95 중 큰 값 |
+| TetraEventPodsAtMax | | 3분 | Ready Pod = KEDA 최대 |
+| TetraEventApiPending | | 3분 | 발급 API Pod Pending |
+| TetraEventRedisDown | 2분 | | redis_up · exporter up 0 — 이벤트 정리 중 제외(대시보드 Redis 끊김과 같은 식) |
+| TetraEventRedisMemory | | ≥ 80% · 5분 | |
+| TetraEventTomcatBusy · TetraEventHikariBusy | ≥ 90% · 2분 | ≥ 70% · 2분 | 가장 높은 Pod |
+| TetraEventHikariPending | | > 0 · 1분 | DB 커넥션 대기 |
+| TetraEventKedaScalerError | | 2분 | KEDA 가 지표를 못 읽음(5분 증가) |
+| TetraSystemNodesLow | < 2대 · 5분 | | system 노드 Ready |
+| TetraPrometheusStorageNearLimit | | > 85% · 1시간 | 저장 ÷ retentionSize(넘으면 14일을 못 채운다) |
+| TetraArgoAppUnhealthy | | 10분 | ArgoCD 앱 Degraded · Missing |
+| TetraArgoAppOutOfSync | | 30분 | 자동 sync 켜진 앱만(동결 이벤트 앱 제외) |
+| TetraArgoSyncFailed | | 바로(15분 유지) | sync Failed · Error |
+| TetraArgoOperationStuck | | 45분 | sync · delete 작업이 끝나지 않음 |
+
+- 이벤트 규칙의 결과 라벨은 namespace · tenant_id · event_id, 주석은 summary(한글, 값 포함) · dashboard(경로 · 변수만 — 기본 주소 · 시간 범위는 Alertmanager 가 붙인다). 링크: 이벤트 = `/d/tetra-incident?var-tenant=<tenant_id>&var-event=<event_id>`(위 「장애 대응으로 바로 가는 링크」), 플랫폼 · ArgoCD = `/d/tetra-platform`.
+- 기준값을 바꿀 때는 네 곳을 같이 고친다: ① 이 규칙 ② Grafana `tetra/event_common.py` 상수(P95 · 5xx · Redis 메모리 …) → build.py ③ Console API `monitoring/TrafficRules.java` ④ Console web `pages/monitoring/trafficMonitoringView.ts`. Tomcat · Hikari 70/90% · 요청 1 rps 조건은 경보에만 있다(설계 8-1).
+- 식 쓰는 법:
+  - kube-state-metrics 지표는 조인 전에 `max by`로 접는다 — KSM Pod 가 바뀔 때 같은 시리즈가 5분 동안 두 벌 남아 `on(…)` 조인이 many-to-many 오류로 비고 PrometheusRuleFailures 가 난다.
+  - 처음 생기는 카운터(ArgoCD sync 실패처럼 첫 값이 1)는 `increase`가 못 센다 → `(increase unless 새 시리즈) or 새 시리즈`(Console bucketIncrease 와 같은 방법).
+  - `argocd_app_info`는 `max by`로 접는다 — `repo` 라벨(ECR 주소)에 계정 ID 가 있고, `operation` · `autosync_enabled`가 바뀌면 시리즈가 새로 생겨 `for`가 다시 센다.
+- 시험
+  - CI `alerts:rules`: 매니페스트의 `spec:` 아래를 `/tmp/rules/`로 꺼내 `promtool check rules` · `promtool test rules tests/*.yaml`. 규칙을 고치면 tests/ 에 경우를 더한다.
+  - 로컬(저장소 루트, Docker): `docker run --rm -v "$PWD:/w" -w /w --entrypoint sh prom/prometheus:v3.15.0 -c '<.gitlab-ci.yml alerts:rules 스크립트>'`
+  - 백테스트(Prometheus 포트 포워딩): `sum(count_over_time((<식>)[11d:30s])) / 2` = 보존 기간에 참이었던 분.
+  - 머지 뒤: Prometheus `/api/v1/rules`에 그룹 tetra-event · tetra-platform · tetra-argocd, `prometheus_rule_evaluation_failures_total`이 늘지 않는지.
 
 ## 첫 설치 (bootstrap) — 런북 7-A
 

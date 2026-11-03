@@ -1,0 +1,31 @@
+# Tetra 경보 규칙 — PrometheusRule(라벨 release: kube-prometheus-stack). 규칙 목록 · 기준값 · 시험은 README 「경보」
+# 웹훅(kube-prometheus-stack-admission)이 apply 때 식을 검사한다 — 틀리면 이 앱만 sync 가 실패하고 kube-prometheus-stack 은 그대로
+# kube-prometheus-stack(wave 0, CRD) 뒤라 wave 1. tests/ 는 CI(alerts:rules)만 읽는다
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: alert-rules
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io # 앱을 지우면 규칙도 지운다
+spec:
+  project: default
+  source:
+    repoURL: http://gitlab.tetra/tetra/infra/infra-k8s.git
+    targetRevision: main
+    path: platform/alert-rules/manifests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
