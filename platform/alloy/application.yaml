@@ -1,0 +1,37 @@
+# Alloy — 클러스터 전체 Pod 로그 · k8s 이벤트(API 서버 보존 1시간)를 API 서버로 읽어 Loki 로 보낸다. DaemonSet · hostPath · AWS 권한 없음
+# 파이프라인 · 라벨은 values.yaml alloy.configMap.content. 받는 곳 loki 앱(wave 1)이 먼저 떠야 해서 wave 2
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: alloy
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  project: default
+  sources:
+    - repoURL: https://grafana.github.io/helm-charts
+      chart: alloy
+      targetRevision: 1.14.4 # Alloy v1.21.3 — loki.source.kubernetes 재수집 버그 수정
+      helm:
+        releaseName: alloy
+        valueFiles:
+          - $values/platform/alloy/values.yaml
+    - repoURL: http://gitlab.tetra/tetra/infra/infra-k8s.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

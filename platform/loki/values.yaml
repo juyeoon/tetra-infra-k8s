@@ -1,0 +1,96 @@
+# loki 차트 20.0.1 values (Loki 3.7.9) — Monolithic 1개. 20.x 는 values.schema.json 이 모르는 키를 거부한다
+deploymentMode: Monolithic
+
+loki:
+  auth_enabled: false # 단일 테넌트 — Alloy · Grafana 가 X-Scope-OrgID 없이 붙는다 (기본 true)
+  commonConfig:
+    replication_factor: 1 # 1개라 복제 없음 (기본 3)
+  # from 은 첫 배포일 이전 날짜 — 바꾸지 않는다. 스키마를 바꿀 때는 그날 이후 날짜로 항목을 덧붙인다
+  schemaConfig:
+    configs:
+      - from: "2026-11-01"
+        store: tsdb
+        object_store: s3
+        schema: v13
+        index:
+          prefix: loki_index_
+          period: 24h
+  # 버킷 하나에 chunks · ruler · admin. 키를 넣지 않는다 — 자격 증명은 Pod Identity(SDK 기본 체인이 AWS_CONTAINER_CREDENTIALS_FULL_URI 를 읽는다)
+  storage:
+    type: s3
+    bucketNames:
+      chunks: tetra-dev-loki-261806339876
+      ruler: tetra-dev-loki-261806339876
+      admin: tetra-dev-loki-261806339876
+    s3:
+      region: ap-northeast-2
+  limits_config:
+    retention_period: 720h # 30일 — compactor 가 지운다. 버킷 수명 주기 44일은 안전장치(infra-aws)
+  compactor:
+    retention_enabled: true
+    delete_request_store: s3
+  analytics:
+    reporting_enabled: false # stats.grafana.org 로 사용 통계를 보내지 않는다
+
+serviceAccount:
+  name: loki # Pod Identity 연결(monitoring/loki) 이름과 같아야 한다 — 기본도 loki(fullname)지만 고정
+
+# ruler 사이드카를 끄고 namespaced 로 — 사이드카 ClusterRole(모든 네임스페이스 configmaps · secrets 읽기)도, 끈 뒤 남는 빈 ClusterRole 도 만들지 않는다
+rbac:
+  namespaced: true
+sidecar:
+  rules:
+    enabled: false
+
+singleBinary:
+  replicas: 1 # 기본 0
+  nodeSelector:
+    tetra.io/pool: system
+  # WAL · 아직 S3 에 안 올린 chunk · TSDB 인덱스 · compactor 작업 폴더
+  persistence:
+    size: 10Gi
+    storageClass: gp3 # kube-prometheus-stack manifests (wave -1)
+  # Prometheus 와 같은 system 노드 — GOMEMLIMIT 은 차트가 limit × 0.85 로 넣는다
+  resources:
+    requests:
+      cpu: 200m
+      memory: 512Mi
+    limits:
+      memory: 1536Mi
+
+# Monolithic 밖 대상은 0 — 기본 3 이면 validate 가 실패시킨다
+backend:
+  replicas: 0
+read:
+  replicas: 0
+write:
+  replicas: 0
+
+# Alloy · Grafana 가 loki.monitoring:3100 으로 바로 붙는다 (기본 true — nginx)
+gateway:
+  enabled: false
+# 기본 true — canary DaemonSet(app · redis 노드에도) · helm test Pod
+lokiCanary:
+  enabled: false
+test:
+  enabled: false
+# memcached StatefulSet 2개 — 하루 220MB 에는 필요 없다
+chunksCache:
+  enabled: false
+resultsCache:
+  enabled: false
+memcached:
+  enabled: false
+memcachedExporter:
+  enabled: false
+
+# 자기 지표만 — ServiceMonitor(Prometheus 가 라벨 조건 없이 읽는다). 차트 규칙 · 경보 · 대시보드는 쓰지 않는다
+monitoring:
+  serviceMonitor:
+    enabled: true
+  rules:
+    enabled: false
+  alerts:
+    enabled: false
+  dashboards:
+    enabled: false
