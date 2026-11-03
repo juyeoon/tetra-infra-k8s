@@ -56,6 +56,108 @@ alertmanager:
   alertmanagerSpec:
     nodeSelector:
       tetra.io/pool: system
+    # Slack 봇 토큰 — ExternalSecret alertmanager-slack(manifests/) → /etc/alertmanager/secrets/alertmanager-slack/token. 목록을 바꾸면 Pod 가 다시 뜬다
+    secrets:
+      - alertmanager-slack
+  # 받는 곳 = Slack 인프라 채널(위험 · 주의). info 는 보내지 않는다(Grafana 경보 목록에만). 서비스 채널은 Console 알림 전용이라 쓰지 않는다
+  # 목록(route · receivers · inhibit_rules)은 차트 기본값을 통째로 바꾼다 — 차트 기본 inhibit 4개는 equal 만 넓혀 옮겨 적었다
+  # 설정 · 템플릿만 바꾸는 MR 은 다시 읽기만(재시작 없음). 틀리면 operator 가 옛 설정을 두고 Alertmanager CR Reconciled=False — CI alertmanager:check
+  config:
+    global:
+      slack_app_token_file: /etc/alertmanager/secrets/alertmanager-slack/token # 요청마다 읽는다 — 토큰을 바꿔도 재시작 없음
+    route:
+      receiver: "null"
+      group_by: [alertname, namespace, tenant_id, event_id]
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 4h
+      routes:
+        - receiver: "null"
+          matchers: ['alertname=~"Watchdog|InfoInhibitor"']
+        - receiver: infra-urgent
+          matchers: ['severity="critical"']
+          repeat_interval: 1h
+        - receiver: infra-warning
+          matchers: ['severity="warning"']
+    inhibit_rules:
+      - source_matchers: ['severity="critical"']
+        target_matchers: ['severity=~"warning|info"']
+        equal: [alertname, namespace, tenant_id, event_id]
+      - source_matchers: ['severity="warning"']
+        target_matchers: ['severity="info"']
+        equal: [alertname, namespace, tenant_id, event_id]
+      - source_matchers: ['alertname="InfoInhibitor"']
+        target_matchers: ['severity="info"']
+        equal: [namespace]
+      - target_matchers: ['alertname="InfoInhibitor"']
+      # 같은 이벤트의 위험 경보가 울리는 동안 그 이벤트의 주의 경보는 이름이 달라도 보내지 않는다(장애 대응 대시보드에서 다 보인다)
+      - source_matchers: ['severity="critical"', 'event_id=~".+"']
+        target_matchers: ['severity="warning"', 'event_id=~".+"']
+        equal: [tenant_id, event_id]
+    # Slack 메시지 모양은 templateFiles tetra-slack.tmpl. username 을 비운다 — 봇 권한이 chat:write 뿐이라 표시 이름은 봇(tetra-infra-alert) 그대로
+    # update_message 는 쓰지 않는다 — 반복 · 해제가 원래 메시지 고치기가 되면 채널 알림이 울리지 않는다
+    receivers:
+      - name: "null"
+      - name: infra-urgent # Slack 인프라 urgent
+        slack_configs:
+          - channel: C0CDYFEJ3L5
+            send_resolved: true
+            username: ""
+            message_text: '{{ template "tetra.slack.text" . }}'
+            color: '{{ template "tetra.slack.color" . }}'
+            title: '{{ template "tetra.slack.title" . }}'
+            title_link: '{{ template "tetra.slack.titlelink" . }}'
+            text: '{{ template "tetra.slack.body" . }}'
+            fallback: '{{ template "tetra.slack.text" . }}'
+            footer: '{{ template "tetra.slack.footer" . }}'
+      - name: infra-warning # Slack 인프라 warning — 위와 채널만 다르다
+        slack_configs:
+          - channel: C0CDXHE2MDZ
+            send_resolved: true
+            username: ""
+            message_text: '{{ template "tetra.slack.text" . }}'
+            color: '{{ template "tetra.slack.color" . }}'
+            title: '{{ template "tetra.slack.title" . }}'
+            title_link: '{{ template "tetra.slack.titlelink" . }}'
+            text: '{{ template "tetra.slack.body" . }}'
+            fallback: '{{ template "tetra.slack.text" . }}'
+            footer: '{{ template "tetra.slack.footer" . }}'
+  # 차트 기본 설정의 templates(/etc/alertmanager/config/*.tmpl)가 읽는다 — 설정 Secret 에 같이 들어간다
+  templateFiles:
+    tetra-slack.tmpl: |-
+      {{/* Tetra 경보 Slack 메시지 — values.yaml alertmanager.config receivers 의 slack_configs 가 쓴다 */}}
+
+      {{/* Grafana 기본 주소 — 접속은 SSM + pf-grafana 포트 포워딩. Console GRAFANA_URL 기본값과 같다. 접근 방식이 바뀌면 이 한 줄만 */}}
+      {{ define "tetra.grafana" }}http://localhost:13000{{ end }}
+
+      {{ define "tetra.level" }}{{ if eq .Status "resolved" }}해제{{ else if eq .CommonLabels.severity "critical" }}위험{{ else if eq .CommonLabels.severity "warning" }}주의{{ else }}{{ .CommonLabels.severity }}{{ end }}{{ end }}
+
+      {{/* 대상 — 이벤트 경보는 이벤트 · 테넌트, 그 밖은 namespace(묶음 전체가 같을 때만) */}}
+      {{ define "tetra.target" }}{{ if .CommonLabels.event_id }} · 이벤트 {{ .CommonLabels.event_id }} · 테넌트 {{ .CommonLabels.tenant_id }}{{ else if .CommonLabels.namespace }} · {{ .CommonLabels.namespace }}{{ end }}{{ end }}
+
+      {{/* Slack mrkdwn 이스케이프 — 기본 규칙 설명 등에 & < > 가 있으면 링크 · 멘션으로 읽히지 않게 */}}
+      {{ define "tetra.esc" }}{{ . | reReplaceAll "&" "&amp;" | reReplaceAll "<" "&lt;" | reReplaceAll ">" "&gt;" }}{{ end }}
+
+      {{/* 첫 줄(알림 미리보기) — 같은 채널에 CloudWatch(Amazon Q) 경보도 오므로 출처 Prometheus 를 맨 앞에 */}}
+      {{ define "tetra.slack.text" }}[Prometheus] [{{ template "tetra.level" . }}] {{ .CommonLabels.alertname }}{{ template "tetra.target" . }}{{ if gt (len .Alerts) 1 }} · {{ len .Alerts }}건{{ end }}{{ end }}
+
+      {{ define "tetra.slack.color" }}{{ if eq .Status "resolved" }}good{{ else if eq .CommonLabels.severity "critical" }}danger{{ else }}warning{{ end }}{{ end }}
+
+      {{ define "tetra.slack.title" }}{{ with .CommonAnnotations.summary }}{{ template "tetra.esc" . }}{{ else }}{{ .CommonLabels.alertname }} {{ len .Alerts }}건{{ end }}{{ end }}
+
+      {{/* 경보 하나의 링크 — 주석 dashboard(경로 · 변수)에 기본 주소 · 시간 범위. 울리는 중 = 최근 15분(장애 대응 10초 갱신), 해제 = 시작 − 15분 ~ 해제 + 5분. dashboard 가 없으면 runbook_url */}}
+      {{ define "tetra.link" }}{{ if .Annotations.dashboard }}{{ template "tetra.grafana" }}{{ .Annotations.dashboard }}{{ if match "[?]" .Annotations.dashboard }}&{{ else }}?{{ end }}{{ if eq .Status "resolved" }}from={{ (.StartsAt.Add -900000000000).UnixMilli }}&to={{ (.EndsAt.Add 300000000000).UnixMilli }}{{ else }}from=now-15m&to=now{{ end }}{{ else }}{{ .Annotations.runbook_url }}{{ end }}{{ end }}
+
+      {{ define "tetra.slack.titlelink" }}{{ template "tetra.link" (index .Alerts 0) }}{{ end }}
+
+      {{/* 경보마다 한 줄 — 기본 규칙은 구분 라벨과 영어 설명을 붙인다(Tetra 규칙은 요약에 이미 들어 있다) */}}
+      {{ define "tetra.who" }}{{ with .Labels.node }} · {{ . }}{{ end }}{{ with .Labels.pod }} · {{ . }}{{ end }}{{ with .Labels.deployment }} · {{ . }}{{ end }}{{ with .Labels.persistentvolumeclaim }} · {{ . }}{{ end }}{{ end }}
+
+      {{ define "tetra.slack.body" }}{{ range .Alerts }}• {{ with .Annotations.summary }}{{ template "tetra.esc" . }}{{ else }}{{ .Labels.alertname }}{{ end }}{{ template "tetra.who" . }} · 시작 {{ (tz "Asia/Seoul" .StartsAt).Format "01-02 15:04" }}{{ if eq .Status "resolved" }} · 해제 {{ (tz "Asia/Seoul" .EndsAt).Format "15:04" }}{{ end }} KST{{ if .Annotations.dashboard }} · <{{ template "tetra.link" . }}|대시보드>{{ end }}
+      {{ with .Annotations.description }}    {{ template "tetra.esc" . }}
+      {{ end }}{{ end }}{{ end }}
+
+      {{ define "tetra.slack.footer" }}포트포워딩(pf-grafana)이 켜져 있어야 열립니다 · Alertmanager tetra-dev{{ end }}
 
 grafana:
   serviceAccount:
