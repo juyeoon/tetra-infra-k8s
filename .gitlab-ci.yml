@@ -5,6 +5,7 @@
 #   MR · main : dashboards:check   Grafana 대시보드 원본 sha256 · 생성 결과 = 커밋 · 공개 대시보드 패널 그대로 (ci/gen-dashboards.py --check)
 #                                  · Tetra 대시보드 JSON 다시 생성 = 커밋 · 배치 · 데이터 소스 · 설명 (tetra/build.py --check)
 #   MR · main : alerts:rules       Tetra 경보 규칙 promtool 문법 검사 · 단위 시험 (platform/alert-rules)
+#   MR · main : alertmanager:render → alertmanager:check   차트가 만드는 Alertmanager 설정 Secret 을 꺼내 amtool 설정 검사 · Slack 메시지 템플릿 실행
 # 애드온(platform/)과 ArgoCD 설정(argocd/)은 CI 가 배포하지 않는다 — main 병합 후 ArgoCD 가 60초 안에 sync
 
 workflow:
@@ -113,6 +114,90 @@ alerts:rules:
       done
       promtool check rules /tmp/rules/*.yaml
       promtool test rules platform/alert-rules/tests/*.yaml
+
+# Alertmanager 설정은 차트가 values(alertmanager.config · templateFiles)로 만드는 Secret 이다 — 그 Secret 만 렌더링해 키마다 am/ 에 푼다
+# 차트 · 버전은 application.yaml 에서 읽는다. 차트 받기 재시도는 스크립트 안에서(platform:template 과 같다). 비밀값은 없다(토큰은 파일 경로뿐)
+alertmanager:render:
+  stage: lint
+  image:
+    name: alpine/helm:3.22.0@sha256:70ed3f7b02ab2eee12aa520ad6870305db8a82516b07aff62f5656c657a26e2a # helm · yq · busybox
+    entrypoint: [""]
+  tags: [general]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: [platform/kube-prometheus-stack/*.yaml, .gitlab-ci.yml]
+  script:
+    - |
+      set -e
+      A=platform/kube-prometheus-stack/application.yaml
+      REPO=$(yq '.spec.sources[0].repoURL' $A); CHART=$(yq '.spec.sources[0].chart' $A); VER=$(yq '.spec.sources[0].targetRevision' $A)
+      n=1
+      until helm pull "$CHART" --repo "$REPO" --version "$VER" -d /tmp; do
+        [ "$n" -lt 3 ] || exit 1
+        n=$((n + 1)); sleep 5
+      done
+      helm template kube-prometheus-stack "/tmp/$CHART-$VER.tgz" -n monitoring -f platform/kube-prometheus-stack/values.yaml \
+        --show-only templates/alertmanager/secret.yaml > /tmp/secret.yaml
+      mkdir -p am
+      for k in $(yq '.data | keys | .[]' /tmp/secret.yaml); do yq ".data[\"$k\"] | @base64d" /tmp/secret.yaml > "am/$k"; done
+      ls -l am
+  artifacts:
+    paths: [am/]
+    expire_in: 1 day
+
+# 클러스터 Alertmanager 와 같은 버전의 amtool. 설정의 templates 경로(/etc/alertmanager/config/*.tmpl) 그대로 놓는다 — 이미지 사용자 nobody 가 /etc/alertmanager 를 가진다
+# check-config: 문법 · 수신자 · inhibit · 템플릿 읽기. 토큰 파일은 보낼 때 읽으므로 없어도 된다
+# template render: Slack 메시지 첫 줄(text) · 본문(body) · 제목 링크(titlelink)를 울리는 중(기본 규칙 2건) · 해제(이벤트 경보) 샘플로 실행 — 실행 오류면 실패
+alertmanager:check:
+  stage: lint
+  image:
+    name: prom/alertmanager:v0.34.1@sha256:e9733bafb1bdef9b00e25a21f8f99dc26a22224bf16641ad754d1649f4c3357a # amtool · busybox
+    entrypoint: [""]
+  tags: [general]
+  needs: [alertmanager:render]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: [platform/kube-prometheus-stack/*.yaml, .gitlab-ci.yml]
+  script:
+    - |
+      set -e
+      C=/etc/alertmanager/config
+      mkdir -p $C && cp am/* $C/
+      amtool check-config $C/alertmanager.yaml
+      cat > /tmp/firing.json <<'EOF'
+      {"receiver": "infra-warning", "status": "firing",
+       "alerts": [
+        {"status": "firing", "labels": {"alertname": "KubePodCrashLooping", "severity": "warning", "namespace": "keda", "pod": "keda-operator-a"},
+         "annotations": {"summary": "Pod is crash looping.", "description": "<!channel> & <https://example.com|x>", "runbook_url": "https://runbooks.prometheus-operator.dev/runbooks/kubernetes/kubepodcrashlooping"},
+         "startsAt": "2026-11-02T12:01:00Z", "endsAt": "0001-01-01T00:00:00Z"},
+        {"status": "firing", "labels": {"alertname": "KubePodCrashLooping", "severity": "warning", "namespace": "keda", "pod": "keda-operator-b"},
+         "annotations": {"summary": "Pod is crash looping.", "runbook_url": "https://runbooks.prometheus-operator.dev/runbooks/kubernetes/kubepodcrashlooping"},
+         "startsAt": "2026-11-02T12:02:00Z", "endsAt": "0001-01-01T00:00:00Z"}],
+       "groupLabels": {"alertname": "KubePodCrashLooping", "namespace": "keda"},
+       "commonLabels": {"alertname": "KubePodCrashLooping", "severity": "warning", "namespace": "keda"},
+       "commonAnnotations": {"summary": "Pod is crash looping."}}
+      EOF
+      cat > /tmp/resolved.json <<'EOF'
+      {"receiver": "infra-urgent", "status": "resolved",
+       "alerts": [
+        {"status": "resolved", "labels": {"alertname": "TetraEventRedisDown", "severity": "critical", "namespace": "tenant-t1", "tenant_id": "t1", "event_id": "14"},
+         "annotations": {"summary": "Redis 연결 끊김 2분 넘음", "dashboard": "/d/tetra-incident?var-tenant=t1&var-event=14"},
+         "startsAt": "2026-11-02T12:01:00Z", "endsAt": "2026-11-02T12:06:00Z"}],
+       "groupLabels": {"alertname": "TetraEventRedisDown", "namespace": "tenant-t1", "tenant_id": "t1", "event_id": "14"},
+       "commonLabels": {"alertname": "TetraEventRedisDown", "severity": "critical", "namespace": "tenant-t1", "tenant_id": "t1", "event_id": "14"},
+       "commonAnnotations": {"summary": "Redis 연결 끊김 2분 넘음", "dashboard": "/d/tetra-incident?var-tenant=t1&var-event=14"}}
+      EOF
+      for d in firing resolved; do
+        for t in text body titlelink; do
+          echo "== $d $t"
+          amtool template render --template.glob="$C/*.tmpl" --template.data=/tmp/$d.json --template.text="{{ template \"tetra.slack.$t\" . }}"
+          echo
+        done
+      done
 
 charts:publish:
   extends: .helm

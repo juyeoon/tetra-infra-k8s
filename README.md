@@ -12,7 +12,7 @@ infra-k8s/
 │  ├─ external-secrets/           wave 0 + manifests(wave 1): ClusterSecretStore · GitLab 읽기 자격 증명 · ECR 차트 자격 증명
 │  ├─ karpenter/                  wave 0 + manifests(wave 1): EC2NodeClass · NodePool app · redis(이벤트마다 노드 1대)
 │  ├─ keda/                       wave 0
-│  ├─ kube-prometheus-stack/      wave 0 + manifests(wave -1): gp3 StorageClass
+│  ├─ kube-prometheus-stack/      wave 0 + manifests(wave -1): gp3 StorageClass · ExternalSecret(Grafana 관리자 · Alertmanager Slack 봇 토큰)
 │  ├─ grafana-dashboards/         wave 1 — Grafana 대시보드 ConfigMap (아래 「Grafana 대시보드」)
 │  ├─ alert-rules/                wave 1 — Tetra 경보 규칙 PrometheusRule (아래 「경보」)
 │  ├─ ingress-keeper/             wave 2 — keeper Ingress → 발급 ALB tetra-dev-issuance-alb
@@ -25,7 +25,7 @@ infra-k8s/
 ├─ argocd/  projects/  appsets/   AppProject tenants · events / ApplicationSet tenants · events (← ops-values)
 ├─ ci/platform-template.sh        platform 차트를 두 번 렌더링해 달라지는지 검사 (CI platform:template)
 ├─ ci/gen-dashboards.py           Grafana 대시보드 ConfigMap 생성 · 검사 (CI dashboards:check)
-└─ .gitlab-ci.yml                 MR: helm lint · template / main: 차트 게시 / MR · main: platform 렌더링 · 대시보드 검사 · 경보 규칙 검사
+└─ .gitlab-ci.yml                 MR: helm lint · template / main: 차트 게시 / MR · main: platform 렌더링 · 대시보드 검사 · 경보 규칙 · Alertmanager 설정 검사
 ```
 
 ## 규칙
@@ -106,7 +106,7 @@ platform/grafana-dashboards/
 
 ## 경보
 
-Prometheus 규칙 → Alertmanager. Tetra 규칙은 `platform/alert-rules/`, 그 밖은 kube-prometheus-stack 기본 규칙이다 — 늘 참이거나 Tetra 규칙과 겹치는 5개(Quota · Overcommit 4 · KubeHpaMaxedOut)는 `platform/kube-prometheus-stack/values.yaml` `defaultRules.disabled`. Alertmanager 수신자는 아직 `null`이라 경보는 Grafana Tetra / 플랫폼의 경보 목록과 Prometheus `ALERTS`에서만 보인다.
+Prometheus 규칙 → Alertmanager → Slack 인프라 채널(위험 · 주의, 아래 「Slack 발송」). Tetra 규칙은 `platform/alert-rules/`, 그 밖은 kube-prometheus-stack 기본 규칙이다 — 늘 참이거나 Tetra 규칙과 겹치는 5개(Quota · Overcommit 4 · KubeHpaMaxedOut)는 `platform/kube-prometheus-stack/values.yaml` `defaultRules.disabled`. 보내지 않는 info 까지 모든 경보는 Grafana Tetra / 플랫폼의 경보 목록과 Prometheus `ALERTS`에서 보인다.
 
 ```
 platform/alert-rules/
@@ -144,6 +144,40 @@ platform/alert-rules/
   - 로컬(저장소 루트, Docker): `docker run --rm -v "$PWD:/w" -w /w --entrypoint sh prom/prometheus:v3.15.0 -c '<.gitlab-ci.yml alerts:rules 스크립트>'`
   - 백테스트(Prometheus 포트 포워딩): `sum(count_over_time((<식>)[11d:30s])) / 2` = 보존 기간에 참이었던 분.
   - 머지 뒤: Prometheus `/api/v1/rules`에 그룹 tetra-event · tetra-platform · tetra-argocd, `prometheus_rule_evaluation_failures_total`이 늘지 않는지.
+
+### Slack 발송
+
+설정은 `platform/kube-prometheus-stack/values.yaml`의 `alertmanager`(`config` · 메시지 템플릿 `templateFiles` `tetra-slack.tmpl`), 토큰은 `manifests/alertmanager-slack.yaml`.
+
+| 심각도 | 받는 곳 | 반복 |
+| --- | --- | --- |
+| critical | Slack 인프라 urgent `C0CDYFEJ3L5` | 1시간 |
+| warning | Slack 인프라 warning `C0CDXHE2MDZ` | 4시간 |
+| info · none · Watchdog · InfoInhibitor | 보내지 않음(`null`) | |
+
+- 봇: Slack 앱 "Tetra 인프라 경보"(봇 tetra-infra-alert, `chat:write`만 — 두 채널의 멤버여야 한다). 같은 채널에 CloudWatch 경보(Amazon Q)도 온다. 서비스 채널은 Console 알림 전용이라 쓰지 않는다.
+- 토큰: Secrets Manager `tetra/dev/alertmanager/slack` `{"token"}`(빈 금고 · ESO 권한은 infra-aws 30-eks) → ExternalSecret `alertmanager-slack`(1시간) → `/etc/alertmanager/secrets/alertmanager-slack/token`(`global.slack_app_token_file`). Alertmanager 가 보낼 때마다 파일을 읽어 토큰을 바꿔도 재시작이 없다 — ESO 갱신(1시간 또는 강제 동기화) + Secret 볼륨 갱신(약 1분) 뒤 다음 발송부터. 금고 값이 없으면 Secret 이 안 생겨 Alertmanager Pod 가 뜨지 못한다.
+- 묶음: `alertname · namespace · tenant_id · event_id` — 이벤트 경보는 이벤트마다, 기본 규칙은 namespace 마다, ArgoCD 규칙은 이름 하나로(앱 여러 개면 `· N건`). 첫 발송은 30초 모아서, 묶음이 바뀌면 5분마다. 풀리면 같은 채널로 `[해제]`(5분 안).
+- 가리기(inhibit): 같은 이름 · 대상(namespace · tenant_id · event_id)의 위험이 주의 · info 를, 주의가 info 를 가린다. 같은 이벤트의 위험 경보가 울리는 동안 그 이벤트의 주의 경보는 이름이 달라도 보내지 않는다(장애 대응 대시보드에서 다 보인다) — 위험이 풀리면 아직 울리는 주의가 다음 묶음 갱신(5분 안) 때 나간다.
+- 메시지 — 첫 줄(message_text, 알림 미리보기) + attachment 하나:
+
+  ```
+  [Prometheus] [위험] TetraEventRedisDown · 이벤트 14 · 테넌트 cft8g9ff6myr   ← [주의] · [해제], 대상 = 이벤트 · 테넌트 또는 namespace, 여러 건이면 · N건
+  ┃ Redis 연결 끊김 2분 넘음                                                 ← 제목 = summary(서로 다르면 이름 N건) — 누르면 첫 경보 링크
+  ┃ • Redis 연결 끊김 2분 넘음 · 시작 11-02 21:01 KST · 대시보드             ← 경보마다 한 줄(해제는 · 해제 21:06). 기본 규칙은 node · pod · deployment · pvc 와 영어 설명
+  ┃ 포트포워딩(pf-grafana)이 켜져 있어야 열립니다 · Alertmanager tetra-dev
+  ```
+
+  - 색: 위험 빨강 · 주의 노랑 · 해제 초록. 시각은 KST.
+  - 링크 = `http://localhost:13000`(템플릿 `tetra.grafana` 한 줄 — 접속 방식이 바뀌면 여기만) + 규칙 주석 `dashboard` + 시간 범위: 울리는 중 `from=now-15m&to=now`, 해제는 시작 − 15분 ~ 해제 + 5분(epoch ms). `dashboard`가 없는 기본 규칙은 `runbook_url`. PC 에서 pf-grafana 를 켜야 열린다(휴대폰 Slack 에서는 안 열림).
+  - summary · description 의 `& < >`는 이스케이프한다(멘션 · 링크가 끼어들지 않게). Prometheus · Alertmanager 주소(GeneratorURL · ExternalURL)와 계정 ID 는 넣지 않는다 — 라벨은 템플릿이 고른 것만.
+  - username 은 비운다(`chat:write.customize` 없음 → 봇 이름 그대로). `update_message`(원래 메시지 고치기)는 쓰지 않는다 — 반복 · 해제가 새 메시지로 와야 채널 알림이 울린다.
+- 바꿀 때: 설정 · 템플릿만 바꾸면 다시 읽기만 한다(재시작 없음). `alertmanagerSpec.secrets`를 바꾸면 Pod 가 다시 뜨고, 저장소가 emptyDir 라 사일런스 · 알림 기록이 사라져 울리는 경보가 한 번 다시 온다. 설정이 틀리면 operator 가 옛 설정을 그대로 두고 `kubectl -n monitoring get alertmanager`의 RECONCILED 가 False.
+- 시험
+  - CI `alertmanager:render` → `alertmanager:check`: 차트로 설정 Secret 을 렌더링해 `am/`에 풀고 `amtool check-config` · `amtool template render`(울리는 중 · 해제 샘플로 text · body · titlelink).
+  - 로컬(Docker): `am/alertmanager.yaml`의 `global`에 `slack_app_url: http://<가짜 서버>/api/chat.postMessage`만 더해 `prom/alertmanager:v0.34.1`로 띄우고, 받은 요청을 찍는 가짜 서버로 경보를 넣는다(`/api/v2/alerts`, `endsAt`이 지나면 해제).
+  - 클러스터(실제 채널로 간다): ① 가짜 경보 — Alertmanager 포트 포워딩(`svc/kube-prometheus-stack-alertmanager` 9093) → `curl -H 'Content-Type: application/json' --data-binary @test.json …/api/v2/alerts`. `test.json`은 UTF-8 파일(Git Bash 에서 `-d`로 한글을 넣으면 깨진다), `alertname: TetraSlackTest` · `severity: warning`/`critical` · `endsAt` = 지금 + 3분. ② 실제 규칙 — 시험용 PrometheusRule(라벨 `release: kube-prometheus-stack`, `expr: vector(1) and on() (time() < <지금+10분 epoch>)`, `for: 1m`)을 `kubectl apply` → 약 2분 뒤 발송 · 식이 비면 해제 → `kubectl delete`(ArgoCD 앱 밖이라 직접 지운다).
+- 실패 볼 곳: `kubectl -n monitoring logs alertmanager-kube-prometheus-stack-alertmanager-0 -c alertmanager --since=10m | grep -iE "notify|slack"` — Slack 오류 코드(`invalid_auth` · `not_in_channel` · `channel_not_found`)가 그대로 찍힌다. 지표 `alertmanager_notifications_failed_total{integration="slack"}`. 기본 규칙 AlertmanagerFailedToSendAlerts 는 Slack 이 막히면 Slack 으로 못 가니 Grafana Tetra / 플랫폼 경보 목록에서 본다.
 
 ## 첫 설치 (bootstrap) — 런북 7-A
 

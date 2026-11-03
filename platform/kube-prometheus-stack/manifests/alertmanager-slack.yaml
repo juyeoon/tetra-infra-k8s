@@ -1,0 +1,24 @@
+# Alertmanager Slack 봇 토큰 — 원본: Secrets Manager tetra/dev/alertmanager/slack {"token": "xoxb-…"} (빈 금고는 30-eks, 값은 사람이 넣는다)
+# Slack 앱 "Tetra 인프라 경보"(봇 tetra-infra-alert, chat:write) — Alertmanager 가 values secrets 로 마운트해 요청마다 읽는다
+# wave -1: 차트(wave 0)의 Alertmanager 가 마운트하기 전에. ArgoCD 는 ExternalSecret 헬스를 보지 않는다
+#   — 금고 값이 없으면 Secret 이 안 생기고 Alertmanager Pod 가 뜨지 못한다 → 값을 먼저 넣고 머지한다. 권한은 30-eks eso_secret_prefixes tetra/dev/alertmanager/
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: alertmanager-slack
+  namespace: monitoring
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: aws-secrets-manager
+  target:
+    name: alertmanager-slack
+    creationPolicy: Owner
+  data:
+    - secretKey: token # values alertmanager.config.global.slack_app_token_file
+      remoteRef:
+        key: tetra/dev/alertmanager/slack
+        property: token

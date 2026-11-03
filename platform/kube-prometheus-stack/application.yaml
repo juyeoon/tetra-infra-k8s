@@ -1,5 +1,6 @@
-# 클러스터 안 모니터링 — Prometheus(EBS gp3 20Gi, 보존 14일 · 15GB) · Alertmanager · Grafana(데이터 소스 Prometheus · Alertmanager · CloudWatch 서울/us-east-1, Pod Identity)
+# 클러스터 안 모니터링 — Prometheus(EBS gp3 20Gi, 보존 14일 · 15GB) · Alertmanager(→ Slack 인프라 채널 위험 · 주의, 봇 토큰) · Grafana(데이터 소스 Prometheus · Alertmanager · CloudWatch 서울/us-east-1, Pod Identity)
 # 매니페스트(wave -1): gp3 StorageClass — Prometheus 볼륨이 쓰기 전에 · Grafana 관리자 ExternalSecret — Deployment 가 참조하기 전에
+#   · Alertmanager Slack 봇 토큰 ExternalSecret — Alertmanager Pod 가 마운트하기 전에
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
