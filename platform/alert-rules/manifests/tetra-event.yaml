@@ -1,0 +1,204 @@
+# Tetra 이벤트 경보 — 발급 API · Redis · KEDA. 결과 라벨 namespace · tenant_id · event_id(Alertmanager 묶음 · 억제 · 장애 대응 링크가 쓴다)
+# 식은 Console TrafficQueries · Grafana event_common 과 같게, 기준값은 Console TrafficRules · trafficMonitoringView.ts · event_common 과 같게
+# — 바꿀 때 네 곳 같이 (README 「경보」). 이벤트가 없으면 시리즈가 없어 조용하다
+# 주석 dashboard = 경로 · 변수만. 기본 주소 · 시간 범위는 Alertmanager 템플릿이 붙인다
+# CI alerts:rules 가 spec: 아래를 꺼내 promtool 로 검사한다 — spec 은 마지막 최상위 키로 둔다
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: tetra-event
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack # Prometheus ruleSelector
+spec:
+  groups:
+    - name: tetra-event
+      rules:
+        # 5xx 비율(health · actuator 제외) — Console ERROR_RATIO_WARN · DANGER. 요청 1 rps 미만은 보지 않는다(요청 몇 건 중 1건 실패 같은 잡음)
+        - alert: TetraEvent5xxRatio
+          expr: |
+            (
+              sum by (namespace, tenant_id, event_id) (rate(http_server_requests_seconds_count{job=~"issuance-[0-9]+",uri!~"/actuator.*|/api/issuance/health",status=~"5.."}[1m]))
+              / sum by (namespace, tenant_id, event_id) (rate(http_server_requests_seconds_count{job=~"issuance-[0-9]+",uri!~"/actuator.*|/api/issuance/health"}[1m]))
+              >= 0.02
+            )
+            and on(namespace, tenant_id, event_id)
+            sum by (namespace, tenant_id, event_id) (rate(http_server_requests_seconds_count{job=~"issuance-[0-9]+",uri!~"/actuator.*|/api/issuance/health"}[1m])) >= 1
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: '5xx 비율 {{ $value | humanizePercentage }} — 위험 2%'
+            dashboard: '/d/tetra-incident?var-tenant={{ $labels.tenant_id }}&var-event={{ $labels.event_id }}'
+        - alert: TetraEvent5xxRatio
+          expr: |
+            (
+              sum by (namespace, tenant_id, event_id) (rate(http_server_requests_seconds_count{job=~"issuance-[0-9]+",uri!~"/actuator.*|/api/issuance/health",status=~"5.."}[1m]))
+              / sum by (namespace, tenant_id, event_id) (rate(http_server_requests_seconds_count{job=~"issuance-[0-9]+",uri!~"/actuator.*|/api/issuance/health"}[1m]))
+              >= 0.01
+            )
+            and on(namespace, tenant_id, event_id)
+            sum by (namespace, tenant_id, event_id) (rate(http_server_requests_seconds_count{job=~"issuance-[0-9]+",uri!~"/actuator.*|/api/issuance/health"}[1m])) >= 1
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: '5xx 비율 {{ $value | humanizePercentage }} — 주의 1%'
+            dashboard: '/d/tetra-incident?var-tenant={{ $labels.tenant_id }}&var-event={{ $labels.event_id }}'
+        # 발급 · 번호표 p95 중 큰 값 — Console P95_BY_EVENT 와 같은 식(구간 안에 새로 생긴 버킷 시리즈도 센다), P95_WARN · DANGER_SECONDS
+        - alert: TetraEventP95
+          expr: |
+            max by (namespace, tenant_id, event_id) (histogram_quantile(0.95, sum by (namespace, tenant_id, event_id, uri, le) (
+                (increase(http_server_requests_seconds_bucket{job=~"issuance-[0-9]+",uri=~"/api/issuance/events/\\{eventId\\}/(coupons/claim|ticket)"}[1m])
+                  unless (http_server_requests_seconds_bucket{job=~"issuance-[0-9]+",uri=~"/api/issuance/events/\\{eventId\\}/(coupons/claim|ticket)"}
+                          unless http_server_requests_seconds_bucket{job=~"issuance-[0-9]+",uri=~"/api/issuance/events/\\{eventId\\}/(coupons/claim|ticket)"} offset 1m))
+              or (http_server_requests_seconds_bucket{job=~"issuance-[0-9]+",uri=~"/api/issuance/events/\\{eventId\\}/(coupons/claim|ticket)"}
+                  unless http_server_requests_seconds_bucket{job=~"issuance-[0-9]+",uri=~"/api/issuance/events/\\{eventId\\}/(coupons/claim|ticket)"} offset 1m)
+            ))) >= 2
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: '발급 · 번호표 p95 {{ $value | humanizeDuration }} — 위험 2초'
+            dashboard: '/d/tetra-incident?var-tenant={{ $labels.tenant_id }}&var-event={{ $labels.event_id }}'
+        - alert: TetraEventP95
+          expr: |
+            max by (namespace, tenant_id, event_id) (histogram_quantile(0.95, sum by (namespace, tenant_id, event_id, uri, le) (
+                (increase(http_server_requests_seconds_bucket{job=~"issuance-[0-9]+",uri=~"/api/issuance/events/\\{eventId\\}/(coupons/claim|ticket)"}[1m])
+                  unless (http_server_requests_seconds_bucket{job=~"issuance-[0-9]+",uri=~"/api/issuance/events/\\{eventId\\}/(coupons/claim|ticket)"}
+                          unless http_server_requests_seconds_bucket{job=~"issuance-[0-9]+",uri=~"/api/issuance/events/\\{eventId\\}/(coupons/claim|ticket)"} offset 1m))
+              or (http_server_requests_seconds_bucket{job=~"issuance-[0-9]+",uri=~"/api/issuance/events/\\{eventId\\}/(coupons/claim|ticket)"}
+                  unless http_server_requests_seconds_bucket{job=~"issuance-[0-9]+",uri=~"/api/issuance/events/\\{eventId\\}/(coupons/claim|ticket)"} offset 1m)
+            ))) >= 0.5
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: '발급 · 번호표 p95 {{ $value | humanizeDuration }} — 주의 500ms'
+            dashboard: '/d/tetra-incident?var-tenant={{ $labels.tenant_id }}&var-event={{ $labels.event_id }}'
+        # Ready Pod = KEDA 최대 — Console podsAtMax. KSM 은 Pod 교체 때 같은 시리즈가 두 벌 남아(5분) 조인 전에 max by 로 접는다
+        - alert: TetraEventPodsAtMax
+          expr: |
+            max by (namespace, tenant_id, event_id) (
+              label_replace(label_replace(
+                max by (namespace, deployment) (kube_deployment_status_replicas_ready{deployment=~"issuance-[0-9]+"}),
+                "event_id", "$1", "deployment", "issuance-([0-9]+)"), "tenant_id", "$1", "namespace", "tenant-(.+)")
+              >= on(namespace, event_id)
+              label_replace(
+                max by (namespace, horizontalpodautoscaler) (kube_horizontalpodautoscaler_spec_max_replicas{horizontalpodautoscaler=~"keda-hpa-issuance-[0-9]+"}) > 0,
+                "event_id", "$1", "horizontalpodautoscaler", "keda-hpa-issuance-([0-9]+)")
+            )
+          for: 3m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'Ready Pod {{ $value }}개 = KEDA 최대 — 더 늘릴 수 없음'
+            dashboard: '/d/tetra-incident?var-tenant={{ $labels.tenant_id }}&var-event={{ $labels.event_id }}'
+        # 발급 API Pod Pending 3분 — 새 노드 확장은 보통 52~95초(2026-11-01). 확장이 막힌 것을 여기서 본다(기본 Overcommit 규칙은 끔)
+        - alert: TetraEventApiPending
+          expr: |
+            sum by (namespace, tenant_id, event_id) (
+              label_replace(label_replace(
+                max by (namespace, pod) (kube_pod_status_phase{phase="Pending",pod=~"issuance-[0-9]+-.+"}) == 1,
+                "event_id", "$1", "pod", "issuance-([0-9]+)-.+"), "tenant_id", "$1", "namespace", "tenant-(.+)")
+            ) > 0
+          for: 3m
+          labels:
+            severity: warning
+          annotations:
+            summary: '발급 API Pod {{ $value }}개 Pending 3분 넘음 — 노드 확장 확인'
+            dashboard: '/d/tetra-incident?var-tenant={{ $labels.tenant_id }}&var-event={{ $labels.event_id }}'
+        # Redis 끊김 — redis_up 또는 exporter up 0. 이벤트 정리 중(issuance 삭제 표시 · spec 0)은 뺀다 — event_common REDIS_DOWN · Console redisDown 과 같은 식
+        # 화면은 1분, 경보는 2분 이어지면 (exporter 가 삭제 표시보다 먼저 끊기는 틈 · KSM 30초 간격)
+        - alert: TetraEventRedisDown
+          expr: |
+            (
+                (min by (namespace, tenant_id, event_id) (redis_up{event_id!=""}) == 0)
+              or
+                (min by (namespace, tenant_id, event_id) (up{job=~".*redis.*",event_id!=""}) == 0)
+            )
+            unless on(tenant_id, event_id)
+              label_replace(label_replace(
+                  kube_deployment_deletion_timestamp{deployment=~"issuance-[0-9]+"}
+                or kube_deployment_spec_replicas{deployment=~"issuance-[0-9]+"} == 0,
+                "event_id", "$1", "deployment", "issuance-([0-9]+)"), "tenant_id", "$1", "namespace", "tenant-(.*)")
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: 'Redis 연결 끊김 2분 넘음'
+            dashboard: '/d/tetra-incident?var-tenant={{ $labels.tenant_id }}&var-event={{ $labels.event_id }}'
+        # Redis 메모리 — Console REDIS_MEMORY_WARN
+        - alert: TetraEventRedisMemory
+          expr: |
+            max by (namespace, tenant_id, event_id) (redis_memory_used_bytes{event_id!=""})
+            / max by (namespace, tenant_id, event_id) (redis_memory_max_bytes{event_id!=""} > 0)
+            >= 0.8
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'Redis 메모리 {{ $value | humanizePercentage }} — 주의 80%'
+            dashboard: '/d/tetra-incident?var-tenant={{ $labels.tenant_id }}&var-event={{ $labels.event_id }}'
+        # Tomcat 스레드 · DB 커넥션 풀(가장 높은 Pod) — 설계 8-1 C6 초안 70% · 90%(Console 판정에는 없다)
+        - alert: TetraEventTomcatBusy
+          expr: |
+            max by (namespace, tenant_id, event_id) (tomcat_threads_busy_threads{job=~"issuance-[0-9]+"} / tomcat_threads_config_max_threads{job=~"issuance-[0-9]+"}) >= 0.9
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: 'Tomcat 스레드 {{ $value | humanizePercentage }}(가장 높은 Pod) — 위험 90%'
+            dashboard: '/d/tetra-incident?var-tenant={{ $labels.tenant_id }}&var-event={{ $labels.event_id }}'
+        - alert: TetraEventTomcatBusy
+          expr: |
+            max by (namespace, tenant_id, event_id) (tomcat_threads_busy_threads{job=~"issuance-[0-9]+"} / tomcat_threads_config_max_threads{job=~"issuance-[0-9]+"}) >= 0.7
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'Tomcat 스레드 {{ $value | humanizePercentage }}(가장 높은 Pod) — 주의 70%'
+            dashboard: '/d/tetra-incident?var-tenant={{ $labels.tenant_id }}&var-event={{ $labels.event_id }}'
+        - alert: TetraEventHikariBusy
+          expr: |
+            max by (namespace, tenant_id, event_id) (hikaricp_connections_active{job=~"issuance-[0-9]+"} / hikaricp_connections_max{job=~"issuance-[0-9]+"}) >= 0.9
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: 'DB 커넥션 풀 {{ $value | humanizePercentage }}(가장 높은 Pod) — 위험 90%'
+            dashboard: '/d/tetra-incident?var-tenant={{ $labels.tenant_id }}&var-event={{ $labels.event_id }}'
+        - alert: TetraEventHikariBusy
+          expr: |
+            max by (namespace, tenant_id, event_id) (hikaricp_connections_active{job=~"issuance-[0-9]+"} / hikaricp_connections_max{job=~"issuance-[0-9]+"}) >= 0.7
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'DB 커넥션 풀 {{ $value | humanizePercentage }}(가장 높은 Pod) — 주의 70%'
+            dashboard: '/d/tetra-incident?var-tenant={{ $labels.tenant_id }}&var-event={{ $labels.event_id }}'
+        - alert: TetraEventHikariPending
+          expr: |
+            max by (namespace, tenant_id, event_id) (hikaricp_connections_pending{job=~"issuance-[0-9]+"}) > 0
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'DB 커넥션 대기 {{ $value }}건 1분 넘음'
+            dashboard: '/d/tetra-incident?var-tenant={{ $labels.tenant_id }}&var-event={{ $labels.event_id }}'
+        # KEDA 가 지표를 못 읽음 — event_common KEDA_ERRORS. 라벨이 exported_namespace · scaledObject 라 바꿔 붙인다
+        - alert: TetraEventKedaScalerError
+          expr: |
+            sum by (namespace, tenant_id, event_id) (
+              label_replace(label_replace(label_replace(
+                increase(keda_scaler_detail_errors_total{scaledObject=~"issuance-[0-9]+"}[5m]),
+                "namespace", "$1", "exported_namespace", "(.+)"),
+                "tenant_id", "$1", "exported_namespace", "tenant-(.+)"),
+                "event_id", "$1", "scaledObject", "issuance-([0-9]+)")
+            ) > 0
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'KEDA 가 지표를 읽지 못함(5분 {{ $value | humanize }}회) — 확장 판단 멈춤'
+            dashboard: '/d/tetra-incident?var-tenant={{ $labels.tenant_id }}&var-event={{ $labels.event_id }}'

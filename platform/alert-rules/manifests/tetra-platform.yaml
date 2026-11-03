@@ -1,0 +1,87 @@
+# Tetra 플랫폼 경보 — system 노드 · Prometheus 저장 · ArgoCD 앱. 그 밖의 클러스터 경보는 kube-prometheus-stack 기본 규칙
+# CI alerts:rules 가 spec: 아래를 꺼내 promtool 로 검사한다 — spec 은 마지막 최상위 키로 둔다
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: tetra-platform
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack # Prometheus ruleSelector
+spec:
+  groups:
+    - name: tetra-platform
+      rules:
+        # system 노드 Ready < 2 — Console SYSTEM_NODES_MIN. Prometheus · KEDA · ArgoCD 가 여기 있다
+        # pool 라벨(kube_node_labels)이 없으면(KSM 다운 · allowlist 빠짐) 0 을 채우지 않는다 — "0대" 로 잘못 울리지 않게
+        - alert: TetraSystemNodesLow
+          expr: |
+            (
+              count(max by (node) (kube_node_labels{label_tetra_io_pool="system"})
+                    and on(node) (max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1))
+              or on() (0 * count(kube_node_labels{label_tetra_io_pool="system"}))
+            ) < 2
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: 'system 노드 Ready {{ $value }}대 — 기준 2대(Prometheus · KEDA · ArgoCD 가 여기 있다)'
+            dashboard: '/d/tetra-platform'
+        # 저장 용량 한도(kube-prometheus-stack values retentionSize, WAL · head 포함)에 닿으면 오래된 블록부터 지워 14일을 못 채운다
+        - alert: TetraPrometheusStorageNearLimit
+          expr: |
+            (prometheus_tsdb_storage_blocks_bytes + prometheus_tsdb_wal_storage_size_bytes + prometheus_tsdb_head_chunks_storage_size_bytes)
+            / (prometheus_tsdb_retention_limit_bytes > 0) > 0.85
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: 'Prometheus 저장 {{ $value | humanizePercentage }}(한도 15GB) — 넘으면 오래된 데이터부터 지워 14일을 못 채운다 · PVC 확장 검토'
+            dashboard: '/d/tetra-platform'
+    # ArgoCD 앱 — argocd_app_info 의 repo 라벨(ECR 주소)에 계정 ID 가 있어 max by 로 지운다
+    # 작업 중에 붙는 operation · 동결 때 바뀌는 autosync_enabled 라벨로 시리즈가 새로 생기면 for 가 처음부터 다시 센다 → 안정 라벨로 접는다
+    - name: tetra-argocd
+      rules:
+        # Progressing(배포 중)은 보지 않는다
+        - alert: TetraArgoAppUnhealthy
+          expr: |
+            max by (name, project, dest_namespace, health_status) (argocd_app_info{health_status=~"Degraded|Missing"}) == 1
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'ArgoCD 앱 {{ $labels.name }} {{ $labels.health_status }} 10분 넘음'
+            dashboard: '/d/tetra-platform'
+        # 자동 sync 가 켜진 앱만 — 동결(frozen) 이벤트 앱은 automated 가 빠져 일부러 OutOfSync 로 둔다(argocd/appsets/events.yaml)
+        - alert: TetraArgoAppOutOfSync
+          expr: |
+            max by (name, project, dest_namespace) (argocd_app_info{sync_status="OutOfSync",autosync_enabled="true"}) == 1
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'ArgoCD 앱 {{ $labels.name }} OutOfSync 30분 넘음(자동 sync 켜진 앱)'
+            dashboard: '/d/tetra-platform'
+        # 최근 15분 sync 실패 — Failed · Error 시리즈는 첫 실패 때 1 로 생겨 increase 가 못 센다 → 15분 전에 없던 시리즈는 지금 값을 쓴다
+        - alert: TetraArgoSyncFailed
+          expr: |
+            sum by (name, project, phase) (
+                (increase(argocd_app_sync_total{phase=~"Error|Failed"}[15m])
+                  unless (argocd_app_sync_total{phase=~"Error|Failed"} unless argocd_app_sync_total{phase=~"Error|Failed"} offset 15m))
+              or (argocd_app_sync_total{phase=~"Error|Failed"} unless argocd_app_sync_total{phase=~"Error|Failed"} offset 15m)
+            ) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: 'ArgoCD 앱 {{ $labels.name }} sync {{ $labels.phase }} — 최근 15분 {{ $value | humanize }}회'
+            dashboard: '/d/tetra-platform'
+        # sync · delete 작업이 끝나지 않음 — 마지막 wave 적용이 실패하고 멈춘 ScaledObject 가 Suspended 라 작업이 끝나지 않았다(event-9, 2026-10-27, 3시간 20분)
+        # WF4 집계 Job(최대 30분)보다 길게 45분
+        - alert: TetraArgoOperationStuck
+          expr: |
+            max by (name, project, operation) (argocd_app_info{operation!=""}) == 1
+          for: 45m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'ArgoCD 앱 {{ $labels.name }} {{ $labels.operation }} 작업이 45분째 끝나지 않음'
+            dashboard: '/d/tetra-platform'

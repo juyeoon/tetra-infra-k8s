@@ -12,6 +12,18 @@ kubeEtcd:
 kubeProxy:
   enabled: false
 
+# 늘 참이거나 Tetra 규칙과 겹치는 기본 경보는 끈다 — Tetra 경보는 platform/alert-rules (README 「경보」)
+#   Quota · Overcommit: 테넌트 쿼터 합 · requests 를 노드 할당 가능과 비교한다 — Karpenter 가 평소 app · redis 노드를 0 으로 줄여
+#   쿼터는 늘 참(36배 · 17배), requests 는 확장 직전 몇 분 참. 확장이 막힌 것은 TetraEventApiPending 으로 본다
+#   KubeHpaMaxedOut: TetraEventPodsAtMax(3분, 이벤트 라벨 · 장애 대응 링크)와 같은 말을 15분 늦게 (2026-11-03)
+defaultRules:
+  disabled:
+    KubeCPUQuotaOvercommit: true
+    KubeMemoryQuotaOvercommit: true
+    KubeCPUOvercommit: true
+    KubeMemoryOvercommit: true
+    KubeHpaMaxedOut: true
+
 prometheusOperator:
   nodeSelector:
     tetra.io/pool: system
