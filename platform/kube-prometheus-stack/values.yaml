@@ -196,6 +196,13 @@ grafana:
       jsonData:
         authType: default
         defaultRegion: us-east-1 # CloudFront 지표는 us-east-1 에만 있다
+    # Loki(platform/loki) — Pod 로그 · k8s 이벤트 30일. 게이트웨이 없이 Service 로 바로
+    - name: Loki
+      uid: loki
+      type: loki
+      url: http://loki.monitoring:3100
+      jsonData:
+        maxLines: 1000
   # 대시보드 폴더 — ConfigMap 어노테이션 grafana_folder 값이 폴더 이름(없으면 General, / 로 하위 폴더). folderAnnotation · provider 를 바꾸면 Grafana Pod 가 다시 뜬다
   # 그 밖의 대시보드는 platform/grafana-dashboards (참고/… · Tetra)
   sidecar:

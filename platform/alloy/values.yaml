@@ -1,0 +1,142 @@
+# alloy 차트 1.14.4 values (Alloy v1.21.3) — Deployment 1개, AWS 권한 없음(Loki 로만 보낸다)
+crds:
+  create: false # PodLogs CRD — loki.source.podlogs 를 쓰지 않는다
+
+controller:
+  type: deployment # 기본 daemonset — 노드 파일이 아니라 API 서버(pods/log)로 읽어 1개면 된다
+  replicas: 1
+  nodeSelector:
+    tetra.io/pool: system
+
+# 필요한 것만 — 차트 기본 규칙은 클러스터 전체 secrets · configmaps 까지 읽는다
+# 차트가 rules 와 clusterRules 를 이어 붙인다 — 한쪽을 [] 로 두면 YAML 이 깨져 둘로 나눴다
+rbac:
+  rules: # Pod 로그 — discovery.kubernetes(pod) · loki.source.kubernetes
+    - apiGroups: [""]
+      resources: ["pods", "pods/log", "namespaces"]
+      verbs: ["get", "list", "watch"]
+  clusterRules: # k8s 이벤트 — loki.source.kubernetes_events(모든 네임스페이스)
+    - apiGroups: [""]
+      resources: ["events"]
+      verbs: ["get", "list", "watch"]
+
+# 자기 지표(loki_write_* · loki_source_kubernetes_*) — Prometheus 가 라벨 조건 없이 읽는다
+serviceMonitor:
+  enabled: true
+
+alloy:
+  enableReporting: false # stats.grafana.org 로 사용 통계를 보내지 않는다
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  # 차트가 tpl 로 렌더링한다 — Alloy 설정 안의 {{ }} 는 {{`…`}} 로 감싼다
+  # 라벨: namespace · pod · container · job(kubernetes-pods / kubernetes-events) + 이벤트 Pod 는 tenant_id · event_id · component,
+  #   Spring(api · job)은 level. instance(namespace/pod:container)는 loki.source.kubernetes 가 붙인다
+  # 가리기 규칙은 넣지 않는다 — user_id 는 테넌트가 회원마다 발급한 임의 값이라 개인정보가 아니다 (2026-11-02)
+  configMap:
+    content: |
+      // Pod 로그 — API 서버(pods/log)로 읽는다. 컨테이너마다 스트림 하나(포트가 여럿이어도 한 번)
+      discovery.kubernetes "pods" {
+        role = "pod"
+      }
+
+      discovery.relabel "pods" {
+        targets = discovery.kubernetes.pods.targets
+
+        rule {
+          target_label = "job"
+          replacement  = "kubernetes-pods"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_name"]
+          target_label  = "container"
+        }
+        // 이벤트 Pod(event 차트)의 Pod 라벨 — 없는 Pod 는 라벨이 붙지 않는다
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_tetra_io_tenant_id"]
+          target_label  = "tenant_id"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_tetra_io_event_id"]
+          target_label  = "event_id"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_tetra_io_component"]
+          target_label  = "component"
+        }
+      }
+
+      // 발급 API · Job(Spring 텍스트 로그)만 여러 줄 묶기 — 다른 Pod 줄에 걸면 시각으로 시작하지 않는 줄이 앞 줄에 합쳐진다
+      discovery.relabel "spring" {
+        targets = discovery.relabel.pods.output
+
+        rule {
+          source_labels = ["component"]
+          regex         = "api|job"
+          action        = "keep"
+        }
+      }
+
+      discovery.relabel "other" {
+        targets = discovery.relabel.pods.output
+
+        rule {
+          source_labels = ["component"]
+          regex         = "api|job"
+          action        = "drop"
+        }
+      }
+
+      loki.source.kubernetes "spring" {
+        targets    = discovery.relabel.spring.output
+        forward_to = [loki.process.spring.receiver]
+      }
+
+      loki.source.kubernetes "other" {
+        targets    = discovery.relabel.other.output
+        forward_to = [loki.write.loki.receiver]
+      }
+
+      loki.process "spring" {
+        // 스택 트레이스(\tat … · Caused by:)를 앞 줄에 붙인다 — Spring 기본 형식은 ISO 시각으로 시작
+        stage.multiline {
+          firstline = "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}"
+        }
+        // 시각 다음 칸의 level → 소문자 → 라벨 level
+        stage.regex {
+          expression = "^\\S+\\s+(?P<level>TRACE|DEBUG|INFO|WARN|ERROR)\\s"
+        }
+        stage.template {
+          source   = "level"
+          template = "{{`{{ ToLower .Value }}`}}"
+        }
+        stage.labels {
+          values = { level = "" }
+        }
+        forward_to = [loki.write.loki.receiver]
+      }
+
+      // k8s 이벤트 — 라벨 namespace(대상 오브젝트) · job · instance
+      loki.source.kubernetes_events "events" {
+        job_name   = "kubernetes-events"
+        log_format = "logfmt"
+        forward_to = [loki.write.loki.receiver]
+      }
+
+      // WAL 없음 — Loki 가 멈추면 메모리 안에서 재시도하다 버린다
+      loki.write "loki" {
+        endpoint {
+          url = "http://loki.monitoring:3100/loki/api/v1/push"
+        }
+      }

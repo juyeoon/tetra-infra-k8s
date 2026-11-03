@@ -15,6 +15,8 @@ infra-k8s/
 │  ├─ kube-prometheus-stack/      wave 0 + manifests(wave -1): gp3 StorageClass · ExternalSecret(Grafana 관리자 · Alertmanager Slack 봇 토큰)
 │  ├─ grafana-dashboards/         wave 1 — Grafana 대시보드 ConfigMap (아래 「Grafana 대시보드」)
 │  ├─ alert-rules/                wave 1 — Tetra 경보 규칙 PrometheusRule (아래 「경보」)
+│  ├─ loki/                       wave 1 — Pod 로그 · k8s 이벤트 30일 보관(Monolithic 1개) · S3 tetra-dev-loki-<계정>(infra-aws 20-platform) · Grafana 데이터 소스 loki
+│  ├─ alloy/                      wave 2 — 로그 수집(Deployment 1개, API 서버로 읽음): 클러스터 전체 Pod 로그 · k8s 이벤트 → Loki
 │  ├─ ingress-keeper/             wave 2 — keeper Ingress → 발급 ALB tetra-dev-issuance-alb
 │  ├─ prometheus-nlb/             wave 2 — TargetGroupBinding → 36-monitoring NLB 대상 그룹
 │  ├─ workflow-access/            Role argocd/tetra-workflow (워크플로우 refresh 용)
@@ -33,7 +35,7 @@ infra-k8s/
 - 변경은 MR → main 병합 → ArgoCD가 60초 안에 sync. 클러스터에서 `kubectl edit`로 고치지 않는다(selfHeal이 되돌린다).
 - 차트 버전은 고정한다(`targetRevision`). 올릴 때는 MR에 `helm template` 결과 차이를 적는다.
 - 모든 시스템 구성 요소는 `nodeSelector: tetra.io/pool: system` — app 노드(Karpenter)와 redis 노드에는 올라가지 않는다.
-- ServiceAccount 이름은 30-eks의 Pod Identity 연결과 같아야 한다: `kube-system/aws-load-balancer-controller` · `kube-system/karpenter` · `external-secrets/external-secrets` · `monitoring/grafana`.
+- ServiceAccount 이름은 30-eks의 Pod Identity 연결과 같아야 한다: `kube-system/aws-load-balancer-controller` · `kube-system/karpenter` · `external-secrets/external-secrets` · `monitoring/grafana` · `monitoring/loki`(연결은 infra-aws 20-platform).
 - 발급 ALB의 그룹 설정(이름 · scheme · SG · 속성 · 리스너)은 `ingress-keeper`만 적는다. 이벤트 Ingress는 `group.name: tetra-issuance` · `target-type: ip` · 헤더 `x-tetra-event-id` 규칙만(CloudFront `/api/*`는 Host를 넘기지 않는다).
 - 비밀값은 Git에 넣지 않는다 — Secrets Manager → External Secrets.
 - LBC 웹훅 인증서(Secret `kube-system/aws-load-balancer-tls` · 웹훅 설정 caBundle)는 ArgoCD가 비교하지도, 다시 쓰지도 않는다(`ignoreDifferences`). Secret을 다시 만들어야 하거나 차트 업그레이드로 웹훅 목록이 바뀌면 Secret과 MutatingWebhookConfiguration · ValidatingWebhookConfiguration `aws-load-balancer-webhook` 셋을 함께 지우고 sync한다 — 같은 렌더링에서 셋이 다시 만들어져야 짝이 맞는다. Secret만 지우면 새 인증서와 옛 caBundle이 어긋나 Ingress 생성 · 수정이 x509로 막힌다. LBC Pod 재시작은 필요 없다(인증서 파일을 10초마다 다시 읽는다).
@@ -69,7 +71,7 @@ platform/grafana-dashboards/
   - JVM · Spring · Redis는 `event` 변수(라벨 `event_id`, Tetra 대시보드와 같은 이름)로 이벤트를 고른다(`/d/<uid>?var-event=<이벤트 id>`) — instance(Pod) 목록을 그 이벤트로 좁히고, 패널 쿼리는 원본 그대로. 앱에 `application` 태그가 없어 `application` 변수는 숨긴 상수 `""`(라벨 없는 시계열과 맞는다).
   - AWS는 원본의 데이터 소스 변수 현재 값을 우리 uid로(CloudFront는 cloudwatch-use1), ALB 첫 화면은 발급 ALB. 와일드카드 · SEARCH 패널은 최근 2주에 있었던 리소스 지표를 모두 요청한다 — 노드 · 볼륨이 자주 바뀌는 EC2 · EBS는 한 번 열 때 수백 개(11-02 기준 EC2 243 · EBS 820)라 오래 띄워 두지 않는다.
 - 자체 대시보드(`kind: tetra`)는 `tetra/dash_*.py`로만 고친다 → `tetra/build.py`가 `tetra/json/`을 만들고, 그 JSON이 목록의 `source`(url · version · license · sha256은 없어도 된다). 폴더는 `Tetra`.
-  - uid는 dash_*.py와 목록이 같아야 한다(gen-dashboards가 덮어쓰지 않고 비교만 한다). 데이터 소스 uid를 고정한다(prometheus · alertmanager · cloudwatch-seoul · cloudwatch-use1) — 데이터 소스 변수는 두지 않는다. 변수는 `query_var` · `custom_var`로(값 목록은 쿼리 순서 그대로).
+  - uid는 dash_*.py와 목록이 같아야 한다(gen-dashboards가 덮어쓰지 않고 비교만 한다). 데이터 소스 uid를 고정한다(prometheus · alertmanager · cloudwatch-seoul · cloudwatch-use1 · loki) — 데이터 소스 변수는 두지 않는다. loki 는 Grafana 에만 있고 대시보드 허용 목록(`grafana.DATASOURCE_UIDS`)에는 로그 패널을 만들 때 넣는다. 변수는 `query_var` · `custom_var`로(값 목록은 쿼리 순서 그대로).
   - 패널은 grafana.py 도우미로 만든다(기본 패널 + 허용한 패널 플러그인 `grafana.PLUGIN_PANELS` — HTML graphics 2.2.3 · polystat 2.1.16, 버전은 kube-prometheus-stack values.yaml `preinstall`과 같게. 패널마다 설명, 제목은 투명 패널(요약 칸 `tile`(Canvas) · `stat_tile` · `text_panel`)과 덧붙이는 한 줄 `strip`(카드 배경)만 비운다). 배치는 `line(높이, 패널…)` — 한 줄 폭 합 24 이하, 한 칸에 위아래로 쌓을 때 `stack(폭, (높이, 패널 또는 [패널…])…)`, 칸 여러 개를 cols 개씩 접을 때 `grid(cols, 높이, 패널…)`(예: 왼쪽 칸 3 × 2 + 오른쪽 경보), 줄 묶음은 `row(제목, [줄…], collapsed)`.
   - 글자: 대시보드에 설명 글 패널을 두지 않는다 — 설명은 패널 (i). 줄 제목은 무엇을 보여주는지만(`① 요약`), 패널 제목은 명사형으로 짧게 ` · `로 잇고 기준값(`· 기준 500ms`) · 공용 표시(`(공용)`)만 남긴다. 같은 것은 세 대시보드에서 같은 이름(요청량 · Ready Pod · KEDA 목표 · KEDA 최대 · Pending Pod · app 노드 · 접속 중), 칸 부제 · 표 칸은 `값 · 값`, 단위는 req/s · ms · % · 개. 지표 이름(p95 · Pod · Ready · 5xx 등)은 영어 그대로.
   - 화면에 보이는 문장(칸 보조 문구 · `2 / 2` 같은 글자)은 PromQL 글자 라벨로 만든다(`text_labels` · `kst_hhmm`) — 값은 그대로 두고 라벨만 붙인다.
