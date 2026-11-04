@@ -37,4 +37,7 @@ spec:
     consolidationPolicy: WhenEmpty
     consolidateAfter: 5m
   limits:
-    cpu: "64" # 확정 필요 — 동시 이벤트 3개 기준 상한(예: 2xlarge 8vCPU × 8대)
+    # 노드 vCPU(capacity) 합 (2026-11-04). MVP 시험은 이벤트를 하나씩 — L 최대 32 Pod = AZ 분산으로 2xlarge 6대(48) + exporter · Job 노드(large 2)
+    # 동시 이벤트 3개는 T-90 최소(S+M+L 68~72)까지 든다. 셋 다 KEDA 최대면 104~108 이라 112 가 필요 — 동시 이벤트를 크게 돌리기 전(상용 전)에 다시 정한다
+    # 넘으면 새 노드를 띄우지 않아 발급 Pod 가 Pending 으로 남는다(기존 노드는 그대로)
+    cpu: "96"
