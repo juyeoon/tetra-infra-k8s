@@ -6,13 +6,12 @@
 # 서비스 숫자(재고 · 발급 결과 · 입장 거절 사유)와 Loki 가 필요한 것(실시간 에러 로그 · Kubernetes 이벤트)은 넣지 않는다
 from dash_event_infra import APP_POOL_REQ, INFRA_VARIABLES, NONE, R, REDIS_CPU, TG, lst, sql_input
 from event_common import (ALIVE, API_PENDING, API_POD, API_READY, APP_POOL_REQ_DANGER, APP_POOL_REQ_STEPS, APP_POOL_REQ_WARN, AT_MAX, CF,
-                          CLAIM_P95, CLEANUP, CW_MIN_REQ, EMPTY, ERR_DANGER, ERR_WARN, ERR_WARN_PCT, EV, EXCL, HPA_DESIRED, HPA_MAX, ISSUANCE_ALB,
-                          JOB, KEDA_ERRORS,
-                          NODE_SLOW, NOT_COLLECTED, NS, OOM_SEL, P95, P95_DANGER, P95_WARN, RDS, RDS_CONN_WARN, RDS_CPU_WARN,
-                          RDS_MAX_CONNECTIONS, REDIS_CPU_DANGER, REDIS_DOWN_1M, REDIS_EXPORTER_UP, REDIS_MEM, REDIS_MEM_WARN, REDIS_POD,
-                          REDIS_UP, RESTARTS_SEL, THROTTLE, THROTTLE_DANGER,
-                          TOMCAT_THREADS, WAITING, admitted_per_sec, api_name, at_max_minutes, busy_max, cf_5xx_count, creating_nodes,
-                          error_ratio, in_event, pct_or_dash, present, range_max_label, ticket_fail_ratio, tg_search)
+                          CLEANUP, CW_MIN_REQ, EMPTY, ERR_DANGER, ERR_WARN, ERR_WARN_PCT, EV, EXCL, HPA_DESIRED, HPA_MAX, ISSUANCE_ALB, JOB,
+                          KEDA_ERRORS, NODE_SLOW, NOT_COLLECTED, NS, OOM_SEL, P95, P95_DANGER, P95_EITHER, P95_WARN, POOL_FULL, RDS,
+                          RDS_CONN_WARN, RDS_CPU_WARN, RDS_MAX_CONNECTIONS, REDIS_CPU_DANGER, REDIS_DOWN_1M, REDIS_EXPORTER_UP, REDIS_MEM,
+                          REDIS_MEM_WARN, REDIS_POD, REDIS_UP, RESTARTS_SEL, STARTING_RATE, THROTTLE_DANGER, THROTTLE_RUN, TOMCAT_THREADS,
+                          WAITING, admitted_per_sec, api_name, at_max_minutes, busy_max, cf_5xx_count, creating_nodes, error_ratio,
+                          in_event, pct_or_dash, present, range_max_label, ticket_fail_ratio, tg_search)
 from grafana import (ANY_RED, CW_LAG, CW_USE1, EMPTY_BG, EMPTY_TEXT, GRAY, GREEN, IDLE_LEVEL, NO_VERDICT, NUMBER_ONLY, ORANGE, PROM,
                      PURPLE, RANGE_STEP, RED, TILE_EMPTY, TILE_TEXT, YELLOW, alert_list, bar_buckets, by_name, cw, cw_expr, cw_zero_line,
                      dashboard, drop_empty_series, level_color, line, link, nan_free, of_max, outline_tile, prom, ref_line, row, series, sql,
@@ -91,9 +90,10 @@ def symptoms():
         return stat_tile(f"{desc} {NOW}", 4, [tile_target(expr, title, labeled, ALIVE, IDLE_TEXT, idle_out=True)], calc="lastNotNull", **kw)
 
     err_steps = steps(GREEN, (ERR_WARN, YELLOW), (ERR_DANGER, RED))
-    p95 = tile(f"발급(/coupons/claim) p95, 창 1m — 새로 생긴 버킷 시리즈도 센다(Console 과 같다). 주의 {ms(P95_WARN)} · 위험 "
-               f"{P95_DANGER:g}초(Console · F2). 발급 요청이 없으면 이름 줄에 '요청 없음'.", CLAIM_P95, "발급 p95",
-               range_max_label(CLAIM_P95, "발급 p95", f"기준 {ms(P95_WARN)}", scale=1000, suffix="ms"), unit="s", thresholds=P95)
+    p95 = tile(f"발급(/coupons/claim) · 번호표(/ticket) p95 중 높은 쪽, 창 1m — 새로 생긴 버킷 시리즈도 센다(Console 과 같다). 주의 "
+               f"{ms(P95_WARN)} · 위험 {P95_DANGER:g}초(Console · F2 앱 Pod 칸과 같다 — 이벤트 20 꼬리는 번호표였다). 두 API 요청이 없으면 이름 줄에 "
+               "'요청 없음'.", P95_EITHER, "발급 · 번호표 p95",
+               range_max_label(P95_EITHER, "발급 · 번호표 p95", f"기준 {ms(P95_WARN)}", scale=1000, suffix="ms"), unit="s", thresholds=P95)
     err = tile(f"앱 5xx ÷ 요청(health · actuator 제외, 1m — Console 과 같다). 주의 {pct(ERR_WARN)} · 위험 {pct(ERR_DANGER)}.",
                error_ratio(), "5xx 비율", range_max_label(error_ratio(), "5xx 비율", f"기준 {pct(ERR_WARN)}", scale=100, suffix="%", step=0.1),
                unit="percentunit", decimals=1, thresholds=err_steps)
@@ -215,15 +215,17 @@ def layers():
     cf_now = busy_max("{cf5}", "{cfreq}", where=RECENT_CW)  # 최근 6분 안 분당 요청 CW_MIN_REQ 이상인 분의 최대 — 없으면 NULL('–')
     return [
         ("앱 Pod 포화", {
-            "thr": sql_input(lst(nan_free(THROTTLE))), "tom": sql_input(lst(f"max(tomcat_threads_busy_threads{{{JOB}}})")),
+            "thr": sql_input(lst(nan_free(THROTTLE_RUN))), "tom": sql_input(lst(f"{POOL_FULL} or on() (0 * max(up{{{JOB}}}))")),
+            "pods": sql_input(lst(f"count(up{{{JOB}}})")),
             "ready": sql_input(lst(API_READY)), "kmax": sql_input(lst(HPA_MAX)), "atmin": sql_input(f"ceil({at_max_minutes(R)})"),
             "hik": sql_input(lst(f"max(hikaricp_connections_pending{{{JOB}}})"))}, [
             ("CPU 스로틀", val("thr"), f"@ >= {THROTTLE_DANGER}", pct_sql("@"), RATIO_IDLE),
-            ("Tomcat 바쁜 스레드", val("tom"), f"@ >= {TOMCAT_THREADS}", num("@")),
+            ("Tomcat 풀 최대", val("tom"), "@ >= 1", f"CONCAT(FORMAT(@, 0), ' / ', COALESCE(FORMAT({val('pods')}, 0), '–'), ' Pod')"),
             ("Pod 최대 도달", val("ready"), f"@ >= {val('kmax')}", pod_text),
             ("Hikari 대기", val("hik"), "@ > 0", num("@"))],
-         f"CPU 스로틀(가장 높은 Pod, 1m) ≥ {pct(THROTTLE_DANGER)}(PoC R3) · Tomcat 바쁜 스레드(가장 높은 Pod) ≥ {TOMCAT_THREADS}(Pod 당 최대) · "
-         "Ready Pod ≥ KEDA 최대(Console 'Pod 최대', 닿아 있던 분) · Hikari 대기(가장 높은 Pod) > 0 — F2 앱 Pod 칸과 같은 기준"),
+         f"CPU 스로틀(가장 높은 Pod, 1m) ≥ {pct(THROTTLE_DANGER)}(PoC R3) · Tomcat 스레드 풀이 최대(config_max)인 Pod ≥ 1(값 = 그런 Pod / 전체 — 풀은 "
+         "몰림 2~3초 뒤에도 1~3분 남아 '지금' 값에 보인다) · Ready Pod ≥ KEDA 최대(Console 'Pod 최대', 닿아 있던 분) · Hikari 대기(가장 높은 Pod) > 0 — "
+         "F2 앱 Pod 칸과 같은 기준. 기동 중 Pod(생성 3분 안 처음 Ready 전, 스로틀은 Ready 뒤 1분까지)는 뺀다"),
         ("확장 막힘", {
             "pend": sql_input(lst(API_PENDING)), "pend5": sql_input(pend5),
             "keda": sql_input(f"sum(increase({KEDA_ERRORS}[$__range]))"),
@@ -281,14 +283,16 @@ def layers():
             "e5": sql_input(lst(nan_free(error_ratio()))),
             "rst": sql_input(f"round(sum(increase({RESTARTS_SEL}[$__range])))"),
             "oom": sql_input(f"sum(max_over_time({OOM_SEL}[$__range])) or on() vector(0)"),
-            "rdy": sql_input(f'count(sum by (pod) (increase(prober_probe_total{{{NS},{API_POD},probe_type="Readiness",result="failed"}}'
-                             "[$__range])) > 0) or on() vector(0)")}, [
+            "rdy": sql_input(f'count(max by (pod) (max_over_time(((sum by (pod) (increase(prober_probe_total{{{NS},{API_POD},'
+                             f'probe_type="Readiness",result="failed"}}[1m])) > 0) unless on(pod) {STARTING_RATE})[$__range:15s]))) '
+                             "or on() vector(0)")}, [
             ("5xx 비율", val("e5"), f"@ >= {ERR_WARN}", pct_sql("@", 1), RATIO_IDLE),
             ("재시작", val("rst"), "@ >= 1", num("@")),
             ("OOMKilled", val("oom"), "@ >= 1", num("@")),
             ("Readiness 실패", val("rdy"), "@ >= 1", num("@"))],
          f"앱 5xx ÷ 요청(지금, 1m) ≥ {pct(ERR_WARN)}(Console 주의) · api · redis 컨테이너 재시작 범위 합 ≥ 1 · OOMKilled 컨테이너 ≥ 1 · "
-         "Readiness 실패한 api Pod(kubelet probe, 범위 안) ≥ 1 — Readiness 실패는 기동 뒤 실패만(웜업 중 실패는 세지 않음)"),
+         "Readiness 실패한 api Pod(kubelet probe, 범위 안) ≥ 1 — 기동 중(생성 3분 안 처음 Ready 전 + Ready 뒤 1분) 실패는 뺀다(웜업 중에는 "
+         "readiness 가 DOWN 이라 늘 몇 번 실패한다)"),
     ]
 
 
@@ -377,19 +381,23 @@ def suspect(defs):
 
 
 # ---------- ② 계층별 그래프 줄 ----------
-def per_pod_ratio(num_sel, den_sel, fn):
-    return f"{fn}(sum by (pod) ({num_sel}) / sum by (pod) ({den_sel}))"
-
-
 def app_saturation():
+    # 스로틀은 기동 중 Pod(처음 Ready + 1분까지)를 뺀다 — ② 판정과 같다. Tomcat 은 점 간격 안 최대(15초 점 하나로는 2~3초 몰림을 놓친다)
     thr = (f'rate(container_cpu_cfs_throttled_periods_total{{{NS},{API_POD},container="api"}}[$__rate_interval])',
            f'rate(container_cpu_cfs_periods_total{{{NS},{API_POD},container="api"}}[$__rate_interval])')
-    tom = (f"tomcat_threads_busy_threads{{{JOB}}}", f"tomcat_threads_config_max_threads{{{JOB}}}")
+    tom = (f"max_over_time(tomcat_threads_busy_threads{{{JOB}}}[$__interval])", f"tomcat_threads_config_max_threads{{{JOB}}}")
+
+    def per_pod(num, den, fn, starting=None):
+        r = f"sum by (pod) ({num}) / sum by (pod) ({den})"
+        return f"{fn}(({r}) unless on(pod) {starting})" if starting else f"{fn}({r})"
+
     sat = timeseries(f"CPU 스로틀 · Tomcat 사용률 · 기준 {pct(THROTTLE_DANGER)}", "CPU 스로틀 = limit 때문에 멈춘 주기 비율, Tomcat 사용률 = 바쁜 "
                      f"스레드 ÷ 최대({TOMCAT_THREADS}). 평균(실선)과 가장 높은 Pod(점선). 점선 기준 = 스로틀 {pct(THROTTLE_DANGER)}(PoC R3 포화). "
-                     "하나만 튀면 부하 분산, 모두 오르면 Pod 가 모자라다", 12, [
-                         prom(per_pod_ratio(*thr, "avg"), "스로틀 평균"), prom(per_pod_ratio(*thr, "max"), "스로틀 · 가장 높은 Pod"),
-                         prom(per_pod_ratio(*tom, "avg"), "Tomcat 평균"), prom(per_pod_ratio(*tom, "max"), "Tomcat · 가장 높은 Pod")],
+                     "하나만 튀면 부하 분산, 모두 오르면 Pod 가 모자라다. 스로틀은 기동 중 Pod(생성 3분 안 처음 Ready 전 + Ready 뒤 1분)를 뺀다(② 판정과 "
+                     "같다), Tomcat 은 점 간격 안 최대(바쁜 스레드)", 12, [
+                         prom(per_pod(*thr, "avg", STARTING_RATE), "스로틀 평균", interval="15s"),
+                         prom(per_pod(*thr, "max", STARTING_RATE), "스로틀 · 가장 높은 Pod", interval="15s"),
+                         prom(per_pod(*tom, "avg"), "Tomcat 평균", interval="15s"), prom(per_pod(*tom, "max"), "Tomcat · 가장 높은 Pod", interval="15s")],
                      unit="percentunit", thresholds=steps(GREEN, (THROTTLE_DANGER, RED)), threshold_lines=True, minmax=(0, None),
                      no_value=EMPTY, overrides=[
                          series("스로틀 평균", RED, fill=10), series("스로틀 · 가장 높은 Pod", RED, dashed=True, fill=0),
@@ -508,11 +516,13 @@ def app_errors():
                        unit="reqps", minmax=(0, None), no_value=EMPTY, overrides=[series("4xx · 5xx 없음", GRAY, fill=0)])
     restarts = timeseries("재시작 · OOMKilled · Readiness 실패", "1분마다 — api · redis 컨테이너 재시작 수, 마지막 종료 이유가 OOMKilled 인 컨테이너 수, "
                           "Readiness probe 가 실패한 횟수(kubelet, api Pod). Readiness 가 실패하면 ALB 대상에서 빠져 ELB 5xx 가 날 수 있다. "
-                          "Readiness 실패는 기동 뒤 실패만(웜업 중 실패는 세지 않음)", 12, [
+                          "Readiness 실패는 기동 중(생성 3분 안 처음 Ready 전 + Ready 뒤 1분 — 웜업 중에는 readiness 가 DOWN 이라 늘 몇 번 실패한다) "
+                          "Pod 를 뺀다", 12, [
                               prom(f"round(sum(increase({RESTARTS_SEL}[$__interval]))) or on() {present()} or on() {OUT}", "재시작", interval="1m"),
                               prom(f"sum({OOM_SEL}) or on() {present()} or on() {OUT}", "OOMKilled", interval="1m"),
-                              prom(f'round(sum(increase(prober_probe_total{{{NS},{API_POD},probe_type="Readiness",result="failed"}}'
-                                   f"[$__interval]))) or on() {present()} or on() {OUT}", "Readiness 실패", interval="1m")],
+                              prom(f'round(sum(sum by (pod) (increase(prober_probe_total{{{NS},{API_POD},probe_type="Readiness",result="failed"}}'
+                                   f"[$__interval])) unless on(pod) {STARTING_RATE})) or on() {present()} or on() {OUT}", "Readiness 실패",
+                                   interval="1m")],
                           count=True, no_value=EMPTY, overrides=[series("재시작", RED), series("OOMKilled", ORANGE),
                                                                  series("Readiness 실패", YELLOW)])
     return row("앱 오류 · 재시작", [line(8, codes, restarts)], collapsed=True)

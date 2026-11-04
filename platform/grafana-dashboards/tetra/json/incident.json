@@ -280,7 +280,7 @@
       "type": "stat",
       "id": 2,
       "title": "",
-      "description": "발급(/coupons/claim) p95, 창 1m — 새로 생긴 버킷 시리즈도 센다(Console 과 같다). 주의 500ms · 위험 2초(Console · F2). 발급 요청이 없으면 이름 줄에 '요청 없음'. 큰 값 = 지금(범위 안 마지막 값 — 관제라서 F1 그래프 상세와 반대), 이름 줄 = 범위 최대 · 기준. 범위에 고른 이벤트가 없으면 횟수 · 개수는 0(회색), 지연 · 비율은 '요청 없음'",
+      "description": "발급(/coupons/claim) · 번호표(/ticket) p95 중 높은 쪽, 창 1m — 새로 생긴 버킷 시리즈도 센다(Console 과 같다). 주의 500ms · 위험 2초(Console · F2 앱 Pod 칸과 같다 — 이벤트 20 꼬리는 번호표였다). 두 API 요청이 없으면 이름 줄에 '요청 없음'. 큰 값 = 지금(범위 안 마지막 값 — 관제라서 F1 그래프 상세와 반대), 이름 줄 = 범위 최대 · 기준. 범위에 고른 이벤트가 없으면 횟수 · 개수는 0(회색), 지연 · 비율은 '요청 없음'",
       "gridPos": {
         "h": 4,
         "w": 4,
@@ -298,7 +298,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "label_replace(label_replace(label_replace(label_join(label_replace(label_replace((((histogram_quantile(0.95, sum by (le) ((increase(http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"}[1m]) unless (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)) or (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)))) >= 0)) * on() group_left(pk) count_values (\"pk\", round((max_over_time(((histogram_quantile(0.95, sum by (le) ((increase(http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"}[1m]) unless (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)) or (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)))) >= 0)[$__range:15s] @ end()) * 1000))), \"pk\", \"${1},${2}${3}\", \"pk\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"pk\", \"${1},${2}${3}\", \"pk\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"name_src\", \";\", \"pk\"), \"name\", \"발급 p95 · 최대 ${1}ms · 기준 500ms\", \"name_src\", \"(.*)\"), \"pk\", \"\", \"\", \"\"), \"name_src\", \"\", \"\", \"\") or on() label_replace(((histogram_quantile(0.95, sum by (le) ((increase(http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"}[1m]) unless (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)) or (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)))) >= 0), \"name\", \"발급 p95\", \"\", \"\") or on() (label_replace(vector(NaN), \"name\", \"발급 p95 · 요청 없음\", \"\", \"\") unless on() count_over_time(((histogram_quantile(0.95, sum by (le) ((increase(http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"}[1m]) unless (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)) or (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)))) >= 0)[$__range:15s] @ end()))",
+          "expr": "label_replace(label_replace(label_replace(label_join(label_replace(label_replace((((max(label_replace(histogram_quantile(0.95, sum by (le) ((increase(http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"}[1m]) unless (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)) or (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m))), \"q\", \"claim\", \"\", \"\") or label_replace(histogram_quantile(0.95, sum by (le) ((increase(http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/ticket\"}[1m]) unless (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/ticket\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/ticket\"} offset 1m)) or (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/ticket\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/ticket\"} offset 1m))), \"q\", \"ticket\", \"\", \"\"))) >= 0)) * on() group_left(pk) count_values (\"pk\", round((max_over_time(((max(label_replace(histogram_quantile(0.95, sum by (le) ((increase(http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"}[1m]) unless (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)) or (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m))), \"q\", \"claim\", \"\", \"\") or label_replace(histogram_quantile(0.95, sum by (le) ((increase(http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/ticket\"}[1m]) unless (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/ticket\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/ticket\"} offset 1m)) or (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/ticket\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/ticket\"} offset 1m))), \"q\", \"ticket\", \"\", \"\"))) >= 0)[$__range:15s] @ end()) * 1000))), \"pk\", \"${1},${2}${3}\", \"pk\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"pk\", \"${1},${2}${3}\", \"pk\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"name_src\", \";\", \"pk\"), \"name\", \"발급 · 번호표 p95 · 최대 ${1}ms · 기준 500ms\", \"name_src\", \"(.*)\"), \"pk\", \"\", \"\", \"\"), \"name_src\", \"\", \"\", \"\") or on() label_replace(((max(label_replace(histogram_quantile(0.95, sum by (le) ((increase(http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"}[1m]) unless (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)) or (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m))), \"q\", \"claim\", \"\", \"\") or label_replace(histogram_quantile(0.95, sum by (le) ((increase(http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/ticket\"}[1m]) unless (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/ticket\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/ticket\"} offset 1m)) or (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/ticket\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/ticket\"} offset 1m))), \"q\", \"ticket\", \"\", \"\"))) >= 0), \"name\", \"발급 · 번호표 p95\", \"\", \"\") or on() (label_replace(vector(NaN), \"name\", \"발급 · 번호표 p95 · 요청 없음\", \"\", \"\") unless on() count_over_time(((max(label_replace(histogram_quantile(0.95, sum by (le) ((increase(http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"}[1m]) unless (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m)) or (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/coupons/claim\"} offset 1m))), \"q\", \"claim\", \"\", \"\") or label_replace(histogram_quantile(0.95, sum by (le) ((increase(http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/ticket\"}[1m]) unless (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/ticket\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/ticket\"} offset 1m)) or (http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/ticket\"} unless http_server_requests_seconds_bucket{event_id=\"$event\",uri=~\".*/ticket\"} offset 1m))), \"q\", \"ticket\", \"\", \"\"))) >= 0)[$__range:15s] @ end()))",
           "legendFormat": "{{name}}",
           "instant": false,
           "range": true,
@@ -597,7 +597,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join((vector(1)) * on() group_left(lv) count_values (\"lv\", ((last_over_time(((max(vector(0) or (label_replace(vector(2), \"c\", \"1\", \"\", \"\") and on() (((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s])) < 0.7 * max_over_time((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s]))[$__range:15s] @ end())) and on() ((deriv((clamp_min(max(tetra_event_ticket_last{event_id=\"$event\"}) - max(tetra_event_cursor{event_id=\"$event\"}), 0))[2m:15s]) >= 0) and on() ((clamp_min(max(tetra_event_ticket_last{event_id=\"$event\"}) - max(tetra_event_cursor{event_id=\"$event\"}), 0)) > 0)))) or (label_replace(vector(3), \"c\", \"2\", \"\", \"\") and on() (((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s])) < 0.5 * max_over_time((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s]))[$__range:15s] @ end())) and on() ((deriv((clamp_min(max(tetra_event_ticket_last{event_id=\"$event\"}) - max(tetra_event_cursor{event_id=\"$event\"}), 0))[2m:15s]) >= 0) and on() ((clamp_min(max(tetra_event_ticket_last{event_id=\"$event\"}) - max(tetra_event_cursor{event_id=\"$event\"}), 0)) > 0)))) or (label_replace(vector(3), \"c\", \"3\", \"\", \"\") and on() ((max(changes(tetra_event_cursor{event_id=\"$event\"}[1m])) == 0) and on() ((clamp_min(max(tetra_event_ticket_last{event_id=\"$event\"}) - max(tetra_event_cursor{event_id=\"$event\"}), 0)) > 0) and on() (max(tetra_event_stock_remaining{event_id=\"$event\"}) > 0))))) and on() (deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s])))[$__range:15s])) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) or on() (vector(-1) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))), \"color_src\", \";\", \"lv\"), \"color\", \"dark-green\", \"color_src\", \"0\"), \"color\", \"dark-blue\", \"color_src\", \"1\"), \"color\", \"#C4802A\", \"color_src\", \"2\"), \"color\", \"dark-red\", \"color_src\", \"3\"), \"color\", \"panel-bg\", \"color_src\", \"-1\"), \"lv\", \"\", \"\", \"\"), \"color_src\", \"\", \"\", \"\")",
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join((vector(1)) * on() group_left(lv) count_values (\"lv\", ((last_over_time(((max(vector(0) or (label_replace(vector(2), \"c\", \"1\", \"\", \"\") and on() (((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s])) < 0.7 * max_over_time((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s]))[$__range:15s] @ end())) and on() ((deriv((clamp_min(max(tetra_event_ticket_last{event_id=\"$event\"}) - max(tetra_event_cursor{event_id=\"$event\"}), 0))[2m:15s]) >= 0) and on() ((clamp_min(max(tetra_event_ticket_last{event_id=\"$event\"}) - max(tetra_event_cursor{event_id=\"$event\"}), 0)) > 0)))) or (label_replace(vector(3), \"c\", \"2\", \"\", \"\") and on() (((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s])) < 0.5 * max_over_time((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s]))[$__range:15s] @ end())) and on() ((deriv((clamp_min(max(tetra_event_ticket_last{event_id=\"$event\"}) - max(tetra_event_cursor{event_id=\"$event\"}), 0))[2m:15s]) >= 0) and on() ((clamp_min(max(tetra_event_ticket_last{event_id=\"$event\"}) - max(tetra_event_cursor{event_id=\"$event\"}), 0)) > 0)))) or (label_replace(vector(3), \"c\", \"3\", \"\", \"\") and on() ((max(changes(tetra_event_cursor{event_id=\"$event\"}[1m])) == 0) and on() ((clamp_min(max(tetra_event_ticket_last{event_id=\"$event\"}) - max(tetra_event_cursor{event_id=\"$event\"}), 0)) > 0) and on() (max(tetra_event_stock_remaining{event_id=\"$event\"}) > 0))))) and on() (deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s])))[$__range:15s])) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) or on() (vector(-1) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))), \"color_src\", \";\", \"lv\"), \"color\", \"dark-green\", \"color_src\", \"0\"), \"color\", \"dark-blue\", \"color_src\", \"0.5\"), \"color\", \"dark-blue\", \"color_src\", \"1\"), \"color\", \"#C4802A\", \"color_src\", \"2\"), \"color\", \"dark-red\", \"color_src\", \"3\"), \"color\", \"panel-bg\", \"color_src\", \"-1\"), \"lv\", \"\", \"\", \"\"), \"color_src\", \"\", \"\", \"\")",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -724,7 +724,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join((vector(1)) * on() group_left(lv) count_values (\"lv\", ((max(vector(0) or (label_replace(vector(2), \"c\", \"1\", \"\", \"\") and on() (last_over_time((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))[$__range:15s]) == 1)) or (label_replace(vector(3), \"c\", \"2\", \"\", \"\") and on() ((((max_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))))[$__range:15s])) - ((max_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"})) == 0))[$__range:15s]) or on() (min_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))))[$__range:15s]) - 15)))) / 60 * (last_over_time((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))[$__range:15s]))) >= 5)))) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) or on() (vector(-1) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))), \"color_src\", \";\", \"lv\"), \"color\", \"dark-green\", \"color_src\", \"0\"), \"color\", \"dark-blue\", \"color_src\", \"1\"), \"color\", \"#C4802A\", \"color_src\", \"2\"), \"color\", \"dark-red\", \"color_src\", \"3\"), \"color\", \"panel-bg\", \"color_src\", \"-1\"), \"lv\", \"\", \"\", \"\"), \"color_src\", \"\", \"\", \"\")",
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join((vector(1)) * on() group_left(lv) count_values (\"lv\", ((max(vector(0) or (label_replace(vector(2), \"c\", \"1\", \"\", \"\") and on() (last_over_time((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))[$__range:15s]) == 1)) or (label_replace(vector(3), \"c\", \"2\", \"\", \"\") and on() ((((max_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))))[$__range:15s])) - ((max_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"})) == 0))[$__range:15s]) or on() (min_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))))[$__range:15s]) - 15)))) / 60 * (last_over_time((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))[$__range:15s]))) >= 5)))) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) or on() (vector(-1) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))), \"color_src\", \";\", \"lv\"), \"color\", \"dark-green\", \"color_src\", \"0\"), \"color\", \"dark-blue\", \"color_src\", \"0.5\"), \"color\", \"dark-blue\", \"color_src\", \"1\"), \"color\", \"#C4802A\", \"color_src\", \"2\"), \"color\", \"dark-red\", \"color_src\", \"3\"), \"color\", \"panel-bg\", \"color_src\", \"-1\"), \"lv\", \"\", \"\", \"\"), \"color_src\", \"\", \"\", \"\")",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -857,7 +857,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(last_over_time((((max(sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m])) / sum by (pod) (rate(container_cpu_cfs_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m])))) >= 0))[$__range:15s])) or on() vector(-1)",
+          "expr": "(last_over_time((((max((sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m])) / sum by (pod) (rate(container_cpu_cfs_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m]))) unless on(pod) (((((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 180) unless on(namespace,pod) (max_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[180s]) == 1)) or on(namespace,pod) (((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 240) unless on(namespace,pod) (min_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[60s]) == 1))) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))) >= 0))[$__range:15s])) or on() vector(-1)",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -871,7 +871,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(last_over_time((max(tomcat_threads_busy_threads{job=\"issuance-$event\"}))[$__range:15s])) or on() vector(-1)",
+          "expr": "(last_over_time((count((tomcat_threads_current_threads{job=\"issuance-$event\"} >= on(pod) tomcat_threads_config_max_threads{job=\"issuance-$event\"}) unless on(pod) ((((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 180) unless on(namespace,pod) (max_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[180s]) == 1)) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) or on() (0 * max(up{job=\"issuance-$event\"})))[$__range:15s])) or on() vector(-1)",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -885,7 +885,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(last_over_time((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))[$__range:15s])) or on() vector(-1)",
+          "expr": "(last_over_time((count(up{job=\"issuance-$event\"}))[$__range:15s])) or on() vector(-1)",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -899,7 +899,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(last_over_time((max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))[$__range:15s])) or on() vector(-1)",
+          "expr": "(last_over_time((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))[$__range:15s])) or on() vector(-1)",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -913,7 +913,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(ceil((((max_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))))[$__range:15s])) - ((max_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"})) == 0))[$__range:15s]) or on() (min_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))))[$__range:15s]) - 15)))) / 60 * (last_over_time((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))[$__range:15s]))))) or on() vector(-1)",
+          "expr": "(last_over_time((max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))[$__range:15s])) or on() vector(-1)",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -927,7 +927,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(last_over_time((max(hikaricp_connections_pending{job=\"issuance-$event\"}))[$__range:15s])) or on() vector(-1)",
+          "expr": "(ceil((((max_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))))[$__range:15s])) - ((max_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"})) == 0))[$__range:15s]) or on() (min_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))))[$__range:15s]) - 15)))) / 60 * (last_over_time((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))[$__range:15s]))))) or on() vector(-1)",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -941,7 +941,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(last_over_time((sum(kube_pod_status_phase{namespace=\"tenant-$tenant\",phase=\"Pending\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))[$__range:15s])) or on() vector(-1)",
+          "expr": "(last_over_time((max(hikaricp_connections_pending{job=\"issuance-$event\"}))[$__range:15s])) or on() vector(-1)",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -955,7 +955,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(last_over_time(((min_over_time((sum(kube_pod_status_phase{namespace=\"tenant-$tenant\",phase=\"Pending\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))[5m:15s]) > bool 0) * (count_over_time((sum(kube_pod_status_phase{namespace=\"tenant-$tenant\",phase=\"Pending\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))[5m:15s]) >= bool 20))[$__range:15s])) or on() vector(-1)",
+          "expr": "(last_over_time((sum(kube_pod_status_phase{namespace=\"tenant-$tenant\",phase=\"Pending\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))[$__range:15s])) or on() vector(-1)",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -969,7 +969,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(sum(increase(keda_scaler_detail_errors_total{exported_namespace=\"tenant-$tenant\",scaledObject=\"issuance-$event\"}[$__range]))) or on() vector(-1)",
+          "expr": "(last_over_time(((min_over_time((sum(kube_pod_status_phase{namespace=\"tenant-$tenant\",phase=\"Pending\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))[5m:15s]) > bool 0) * (count_over_time((sum(kube_pod_status_phase{namespace=\"tenant-$tenant\",phase=\"Pending\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))[5m:15s]) >= bool 20))[$__range:15s])) or on() vector(-1)",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -983,7 +983,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(last_over_time((sum((kube_pod_container_resource_requests{resource=\"cpu\"} and on(namespace,pod) (kube_pod_status_phase{phase=\"Running\"} == 1)) * on(node) group_left() kube_node_labels{label_tetra_io_pool=\"app\"}) / sum(kube_node_status_allocatable{resource=\"cpu\"} * on(node) group_left() kube_node_labels{label_tetra_io_pool=\"app\"}))[$__range:15s])) or on() vector(-1)",
+          "expr": "(sum(increase(keda_scaler_detail_errors_total{exported_namespace=\"tenant-$tenant\",scaledObject=\"issuance-$event\"}[$__range]))) or on() vector(-1)",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -997,7 +997,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(last_over_time(((count((kube_node_status_condition{condition=\"Ready\",status=\"true\"} == 0) * on(node) group_left() kube_node_labels{label_tetra_io_pool=\"app\"} and on(node) ((time() - kube_node_created) < 600)) or on() vector(0)))[$__range:15s])) or on() vector(-1)",
+          "expr": "(last_over_time((sum((kube_pod_container_resource_requests{resource=\"cpu\"} and on(namespace,pod) (kube_pod_status_phase{phase=\"Running\"} == 1)) * on(node) group_left() kube_node_labels{label_tetra_io_pool=\"app\"}) / sum(kube_node_status_allocatable{resource=\"cpu\"} * on(node) group_left() kube_node_labels{label_tetra_io_pool=\"app\"}))[$__range:15s])) or on() vector(-1)",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -1011,7 +1011,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(last_over_time(((count((kube_node_status_condition{condition=\"Ready\",status=\"true\"} == 0) * on(node) group_left() kube_node_labels{label_tetra_io_pool=\"app\"} and on(node) ((time() - kube_node_created) < 600) and on(node) ((time() - kube_node_created) > 180)) or on() vector(0)))[$__range:15s])) or on() vector(-1)",
+          "expr": "(last_over_time(((count((kube_node_status_condition{condition=\"Ready\",status=\"true\"} == 0) * on(node) group_left() kube_node_labels{label_tetra_io_pool=\"app\"} and on(node) ((time() - kube_node_created) < 600)) or on() vector(0)))[$__range:15s])) or on() vector(-1)",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -1025,13 +1025,27 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(vector(time())) or on() vector(-1)",
+          "expr": "(last_over_time(((count((kube_node_status_condition{condition=\"Ready\",status=\"true\"} == 0) * on(node) group_left() kube_node_labels{label_tetra_io_pool=\"app\"} and on(node) ((time() - kube_node_created) < 600) and on(node) ((time() - kube_node_created) > 180)) or on() vector(0)))[$__range:15s])) or on() vector(-1)",
           "legendFormat": "",
           "instant": true,
           "range": false,
           "format": "table",
           "hide": true,
           "refId": "N"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(vector(time())) or on() vector(-1)",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "hide": true,
+          "refId": "O"
         },
         {
           "datasource": {
@@ -1051,7 +1065,7 @@
           "sqlExpression": "",
           "statistic": "Average",
           "hide": true,
-          "refId": "O"
+          "refId": "P"
         },
         {
           "datasource": {
@@ -1075,7 +1089,7 @@
           "metricEditorMode": 0,
           "sqlExpression": "",
           "hide": true,
-          "refId": "P"
+          "refId": "Q"
         },
         {
           "datasource": {
@@ -1095,7 +1109,7 @@
           "sqlExpression": "",
           "statistic": "Average",
           "hide": true,
-          "refId": "Q"
+          "refId": "R"
         },
         {
           "datasource": {
@@ -1115,7 +1129,7 @@
           "sqlExpression": "",
           "statistic": "Average",
           "hide": true,
-          "refId": "R"
+          "refId": "S"
         },
         {
           "datasource": {
@@ -1140,7 +1154,7 @@
           "metricEditorMode": 0,
           "sqlExpression": "",
           "hide": true,
-          "refId": "S"
+          "refId": "T"
         },
         {
           "datasource": {
@@ -1165,7 +1179,7 @@
           "metricEditorMode": 0,
           "sqlExpression": "",
           "hide": true,
-          "refId": "T"
+          "refId": "U"
         },
         {
           "datasource": {
@@ -1179,7 +1193,7 @@
           "range": false,
           "format": "table",
           "hide": true,
-          "refId": "U"
+          "refId": "V"
         },
         {
           "datasource": {
@@ -1193,7 +1207,7 @@
           "range": false,
           "format": "table",
           "hide": true,
-          "refId": "V"
+          "refId": "W"
         },
         {
           "datasource": {
@@ -1207,7 +1221,7 @@
           "range": false,
           "format": "table",
           "hide": true,
-          "refId": "W"
+          "refId": "X"
         },
         {
           "datasource": {
@@ -1221,7 +1235,7 @@
           "range": false,
           "format": "table",
           "hide": true,
-          "refId": "X"
+          "refId": "Y"
         },
         {
           "datasource": {
@@ -1235,7 +1249,7 @@
           "range": false,
           "format": "table",
           "hide": true,
-          "refId": "Y"
+          "refId": "Z"
         },
         {
           "datasource": {
@@ -1259,7 +1273,7 @@
           "metricEditorMode": 0,
           "sqlExpression": "",
           "hide": true,
-          "refId": "Z"
+          "refId": "AA"
         },
         {
           "datasource": {
@@ -1283,7 +1297,7 @@
           "metricEditorMode": 0,
           "sqlExpression": "",
           "hide": true,
-          "refId": "AA"
+          "refId": "AB"
         },
         {
           "datasource": {
@@ -1307,7 +1321,7 @@
           "metricEditorMode": 0,
           "sqlExpression": "",
           "hide": true,
-          "refId": "AB"
+          "refId": "AC"
         },
         {
           "datasource": {
@@ -1321,7 +1335,7 @@
           "range": false,
           "format": "table",
           "hide": true,
-          "refId": "AC"
+          "refId": "AD"
         },
         {
           "datasource": {
@@ -1335,7 +1349,7 @@
           "range": false,
           "format": "table",
           "hide": true,
-          "refId": "AD"
+          "refId": "AE"
         },
         {
           "datasource": {
@@ -1349,7 +1363,7 @@
           "range": false,
           "format": "table",
           "hide": true,
-          "refId": "AE"
+          "refId": "AF"
         },
         {
           "datasource": {
@@ -1357,13 +1371,13 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(count(sum by (pod) (increase(prober_probe_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",probe_type=\"Readiness\",result=\"failed\"}[$__range])) > 0) or on() vector(0)) or on() vector(-1)",
+          "expr": "(count(max by (pod) (max_over_time(((sum by (pod) (increase(prober_probe_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",probe_type=\"Readiness\",result=\"failed\"}[1m])) > 0) unless on(pod) (((((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 180) unless on(namespace,pod) (max_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[180s]) == 1)) or on(namespace,pod) (((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 240) unless on(namespace,pod) (min_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[60s]) == 1))) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))[$__range:15s]))) or on() vector(0)) or on() vector(-1)",
           "legendFormat": "",
           "instant": true,
           "range": false,
           "format": "table",
           "hide": true,
-          "refId": "AF"
+          "refId": "AG"
         },
         {
           "datasource": {
@@ -1371,8 +1385,8 @@
             "uid": "__expr__"
           },
           "type": "sql",
-          "expression": "SELECT CASE WHEN alive = 0 THEN NULL ELSE mx END AS Value, CASE WHEN alive = 0 THEN '–' WHEN mx = 0 THEN '없음' WHEN sc0 = mx THEN '앱 Pod 포화' WHEN sc1 = mx THEN '확장 막힘' WHEN sc2 = mx THEN 'ALB · 앞단' WHEN sc3 = mx THEN 'Redis' WHEN sc4 = mx THEN 'DB (공용)' WHEN sc5 = mx THEN '앱 오류 · 재시작' END AS top, CASE WHEN alive = 0 THEN '이 구간에 이벤트 없음 · 위⁠ ⁠''⁠이⁠벤⁠트⁠ ⁠전⁠체⁠''⁠로⁠ ⁠이⁠동' WHEN mx = 0 THEN '6계층 모두 정상' WHEN sc0 = mx THEN CONCAT('기준 4개 중 ', CAST(n0 AS CHAR), '개 넘음') WHEN sc1 = mx THEN CONCAT('기준 4개 중 ', CAST(n1 AS CHAR), '개 넘음') WHEN sc2 = mx THEN CONCAT('기준 4개 중 ', CAST(n2 AS CHAR), '개 넘음') WHEN sc3 = mx THEN CONCAT('기준 4개 중 ', CAST(n3 AS CHAR), '개 넘음') WHEN sc4 = mx THEN CONCAT('기준 2개 중 ', CAST(n4 AS CHAR), '개 넘음') WHEN sc5 = mx THEN CONCAT('기준 4개 중 ', CAST(n5 AS CHAR), '개 넘음') END AS sub FROM (SELECT alive, sc0, n0, sc1, n1, sc2, n2, sc3, n3, sc4, n4, sc5, n5, CASE WHEN sc0 = 2 OR sc1 = 2 OR sc2 = 2 OR sc3 = 2 OR sc4 = 2 OR sc5 = 2 THEN 2 WHEN sc0 = 1 OR sc1 = 1 OR sc2 = 1 OR sc3 = 1 OR sc4 = 1 OR sc5 = 1 THEN 1 ELSE 0 END AS mx FROM (SELECT alive, CASE WHEN n0 >= 2 THEN 2 ELSE n0 END AS sc0, n0, CASE WHEN n1 >= 2 THEN 2 ELSE n1 END AS sc1, n1, CASE WHEN n2 >= 2 THEN 2 ELSE n2 END AS sc2, n2, CASE WHEN n3 >= 2 THEN 2 ELSE n3 END AS sc3, n3, CASE WHEN n4 >= 2 THEN 2 ELSE n4 END AS sc4, n4, CASE WHEN n5 >= 2 THEN 2 ELSE n5 END AS sc5, n5 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, x1_1, x1_2, x1_3, x1_4, x2_1, x2_2, x2_3, x2_4, x3_1, x3_2, x3_3, x3_4, x3_5, x4_1, x4_2, x4_3, x5_1, x5_2, x5_3, x5_4, e0_1, e0_2, e0_3, e0_4, e1_1, e1_2, e1_3, e1_4, e2_1, e2_2, e2_3, e2_4, e3_1, e3_2, e3_3, e3_4, e3_5, e4_1, e4_2, e4_3, e5_1, e5_2, e5_3, e5_4, e0_1 + e0_2 + e0_3 + e0_4 AS n0, CASE WHEN x0_1 IS NULL AND x0_2 IS NULL AND x0_3 IS NULL AND x0_4 IS NULL THEN 1 ELSE 0 END AS none0, e1_1 + e1_2 + e1_3 + e1_4 AS n1, CASE WHEN x1_1 IS NULL AND x1_2 IS NULL AND x1_3 IS NULL AND x1_4 IS NULL THEN 1 ELSE 0 END AS none1, e2_1 + e2_2 + e2_3 + e2_4 AS n2, CASE WHEN x2_1 IS NULL AND x2_2 IS NULL AND x2_3 IS NULL AND x2_4 IS NULL THEN 1 ELSE 0 END AS none2, e3_1 + e3_2 + e3_3 + e3_4 + e3_5 AS n3, CASE WHEN x3_1 IS NULL AND x3_2 IS NULL AND x3_3 IS NULL AND x3_4 IS NULL AND x3_5 IS NULL THEN 1 ELSE 0 END AS none3, e4_1 + e4_2 + e4_3 AS n4, CASE WHEN x4_1 IS NULL AND x4_2 IS NULL AND x4_3 IS NULL THEN 1 ELSE 0 END AS none4, e5_1 + e5_2 + e5_3 + e5_4 AS n5, CASE WHEN x5_1 IS NULL AND x5_2 IS NULL AND x5_3 IS NULL AND x5_4 IS NULL THEN 1 ELSE 0 END AS none5 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, x1_1, x1_2, x1_3, x1_4, x2_1, x2_2, x2_3, x2_4, x3_1, x3_2, x3_3, x3_4, x3_5, x4_1, x4_2, x4_3, x5_1, x5_2, x5_3, x5_4, CASE WHEN x0_1 >= 0.5 THEN 1 ELSE 0 END AS e0_1, CASE WHEN x0_2 >= 200 THEN 1 ELSE 0 END AS e0_2, CASE WHEN x0_3 >= (SELECT MAX(NULLIF(__value__, -1)) FROM E) THEN 1 ELSE 0 END AS e0_3, CASE WHEN x0_4 > 0 THEN 1 ELSE 0 END AS e0_4, CASE WHEN (SELECT MAX(NULLIF(__value__, -1)) FROM I) = 1 THEN 1 ELSE 0 END AS e1_1, CASE WHEN x1_2 >= 1 THEN 1 ELSE 0 END AS e1_2, CASE WHEN x1_3 >= 0.7 THEN 1 ELSE 0 END AS e1_3, CASE WHEN (SELECT MAX(NULLIF(__value__, -1)) FROM M) >= 1 THEN 1 ELSE 0 END AS e1_4, CASE WHEN x2_1 >= 1 THEN 1 ELSE 0 END AS e2_1, CASE WHEN x2_2 >= 1 THEN 1 ELSE 0 END AS e2_2, CASE WHEN x2_3 >= 1 THEN 1 ELSE 0 END AS e2_3, CASE WHEN x2_4 >= 1 THEN 1 ELSE 0 END AS e2_4, CASE WHEN x3_1 >= 0.9 THEN 1 ELSE 0 END AS e3_1, CASE WHEN x3_2 >= 0.8 THEN 1 ELSE 0 END AS e3_2, CASE WHEN x3_3 >= 1 THEN 1 ELSE 0 END AS e3_3, CASE WHEN x3_4 >= 1 THEN 1 ELSE 0 END AS e3_4, 0 AS e3_5, CASE WHEN x4_1 >= 80 THEN 1 ELSE 0 END AS e4_1, CASE WHEN x4_2 >= 441 THEN 1 ELSE 0 END AS e4_2, 0 AS e4_3, CASE WHEN x5_1 >= 0.01 THEN 1 ELSE 0 END AS e5_1, CASE WHEN x5_2 >= 1 THEN 1 ELSE 0 END AS e5_2, CASE WHEN x5_3 >= 1 THEN 1 ELSE 0 END AS e5_3, CASE WHEN x5_4 >= 1 THEN 1 ELSE 0 END AS e5_4 FROM (SELECT (SELECT COUNT(*) FROM A) AS alive, (SELECT MAX(NULLIF(__value__, -1)) FROM B) AS x0_1, (SELECT MAX(NULLIF(__value__, -1)) FROM C) AS x0_2, (SELECT MAX(NULLIF(__value__, -1)) FROM D) AS x0_3, (SELECT MAX(NULLIF(__value__, -1)) FROM G) AS x0_4, (SELECT MAX(NULLIF(__value__, -1)) FROM H) AS x1_1, (SELECT MAX(NULLIF(__value__, -1)) FROM J) AS x1_2, (SELECT MAX(NULLIF(__value__, -1)) FROM K) AS x1_3, (SELECT MAX(NULLIF(__value__, -1)) FROM L) AS x1_4, COALESCE((SELECT MAX(__value__) FROM O WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM N) - 360), 0) AS x2_1, COALESCE((SELECT MAX(__value__) FROM P WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM N) - 360), 0) AS x2_2, (SELECT __value__ FROM R WHERE __value__ IS NOT NULL ORDER BY time DESC LIMIT 1) AS x2_3, COALESCE((SELECT MAX(cv.__value__) FROM S cv JOIN T cr ON cr.time = cv.time WHERE cr.__value__ >= 120 AND UNIX_TIMESTAMP(cv.time) > (SELECT MAX(__value__) FROM N) - 360), 0) AS x2_4, (SELECT MAX(NULLIF(__value__, -1)) FROM U) AS x3_1, (SELECT MAX(NULLIF(__value__, -1)) FROM V) AS x3_2, (SELECT MAX(NULLIF(__value__, -1)) FROM W) AS x3_3, (SELECT MAX(NULLIF(__value__, -1)) FROM X) AS x3_4, (SELECT MAX(NULLIF(__value__, -1)) FROM Y) AS x3_5, (SELECT MAX(__value__) FROM Z WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM N) - 360) AS x4_1, (SELECT MAX(__value__) FROM AA WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM N) - 360) AS x4_2, (SELECT MAX(__value__) FROM AB WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM N) - 360) AS x4_3, (SELECT MAX(NULLIF(__value__, -1)) FROM AC) AS x5_1, (SELECT MAX(NULLIF(__value__, -1)) FROM AD) AS x5_2, (SELECT MAX(NULLIF(__value__, -1)) FROM AE) AS x5_3, (SELECT MAX(NULLIF(__value__, -1)) FROM AF) AS x5_4) v) e) s) t) u",
-          "refId": "AG"
+          "expression": "SELECT CASE WHEN alive = 0 THEN NULL ELSE mx END AS Value, CASE WHEN alive = 0 THEN '–' WHEN mx = 0 THEN '없음' WHEN sc0 = mx THEN '앱 Pod 포화' WHEN sc1 = mx THEN '확장 막힘' WHEN sc2 = mx THEN 'ALB · 앞단' WHEN sc3 = mx THEN 'Redis' WHEN sc4 = mx THEN 'DB (공용)' WHEN sc5 = mx THEN '앱 오류 · 재시작' END AS top, CASE WHEN alive = 0 THEN '이 구간에 이벤트 없음 · 위⁠ ⁠''⁠이⁠벤⁠트⁠ ⁠전⁠체⁠''⁠로⁠ ⁠이⁠동' WHEN mx = 0 THEN '6계층 모두 정상' WHEN sc0 = mx THEN CONCAT('기준 4개 중 ', CAST(n0 AS CHAR), '개 넘음') WHEN sc1 = mx THEN CONCAT('기준 4개 중 ', CAST(n1 AS CHAR), '개 넘음') WHEN sc2 = mx THEN CONCAT('기준 4개 중 ', CAST(n2 AS CHAR), '개 넘음') WHEN sc3 = mx THEN CONCAT('기준 4개 중 ', CAST(n3 AS CHAR), '개 넘음') WHEN sc4 = mx THEN CONCAT('기준 2개 중 ', CAST(n4 AS CHAR), '개 넘음') WHEN sc5 = mx THEN CONCAT('기준 4개 중 ', CAST(n5 AS CHAR), '개 넘음') END AS sub FROM (SELECT alive, sc0, n0, sc1, n1, sc2, n2, sc3, n3, sc4, n4, sc5, n5, CASE WHEN sc0 = 2 OR sc1 = 2 OR sc2 = 2 OR sc3 = 2 OR sc4 = 2 OR sc5 = 2 THEN 2 WHEN sc0 = 1 OR sc1 = 1 OR sc2 = 1 OR sc3 = 1 OR sc4 = 1 OR sc5 = 1 THEN 1 ELSE 0 END AS mx FROM (SELECT alive, CASE WHEN n0 >= 2 THEN 2 ELSE n0 END AS sc0, n0, CASE WHEN n1 >= 2 THEN 2 ELSE n1 END AS sc1, n1, CASE WHEN n2 >= 2 THEN 2 ELSE n2 END AS sc2, n2, CASE WHEN n3 >= 2 THEN 2 ELSE n3 END AS sc3, n3, CASE WHEN n4 >= 2 THEN 2 ELSE n4 END AS sc4, n4, CASE WHEN n5 >= 2 THEN 2 ELSE n5 END AS sc5, n5 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, x1_1, x1_2, x1_3, x1_4, x2_1, x2_2, x2_3, x2_4, x3_1, x3_2, x3_3, x3_4, x3_5, x4_1, x4_2, x4_3, x5_1, x5_2, x5_3, x5_4, e0_1, e0_2, e0_3, e0_4, e1_1, e1_2, e1_3, e1_4, e2_1, e2_2, e2_3, e2_4, e3_1, e3_2, e3_3, e3_4, e3_5, e4_1, e4_2, e4_3, e5_1, e5_2, e5_3, e5_4, e0_1 + e0_2 + e0_3 + e0_4 AS n0, CASE WHEN x0_1 IS NULL AND x0_2 IS NULL AND x0_3 IS NULL AND x0_4 IS NULL THEN 1 ELSE 0 END AS none0, e1_1 + e1_2 + e1_3 + e1_4 AS n1, CASE WHEN x1_1 IS NULL AND x1_2 IS NULL AND x1_3 IS NULL AND x1_4 IS NULL THEN 1 ELSE 0 END AS none1, e2_1 + e2_2 + e2_3 + e2_4 AS n2, CASE WHEN x2_1 IS NULL AND x2_2 IS NULL AND x2_3 IS NULL AND x2_4 IS NULL THEN 1 ELSE 0 END AS none2, e3_1 + e3_2 + e3_3 + e3_4 + e3_5 AS n3, CASE WHEN x3_1 IS NULL AND x3_2 IS NULL AND x3_3 IS NULL AND x3_4 IS NULL AND x3_5 IS NULL THEN 1 ELSE 0 END AS none3, e4_1 + e4_2 + e4_3 AS n4, CASE WHEN x4_1 IS NULL AND x4_2 IS NULL AND x4_3 IS NULL THEN 1 ELSE 0 END AS none4, e5_1 + e5_2 + e5_3 + e5_4 AS n5, CASE WHEN x5_1 IS NULL AND x5_2 IS NULL AND x5_3 IS NULL AND x5_4 IS NULL THEN 1 ELSE 0 END AS none5 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, x1_1, x1_2, x1_3, x1_4, x2_1, x2_2, x2_3, x2_4, x3_1, x3_2, x3_3, x3_4, x3_5, x4_1, x4_2, x4_3, x5_1, x5_2, x5_3, x5_4, CASE WHEN x0_1 >= 0.5 THEN 1 ELSE 0 END AS e0_1, CASE WHEN x0_2 >= 1 THEN 1 ELSE 0 END AS e0_2, CASE WHEN x0_3 >= (SELECT MAX(NULLIF(__value__, -1)) FROM F) THEN 1 ELSE 0 END AS e0_3, CASE WHEN x0_4 > 0 THEN 1 ELSE 0 END AS e0_4, CASE WHEN (SELECT MAX(NULLIF(__value__, -1)) FROM J) = 1 THEN 1 ELSE 0 END AS e1_1, CASE WHEN x1_2 >= 1 THEN 1 ELSE 0 END AS e1_2, CASE WHEN x1_3 >= 0.7 THEN 1 ELSE 0 END AS e1_3, CASE WHEN (SELECT MAX(NULLIF(__value__, -1)) FROM N) >= 1 THEN 1 ELSE 0 END AS e1_4, CASE WHEN x2_1 >= 1 THEN 1 ELSE 0 END AS e2_1, CASE WHEN x2_2 >= 1 THEN 1 ELSE 0 END AS e2_2, CASE WHEN x2_3 >= 1 THEN 1 ELSE 0 END AS e2_3, CASE WHEN x2_4 >= 1 THEN 1 ELSE 0 END AS e2_4, CASE WHEN x3_1 >= 0.9 THEN 1 ELSE 0 END AS e3_1, CASE WHEN x3_2 >= 0.8 THEN 1 ELSE 0 END AS e3_2, CASE WHEN x3_3 >= 1 THEN 1 ELSE 0 END AS e3_3, CASE WHEN x3_4 >= 1 THEN 1 ELSE 0 END AS e3_4, 0 AS e3_5, CASE WHEN x4_1 >= 80 THEN 1 ELSE 0 END AS e4_1, CASE WHEN x4_2 >= 441 THEN 1 ELSE 0 END AS e4_2, 0 AS e4_3, CASE WHEN x5_1 >= 0.01 THEN 1 ELSE 0 END AS e5_1, CASE WHEN x5_2 >= 1 THEN 1 ELSE 0 END AS e5_2, CASE WHEN x5_3 >= 1 THEN 1 ELSE 0 END AS e5_3, CASE WHEN x5_4 >= 1 THEN 1 ELSE 0 END AS e5_4 FROM (SELECT (SELECT COUNT(*) FROM A) AS alive, (SELECT MAX(NULLIF(__value__, -1)) FROM B) AS x0_1, (SELECT MAX(NULLIF(__value__, -1)) FROM C) AS x0_2, (SELECT MAX(NULLIF(__value__, -1)) FROM E) AS x0_3, (SELECT MAX(NULLIF(__value__, -1)) FROM H) AS x0_4, (SELECT MAX(NULLIF(__value__, -1)) FROM I) AS x1_1, (SELECT MAX(NULLIF(__value__, -1)) FROM K) AS x1_2, (SELECT MAX(NULLIF(__value__, -1)) FROM L) AS x1_3, (SELECT MAX(NULLIF(__value__, -1)) FROM M) AS x1_4, COALESCE((SELECT MAX(__value__) FROM P WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM O) - 360), 0) AS x2_1, COALESCE((SELECT MAX(__value__) FROM Q WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM O) - 360), 0) AS x2_2, (SELECT __value__ FROM S WHERE __value__ IS NOT NULL ORDER BY time DESC LIMIT 1) AS x2_3, COALESCE((SELECT MAX(cv.__value__) FROM T cv JOIN U cr ON cr.time = cv.time WHERE cr.__value__ >= 120 AND UNIX_TIMESTAMP(cv.time) > (SELECT MAX(__value__) FROM O) - 360), 0) AS x2_4, (SELECT MAX(NULLIF(__value__, -1)) FROM V) AS x3_1, (SELECT MAX(NULLIF(__value__, -1)) FROM W) AS x3_2, (SELECT MAX(NULLIF(__value__, -1)) FROM X) AS x3_3, (SELECT MAX(NULLIF(__value__, -1)) FROM Y) AS x3_4, (SELECT MAX(NULLIF(__value__, -1)) FROM Z) AS x3_5, (SELECT MAX(__value__) FROM AA WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM O) - 360) AS x4_1, (SELECT MAX(__value__) FROM AB WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM O) - 360) AS x4_2, (SELECT MAX(__value__) FROM AC WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM O) - 360) AS x4_3, (SELECT MAX(NULLIF(__value__, -1)) FROM AD) AS x5_1, (SELECT MAX(NULLIF(__value__, -1)) FROM AE) AS x5_2, (SELECT MAX(NULLIF(__value__, -1)) FROM AF) AS x5_3, (SELECT MAX(NULLIF(__value__, -1)) FROM AG) AS x5_4) v) e) s) t) u",
+          "refId": "AH"
         }
       ],
       "transparent": true,
@@ -1678,7 +1692,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join((vector(1)) * on() group_left(lv) count_values (\"lv\", ((max(vector(0) or (label_replace(vector(2), \"c\", \"1\", \"\", \"\") and on() (last_over_time(((((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0))) > bool 0) and on() (((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) >= 0) and on() ((((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0))) == 0) or on() ((min_over_time(((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0)))[1m:15s]) > 0) and on() (count_over_time(((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0)))[1m:15s]) >= 4)))))[$__range:15s]) == 1)))) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) or on() (vector(-1) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))), \"color_src\", \";\", \"lv\"), \"color\", \"dark-green\", \"color_src\", \"0\"), \"color\", \"dark-blue\", \"color_src\", \"1\"), \"color\", \"#C4802A\", \"color_src\", \"2\"), \"color\", \"dark-red\", \"color_src\", \"3\"), \"color\", \"panel-bg\", \"color_src\", \"-1\"), \"lv\", \"\", \"\", \"\"), \"color_src\", \"\", \"\", \"\")",
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join((vector(1)) * on() group_left(lv) count_values (\"lv\", ((max(vector(0) or (label_replace(vector(2), \"c\", \"1\", \"\", \"\") and on() (last_over_time(((((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0))) > bool 0) and on() (((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) >= 0) and on() ((((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0))) == 0) or on() ((min_over_time(((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0)))[1m:15s]) > 0) and on() (count_over_time(((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0)))[1m:15s]) >= 4)))))[$__range:15s]) == 1)))) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) or on() (vector(-1) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))), \"color_src\", \";\", \"lv\"), \"color\", \"dark-green\", \"color_src\", \"0\"), \"color\", \"dark-blue\", \"color_src\", \"0.5\"), \"color\", \"dark-blue\", \"color_src\", \"1\"), \"color\", \"#C4802A\", \"color_src\", \"2\"), \"color\", \"dark-red\", \"color_src\", \"3\"), \"color\", \"panel-bg\", \"color_src\", \"-1\"), \"lv\", \"\", \"\", \"\"), \"color_src\", \"\", \"\", \"\")",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -1691,7 +1705,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join((vector(1)) * on() group_left(lv) count_values (\"lv\", max(vector(0) or (label_replace(vector(2), \"c\", \"1\", \"\", \"\") and on() (last_over_time((((min(redis_up{event_id=\"$event\"})) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) * 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0))[$__range:15s]) == 0)) or (label_replace(vector(3), \"c\", \"2\", \"\", \"\") and on() (last_over_time(((count_over_time(((((min(redis_up{event_id=\"$event\"})) == 0) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) == 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0))[1m:15s])) >= bool 4)[$__range:15s]) == 1)))), \"color_src\", \";\", \"lv\"), \"color\", \"dark-green\", \"color_src\", \"0\"), \"color\", \"dark-blue\", \"color_src\", \"1\"), \"color\", \"#C4802A\", \"color_src\", \"2\"), \"color\", \"dark-red\", \"color_src\", \"3\"), \"lv\", \"\", \"\", \"\"), \"color_src\", \"\", \"\", \"\")",
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join((vector(1)) * on() group_left(lv) count_values (\"lv\", max(vector(0) or (label_replace(vector(2), \"c\", \"1\", \"\", \"\") and on() (last_over_time((((min(redis_up{event_id=\"$event\"})) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) * 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0))[$__range:15s]) == 0)) or (label_replace(vector(3), \"c\", \"2\", \"\", \"\") and on() (last_over_time(((count_over_time(((((min(redis_up{event_id=\"$event\"})) == 0) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) == 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0))[1m:15s])) >= bool 4)[$__range:15s]) == 1)))), \"color_src\", \";\", \"lv\"), \"color\", \"dark-green\", \"color_src\", \"0\"), \"color\", \"dark-blue\", \"color_src\", \"0.5\"), \"color\", \"dark-blue\", \"color_src\", \"1\"), \"color\", \"#C4802A\", \"color_src\", \"2\"), \"color\", \"dark-red\", \"color_src\", \"3\"), \"lv\", \"\", \"\", \"\"), \"color_src\", \"\", \"\", \"\")",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -1829,7 +1843,7 @@
       "type": "canvas",
       "id": 11,
       "title": "",
-      "description": "앱 Pod 포화 — 판정 = 아래 기준을 넘은 항목 1개 의심 · 2개 이상 원인, 넘은 값은 판정 색. CPU 스로틀(가장 높은 Pod, 1m) ≥ 50%(PoC R3) · Tomcat 바쁜 스레드(가장 높은 Pod) ≥ 200(Pod 당 최대) · Ready Pod ≥ KEDA 최대(Console 'Pod 최대', 닿아 있던 분) · Hikari 대기(가장 높은 Pod) > 0 — F2 앱 Pod 칸과 같은 기준. 값은 범위 안 마지막 값(관제 — 지금). 범위에 고른 이벤트가 없으면 '판정 없음'(회색 — 횟수 · 개수 0, 지연 · 비율 '요청 없음 –', 공용 '–'), 이벤트는 있는데 항목이 모두 비면 '수집 없음'",
+      "description": "앱 Pod 포화 — 판정 = 아래 기준을 넘은 항목 1개 의심 · 2개 이상 원인, 넘은 값은 판정 색. CPU 스로틀(가장 높은 Pod, 1m) ≥ 50%(PoC R3) · Tomcat 스레드 풀이 최대(config_max)인 Pod ≥ 1(값 = 그런 Pod / 전체 — 풀은 몰림 2~3초 뒤에도 1~3분 남아 '지금' 값에 보인다) · Ready Pod ≥ KEDA 최대(Console 'Pod 최대', 닿아 있던 분) · Hikari 대기(가장 높은 Pod) > 0 — F2 앱 Pod 칸과 같은 기준. 기동 중 Pod(생성 3분 안 처음 Ready 전, 스로틀은 Ready 뒤 1분까지)는 뺀다. 값은 범위 안 마지막 값(관제 — 지금). 범위에 고른 이벤트가 없으면 '판정 없음'(회색 — 횟수 · 개수 0, 지연 · 비율 '요청 없음 –', 공용 '–'), 이벤트는 있는데 항목이 모두 비면 '수집 없음'",
       "gridPos": {
         "h": 5,
         "w": 4,
@@ -1861,7 +1875,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(last_over_time((((max(sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m])) / sum by (pod) (rate(container_cpu_cfs_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m])))) >= 0))[$__range:15s])) or on() vector(-1)",
+          "expr": "(last_over_time((((max((sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m])) / sum by (pod) (rate(container_cpu_cfs_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m]))) unless on(pod) (((((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 180) unless on(namespace,pod) (max_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[180s]) == 1)) or on(namespace,pod) (((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 240) unless on(namespace,pod) (min_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[60s]) == 1))) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))) >= 0))[$__range:15s])) or on() vector(-1)",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -1875,7 +1889,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(last_over_time((max(tomcat_threads_busy_threads{job=\"issuance-$event\"}))[$__range:15s])) or on() vector(-1)",
+          "expr": "(last_over_time((count((tomcat_threads_current_threads{job=\"issuance-$event\"} >= on(pod) tomcat_threads_config_max_threads{job=\"issuance-$event\"}) unless on(pod) ((((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 180) unless on(namespace,pod) (max_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[180s]) == 1)) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) or on() (0 * max(up{job=\"issuance-$event\"})))[$__range:15s])) or on() vector(-1)",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -1889,7 +1903,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(last_over_time((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))[$__range:15s])) or on() vector(-1)",
+          "expr": "(last_over_time((count(up{job=\"issuance-$event\"}))[$__range:15s])) or on() vector(-1)",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -1903,7 +1917,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(last_over_time((max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))[$__range:15s])) or on() vector(-1)",
+          "expr": "(last_over_time((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))[$__range:15s])) or on() vector(-1)",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -1917,7 +1931,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(ceil((((max_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))))[$__range:15s])) - ((max_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"})) == 0))[$__range:15s]) or on() (min_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))))[$__range:15s]) - 15)))) / 60 * (last_over_time((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))[$__range:15s]))))) or on() vector(-1)",
+          "expr": "(last_over_time((max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))[$__range:15s])) or on() vector(-1)",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -1931,7 +1945,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(last_over_time((max(hikaricp_connections_pending{job=\"issuance-$event\"}))[$__range:15s])) or on() vector(-1)",
+          "expr": "(ceil((((max_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))))[$__range:15s])) - ((max_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"})) == 0))[$__range:15s]) or on() (min_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))))[$__range:15s]) - 15)))) / 60 * (last_over_time((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))[$__range:15s]))))) or on() vector(-1)",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -1941,12 +1955,26 @@
         },
         {
           "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(last_over_time((max(hikaricp_connections_pending{job=\"issuance-$event\"}))[$__range:15s])) or on() vector(-1)",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "hide": true,
+          "refId": "H"
+        },
+        {
+          "datasource": {
             "type": "__expr__",
             "uid": "__expr__"
           },
           "type": "sql",
-          "expression": "SELECT CASE WHEN alive = 0 THEN -2 WHEN none0 = 1 THEN -1 ELSE CASE WHEN n0 >= 2 THEN 2 ELSE n0 END END AS lv, CASE WHEN alive = 0 THEN '요청 없음 –' ELSE COALESCE(CONCAT(FORMAT(x0_1 * 100, 0), '%'), '–') END AS v1, CASE WHEN alive = 0 THEN 9 WHEN x0_1 IS NULL THEN NULL ELSE CASE WHEN e0_1 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m1, CASE WHEN alive = 0 THEN FORMAT(0, 0) ELSE COALESCE(FORMAT(x0_2, 0), '–') END AS v2, CASE WHEN alive = 0 THEN 9 WHEN x0_2 IS NULL THEN NULL ELSE CASE WHEN e0_2 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m2, CASE WHEN alive = 0 THEN CONCAT(FORMAT(0, 0), ' / ', COALESCE(FORMAT((SELECT MAX(NULLIF(__value__, -1)) FROM E), 0), '–'), CASE WHEN 0 >= (SELECT MAX(NULLIF(__value__, -1)) FROM E) AND (SELECT MAX(NULLIF(__value__, -1)) FROM F) > 0 THEN CONCAT(' · ', FORMAT((SELECT MAX(NULLIF(__value__, -1)) FROM F), 0), '분') ELSE '' END) ELSE COALESCE(CONCAT(FORMAT(x0_3, 0), ' / ', COALESCE(FORMAT((SELECT MAX(NULLIF(__value__, -1)) FROM E), 0), '–'), CASE WHEN x0_3 >= (SELECT MAX(NULLIF(__value__, -1)) FROM E) AND (SELECT MAX(NULLIF(__value__, -1)) FROM F) > 0 THEN CONCAT(' · ', FORMAT((SELECT MAX(NULLIF(__value__, -1)) FROM F), 0), '분') ELSE '' END), '–') END AS v3, CASE WHEN alive = 0 THEN 9 WHEN x0_3 IS NULL THEN NULL ELSE CASE WHEN e0_3 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m3, CASE WHEN alive = 0 THEN FORMAT(0, 0) ELSE COALESCE(FORMAT(x0_4, 0), '–') END AS v4, CASE WHEN alive = 0 THEN 9 WHEN x0_4 IS NULL THEN NULL ELSE CASE WHEN e0_4 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m4 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, e0_1, e0_2, e0_3, e0_4, e0_1 + e0_2 + e0_3 + e0_4 AS n0, CASE WHEN x0_1 IS NULL AND x0_2 IS NULL AND x0_3 IS NULL AND x0_4 IS NULL THEN 1 ELSE 0 END AS none0 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, CASE WHEN x0_1 >= 0.5 THEN 1 ELSE 0 END AS e0_1, CASE WHEN x0_2 >= 200 THEN 1 ELSE 0 END AS e0_2, CASE WHEN x0_3 >= (SELECT MAX(NULLIF(__value__, -1)) FROM E) THEN 1 ELSE 0 END AS e0_3, CASE WHEN x0_4 > 0 THEN 1 ELSE 0 END AS e0_4 FROM (SELECT (SELECT COUNT(*) FROM A) AS alive, (SELECT MAX(NULLIF(__value__, -1)) FROM B) AS x0_1, (SELECT MAX(NULLIF(__value__, -1)) FROM C) AS x0_2, (SELECT MAX(NULLIF(__value__, -1)) FROM D) AS x0_3, (SELECT MAX(NULLIF(__value__, -1)) FROM G) AS x0_4) v) e) s",
-          "refId": "H"
+          "expression": "SELECT CASE WHEN alive = 0 THEN -2 WHEN none0 = 1 THEN -1 ELSE CASE WHEN n0 >= 2 THEN 2 ELSE n0 END END AS lv, CASE WHEN alive = 0 THEN '요청 없음 –' ELSE COALESCE(CONCAT(FORMAT(x0_1 * 100, 0), '%'), '–') END AS v1, CASE WHEN alive = 0 THEN 9 WHEN x0_1 IS NULL THEN NULL ELSE CASE WHEN e0_1 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m1, CASE WHEN alive = 0 THEN CONCAT(FORMAT(0, 0), ' / ', COALESCE(FORMAT((SELECT MAX(NULLIF(__value__, -1)) FROM D), 0), '–'), ' Pod') ELSE COALESCE(CONCAT(FORMAT(x0_2, 0), ' / ', COALESCE(FORMAT((SELECT MAX(NULLIF(__value__, -1)) FROM D), 0), '–'), ' Pod'), '–') END AS v2, CASE WHEN alive = 0 THEN 9 WHEN x0_2 IS NULL THEN NULL ELSE CASE WHEN e0_2 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m2, CASE WHEN alive = 0 THEN CONCAT(FORMAT(0, 0), ' / ', COALESCE(FORMAT((SELECT MAX(NULLIF(__value__, -1)) FROM F), 0), '–'), CASE WHEN 0 >= (SELECT MAX(NULLIF(__value__, -1)) FROM F) AND (SELECT MAX(NULLIF(__value__, -1)) FROM G) > 0 THEN CONCAT(' · ', FORMAT((SELECT MAX(NULLIF(__value__, -1)) FROM G), 0), '분') ELSE '' END) ELSE COALESCE(CONCAT(FORMAT(x0_3, 0), ' / ', COALESCE(FORMAT((SELECT MAX(NULLIF(__value__, -1)) FROM F), 0), '–'), CASE WHEN x0_3 >= (SELECT MAX(NULLIF(__value__, -1)) FROM F) AND (SELECT MAX(NULLIF(__value__, -1)) FROM G) > 0 THEN CONCAT(' · ', FORMAT((SELECT MAX(NULLIF(__value__, -1)) FROM G), 0), '분') ELSE '' END), '–') END AS v3, CASE WHEN alive = 0 THEN 9 WHEN x0_3 IS NULL THEN NULL ELSE CASE WHEN e0_3 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m3, CASE WHEN alive = 0 THEN FORMAT(0, 0) ELSE COALESCE(FORMAT(x0_4, 0), '–') END AS v4, CASE WHEN alive = 0 THEN 9 WHEN x0_4 IS NULL THEN NULL ELSE CASE WHEN e0_4 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m4 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, e0_1, e0_2, e0_3, e0_4, e0_1 + e0_2 + e0_3 + e0_4 AS n0, CASE WHEN x0_1 IS NULL AND x0_2 IS NULL AND x0_3 IS NULL AND x0_4 IS NULL THEN 1 ELSE 0 END AS none0 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, CASE WHEN x0_1 >= 0.5 THEN 1 ELSE 0 END AS e0_1, CASE WHEN x0_2 >= 1 THEN 1 ELSE 0 END AS e0_2, CASE WHEN x0_3 >= (SELECT MAX(NULLIF(__value__, -1)) FROM F) THEN 1 ELSE 0 END AS e0_3, CASE WHEN x0_4 > 0 THEN 1 ELSE 0 END AS e0_4 FROM (SELECT (SELECT COUNT(*) FROM A) AS alive, (SELECT MAX(NULLIF(__value__, -1)) FROM B) AS x0_1, (SELECT MAX(NULLIF(__value__, -1)) FROM C) AS x0_2, (SELECT MAX(NULLIF(__value__, -1)) FROM E) AS x0_3, (SELECT MAX(NULLIF(__value__, -1)) FROM H) AS x0_4) v) e) s",
+          "refId": "I"
         }
       ],
       "transparent": true,
@@ -2252,7 +2280,7 @@
               "config": {
                 "text": {
                   "mode": "fixed",
-                  "fixed": "Tomcat 바쁜 스레드"
+                  "fixed": "Tomcat 풀 최대"
                 },
                 "color": {
                   "fixed": "#bcccdd"
@@ -5201,7 +5229,7 @@
       "type": "canvas",
       "id": 16,
       "title": "",
-      "description": "앱 오류 · 재시작 — 판정 = 아래 기준을 넘은 항목 1개 의심 · 2개 이상 원인, 넘은 값은 판정 색. 앱 5xx ÷ 요청(지금, 1m) ≥ 1%(Console 주의) · api · redis 컨테이너 재시작 범위 합 ≥ 1 · OOMKilled 컨테이너 ≥ 1 · Readiness 실패한 api Pod(kubelet probe, 범위 안) ≥ 1 — Readiness 실패는 기동 뒤 실패만(웜업 중 실패는 세지 않음). 값은 범위 안 마지막 값(관제 — 지금). 범위에 고른 이벤트가 없으면 '판정 없음'(회색 — 횟수 · 개수 0, 지연 · 비율 '요청 없음 –', 공용 '–'), 이벤트는 있는데 항목이 모두 비면 '수집 없음'",
+      "description": "앱 오류 · 재시작 — 판정 = 아래 기준을 넘은 항목 1개 의심 · 2개 이상 원인, 넘은 값은 판정 색. 앱 5xx ÷ 요청(지금, 1m) ≥ 1%(Console 주의) · api · redis 컨테이너 재시작 범위 합 ≥ 1 · OOMKilled 컨테이너 ≥ 1 · Readiness 실패한 api Pod(kubelet probe, 범위 안) ≥ 1 — 기동 중(생성 3분 안 처음 Ready 전 + Ready 뒤 1분) 실패는 뺀다(웜업 중에는 readiness 가 DOWN 이라 늘 몇 번 실패한다). 값은 범위 안 마지막 값(관제 — 지금). 범위에 고른 이벤트가 없으면 '판정 없음'(회색 — 횟수 · 개수 0, 지연 · 비율 '요청 없음 –', 공용 '–'), 이벤트는 있는데 항목이 모두 비면 '수집 없음'",
       "gridPos": {
         "h": 5,
         "w": 4,
@@ -5275,7 +5303,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(count(sum by (pod) (increase(prober_probe_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",probe_type=\"Readiness\",result=\"failed\"}[$__range])) > 0) or on() vector(0)) or on() vector(-1)",
+          "expr": "(count(max by (pod) (max_over_time(((sum by (pod) (increase(prober_probe_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",probe_type=\"Readiness\",result=\"failed\"}[1m])) > 0) unless on(pod) (((((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 180) unless on(namespace,pod) (max_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[180s]) == 1)) or on(namespace,pod) (((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 240) unless on(namespace,pod) (min_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[60s]) == 1))) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))[$__range:15s]))) or on() vector(0)) or on() vector(-1)",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -5850,7 +5878,7 @@
       "type": "timeseries",
       "id": 18,
       "title": "CPU 스로틀 · Tomcat 사용률 · 기준 50%",
-      "description": "CPU 스로틀 = limit 때문에 멈춘 주기 비율, Tomcat 사용률 = 바쁜 스레드 ÷ 최대(200). 평균(실선)과 가장 높은 Pod(점선). 점선 기준 = 스로틀 50%(PoC R3 포화). 하나만 튀면 부하 분산, 모두 오르면 Pod 가 모자라다",
+      "description": "CPU 스로틀 = limit 때문에 멈춘 주기 비율, Tomcat 사용률 = 바쁜 스레드 ÷ 최대(200). 평균(실선)과 가장 높은 Pod(점선). 점선 기준 = 스로틀 50%(PoC R3 포화). 하나만 튀면 부하 분산, 모두 오르면 Pod 가 모자라다. 스로틀은 기동 중 Pod(생성 3분 안 처음 Ready 전 + Ready 뒤 1분)를 뺀다(② 판정과 같다), Tomcat 은 점 간격 안 최대(바쁜 스레드)",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -5868,11 +5896,12 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "avg(sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[$__rate_interval])) / sum by (pod) (rate(container_cpu_cfs_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[$__rate_interval])))",
+          "expr": "avg((sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[$__rate_interval])) / sum by (pod) (rate(container_cpu_cfs_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[$__rate_interval]))) unless on(pod) (((((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 180) unless on(namespace,pod) (max_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[180s]) == 1)) or on(namespace,pod) (((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 240) unless on(namespace,pod) (min_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[60s]) == 1))) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))",
           "legendFormat": "스로틀 평균",
           "instant": false,
           "range": true,
           "format": "time_series",
+          "interval": "15s",
           "refId": "A"
         },
         {
@@ -5881,11 +5910,12 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max(sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[$__rate_interval])) / sum by (pod) (rate(container_cpu_cfs_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[$__rate_interval])))",
+          "expr": "max((sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[$__rate_interval])) / sum by (pod) (rate(container_cpu_cfs_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[$__rate_interval]))) unless on(pod) (((((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 180) unless on(namespace,pod) (max_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[180s]) == 1)) or on(namespace,pod) (((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 240) unless on(namespace,pod) (min_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[60s]) == 1))) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))",
           "legendFormat": "스로틀 · 가장 높은 Pod",
           "instant": false,
           "range": true,
           "format": "time_series",
+          "interval": "15s",
           "refId": "B"
         },
         {
@@ -5894,11 +5924,12 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "avg(sum by (pod) (tomcat_threads_busy_threads{job=\"issuance-$event\"}) / sum by (pod) (tomcat_threads_config_max_threads{job=\"issuance-$event\"}))",
+          "expr": "avg(sum by (pod) (max_over_time(tomcat_threads_busy_threads{job=\"issuance-$event\"}[$__interval])) / sum by (pod) (tomcat_threads_config_max_threads{job=\"issuance-$event\"}))",
           "legendFormat": "Tomcat 평균",
           "instant": false,
           "range": true,
           "format": "time_series",
+          "interval": "15s",
           "refId": "C"
         },
         {
@@ -5907,11 +5938,12 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max(sum by (pod) (tomcat_threads_busy_threads{job=\"issuance-$event\"}) / sum by (pod) (tomcat_threads_config_max_threads{job=\"issuance-$event\"}))",
+          "expr": "max(sum by (pod) (max_over_time(tomcat_threads_busy_threads{job=\"issuance-$event\"}[$__interval])) / sum by (pod) (tomcat_threads_config_max_threads{job=\"issuance-$event\"}))",
           "legendFormat": "Tomcat · 가장 높은 Pod",
           "instant": false,
           "range": true,
           "format": "time_series",
+          "interval": "15s",
           "refId": "D"
         }
       ],
@@ -7944,7 +7976,7 @@
           "type": "timeseries",
           "id": 35,
           "title": "재시작 · OOMKilled · Readiness 실패",
-          "description": "1분마다 — api · redis 컨테이너 재시작 수, 마지막 종료 이유가 OOMKilled 인 컨테이너 수, Readiness probe 가 실패한 횟수(kubelet, api Pod). Readiness 가 실패하면 ALB 대상에서 빠져 ELB 5xx 가 날 수 있다. Readiness 실패는 기동 뒤 실패만(웜업 중 실패는 세지 않음)",
+          "description": "1분마다 — api · redis 컨테이너 재시작 수, 마지막 종료 이유가 OOMKilled 인 컨테이너 수, Readiness probe 가 실패한 횟수(kubelet, api Pod). Readiness 가 실패하면 ALB 대상에서 빠져 ELB 5xx 가 날 수 있다. Readiness 실패는 기동 중(생성 3분 안 처음 Ready 전 + Ready 뒤 1분 — 웜업 중에는 readiness 가 DOWN 이라 늘 몇 번 실패한다) Pod 를 뺀다",
           "gridPos": {
             "h": 8,
             "w": 12,
@@ -7990,7 +8022,7 @@
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "round(sum(increase(prober_probe_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",probe_type=\"Readiness\",result=\"failed\"}[$__interval]))) or on() 0 * max(up{job=\"issuance-$event\"}) or on() (vector(0) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))",
+              "expr": "round(sum(sum by (pod) (increase(prober_probe_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",probe_type=\"Readiness\",result=\"failed\"}[$__interval])) unless on(pod) (((((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 180) unless on(namespace,pod) (max_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[180s]) == 1)) or on(namespace,pod) (((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 240) unless on(namespace,pod) (min_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[60s]) == 1))) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))) or on() 0 * max(up{job=\"issuance-$event\"}) or on() (vector(0) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))",
               "legendFormat": "Readiness 실패",
               "instant": false,
               "range": true,

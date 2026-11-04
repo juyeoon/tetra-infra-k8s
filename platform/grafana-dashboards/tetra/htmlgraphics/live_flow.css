@@ -29,6 +29,7 @@ text { fill: #e6ecf5; font-size: var(--fs-small, 13px); }
 .lf-link-rds { stroke: #b877d9; stroke-dasharray: 6 5; }
 .lf-dot { fill: #5794f2; }
 .lf-dot-redis { fill: #f2495c; }
+.lf-dot-rds { fill: #b877d9; }
 .lf-pod rect { fill: #12192e; stroke: #73bf69; stroke-width: 1.5; }
 .lf-pod.busy rect { stroke: #fade2a; }
 .lf-pod.starting rect { stroke: #8e9bb3; stroke-dasharray: 5 4; }

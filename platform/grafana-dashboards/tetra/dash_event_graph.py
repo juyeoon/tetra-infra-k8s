@@ -5,11 +5,11 @@
 #   — 고정 기준(500ms · 1,500 등)은 계열이 아니라 임계선(축은 자동, 기준값은 제목 · 범례), 클러스터 전체 지표는 in_event 로 이벤트 범위에만
 # 범례: Pod 별 계열은 숨기고 툴팁에만(grafana.timeseries) — 제목에 'Pod별'
 # 배치는 시안 FinalDetail — 요약 칸 큰 값은 범위 최대, 이름 줄의 '최대 시각 · 지금 값'은 PromQL 글자 라벨(peak_label, 범위 끝 @ end())
-from event_common import (ALIVE, API_GATE, API_PENDING, API_POD, API_READY, APP_NODES, CF, CLAIM, CLAIM_P95, EMPTY, EV, EXCL,
-                          HPA, HPA_DESIRED, ISSUANCE_ALB, JOB, KEDA_ERRORS, NOT_COLLECTED, NS, OOM_SEL, P95, RDS, REDIS_EXPORTER_UP, REDIS_MEM,
-                          REDIS_POD, REDIS_UP, REQ, RESTARTS_SEL, SESSIONS, THROTTLE, TOMCAT_THREADS, VARIABLES, WAITING,
-                          admitted_per_sec, api_name, claim_heatmap, cursor_per_sec, error_ratio, event_list, in_event, pods,
-                          present, quantile, redis_errors, rps, short_pod, startup_dist, tg_search)
+from event_common import (ALIVE, API_GATE, API_PENDING, API_POD, API_READY, APP_NODES, CF, CLAIM, CLAIM_P95, EMPTY, EV, EXCL, HPA,
+                          HPA_DESIRED, ISSUANCE_ALB, JOB, KEDA_ERRORS, NOT_COLLECTED, NS, OOM_SEL, P95, RDS, REDIS_EXPORTER_UP, REDIS_MEM,
+                          REDIS_POD, REDIS_UP, REQ, RESTARTS_SEL, SESSIONS, THROTTLE, THROTTLE_RUN, TOMCAT_THREADS, VARIABLES, WAITING, admitted_per_sec,
+                          api_name, claim_heatmap, cursor_per_sec, error_ratio, event_list, in_event, pods, present, quantile, redis_errors,
+                          req_peak, short_pod, startup_dist, tg_search)
 from grafana import (ANY_YELLOW, AT_LEAST_ONE, BLUE, CW_USE1, GRAY, GREEN, ORANGE, PURPLE, RED, REQUEST_FLOOR, YELLOW, by_name, cw,
                      cw_expr, cw_zero_line, dashboard, drop_empty_series, line, link, of_max, peak_label, prom, ref_line, row, series, stack,
                      stat_tile, steps, strip, text_labels, text_panel, tile_target, timeseries, value_map)
@@ -26,13 +26,14 @@ PEAK = "큰 값 = 시간 범위 안 최대(색도 최대 기준). 이름 줄 = �
 
 # ---------- 줄 ----------
 def summary():
-    rps1 = f"{rps()} or on() {present()}"  # 앱이 떠 있으면 요청이 없어도 0
-    claim_p95, throttle, sessions, redis_mem = CLAIM_P95, THROTTLE, SESSIONS, REDIS_MEM
+    rps1 = f"{req_peak()} or on() {present()}"  # 앱이 떠 있으면 요청이 없어도 0
+    claim_p95, throttle, sessions, redis_mem = CLAIM_P95, THROTTLE_RUN, SESSIONS, REDIS_MEM  # 스로틀 = 기동 중 Pod 뺀 것
 
     def tile(desc, expr, title, labeled, idle="", **kw):
         return stat_tile(f"{desc} {PEAK}", 3, [tile_target(expr, title, labeled, ALIVE if idle else None, idle)], **kw)
 
-    rps_tile = tile("요청량 = 초당 요청(req/s, health · actuator 제외, rate 1m — Console 과 같다). 색 기준은 OPS-05 와 같은 숫자.", rps1,
+    rps_tile = tile("요청량 = 초당 요청(req/s, health · actuator 제외) — Pod 마다 마지막 수집 간격의 평균(1초 수집이면 초당, 15초 수집이면 "
+                    "15초 평균), 처음 생긴 시리즈의 첫 값도 센다(트래픽 라이브와 같은 식). Console · KEDA 는 rate 1분이라 몰림 때 더 작다.", rps1,
                     "요청량", peak_label(rps1, "요청량", small=True), thresholds=steps(BLUE), decimals=None)
     err_tile = tile("5xx ÷ 전체 요청(health · actuator 제외, 1m). 주의 1% · 위험 2%(Console OPS-05 와 같다). 앱은 있는데 요청이 "
                     "없으면 이름 줄에 '요청 없음'.", error_ratio(), "5xx 비율",
@@ -48,7 +49,9 @@ def summary():
                           [tile_target(API_READY, "Ready Pod", peak_label(API_READY, "Ready Pod")), keda_max],
                           thresholds={**steps(GREEN, (100, ORANGE)), "mode": "percentage"}, minmax=(0, None),
                           transformations=[keda_unit])
-    throttle_tile = tile("CPU 스로틀 = limit 때문에 멈춘 주기 비율, 가장 높은 Pod(1m). 50% 넘으면 빨강 — PoC R3 포화 기준.", throttle,
+    throttle_tile = tile("CPU 스로틀 = limit 때문에 멈춘 주기 비율, 가장 높은 Pod(1m). 50% 넘으면 빨강 — PoC R3 포화 기준. 기동 중 Pod(생성 3분 "
+                         "안 처음 Ready 전 + Ready 뒤 1분 — JVM 시작 · 웜업이 1코어에 붙는다)는 뺀다(이벤트 인프라 · 장애 대응 판정과 같다). 기동 "
+                         "스로틀까지 보려면 ⑤ Pod별 CPU 스로틀.", throttle,
                          "CPU 스로틀", peak_label(throttle, "CPU 스로틀", scale=100, suffix="%"), unit="percentunit",
                          thresholds=steps(GREEN, (0.5, RED)))
     nodes = in_event(APP_NODES)  # 클러스터 전체 수 — 값만 이벤트 범위로(범위에 이벤트가 없으면 회색 '–'), 이름 줄은 거르지 않은 수로
@@ -66,9 +69,10 @@ def summary():
 
 
 def story():
-    load = timeseries("요청량 · 발급 p95 · 기준 500ms", "요청량 = 초당 요청(req/s, health · actuator 제외, 왼쪽 축). 발급 p95 = 오른쪽 축, "
+    load = timeseries("요청량 · 발급 p95 · 기준 500ms", "요청량 = 초당 요청(req/s, health · actuator 제외, 왼쪽 축 — 점 간격 안 1초마다의 최대, "
+                      "Pod 마다 수집 간격 평균이라 15초 수집이면 15초 평균). 발급 p95 = 오른쪽 축, "
                       "점선 = 주의 500ms · 위험 2초. Pod 수는 ⑥ 확장 타임라인 — 요청량이 오르는데 p95 가 점선 아래면 '받아 내는 중'", 16, [
-                          prom(f'{rps("$__rate_interval")} or on() {present()}', "요청량"),
+                          prom(f'{req_peak()} or on() {present()}', "요청량"),
                           prom(quantile(0.95, f"{EV},{CLAIM}", "$__rate_interval"), "발급 p95")],
                       unit="reqps", no_value=EMPTY, overrides=[
                           series("요청량", BLUE, fill=30),
@@ -94,10 +98,10 @@ API_COLORS = [("번호표 ticket", BLUE), ("발급 coupons/claim", ORANGE), ("�
 
 
 def traffic():
-    by_api = timeseries("API별 요청량", f'uri 별 초당 요청(req/s, 위 API 변수로 거른다). uri!~"{EXCL}" — 필터에서 거절된 요청(uri=UNKNOWN)은 '
+    by_api = timeseries("API별 요청량", f'uri 별 초당 요청(req/s, 위 API 변수로 거른다 — 점 간격 안 1초마다의 최대, Pod 마다 수집 간격 평균 · '
+                        f'처음 생긴 시리즈의 첫 값도 센다). uri!~"{EXCL}" — 필터에서 거절된 요청(uri=UNKNOWN)은 '
                         "남긴다. 커서는 CloudFront 1초 캐시를 지나 앱까지 온 요청만 보인다 — 엣지에서 막은 양은 ⑧ CloudFront 요청 수와 비교", 8, [
-                            prom(api_name(f'sum by (uri) (rate(http_server_requests_seconds_count{{{EV},uri!~"{EXCL}",uri=~"$api"}}'
-                                          f'[$__rate_interval]))'), "{{api}}")],
+                            prom(api_name(req_peak("uri", 'uri=~"$api"')), "{{api}}")],
                         unit="reqps", no_value=EMPTY, overrides=[series(n, c) for n, c in API_COLORS])
     entry = timeseries("입장 속도 · 입장 허용 · 대기", "실제 입장 = min(서빙 커서, 번호표 끝)의 기울기(명/s, 번호표를 받고 떠난 사람도 "
                        "든다). 입장 허용 = 서빙 커서 전진 기울기(번호/s) — 커서는 번호표 끝보다 앞설 수 있다. 대기 = 번호표 끝 − 커서(명, 0 하한, "
@@ -147,9 +151,14 @@ def latency():
     return row("④ 지연", [line(9, by_api, heat)])
 
 
+# ⑤ 간격 — 쿼리 최소 간격 15초(앱 수집 간격). 데이터 소스 timeInterval 30s 를 따르면 30초 점 · rate 2분 창이 되어 2~3초 몰림(이벤트 20
+# 13:20:01 Tomcat 200)을 건너뛴다. 간격 15s 면 $__rate_interval = 1분, 게이지는 max_over_time(…[$__interval]) 로 점 사이 최대를 남긴다
+APP_STEP = "15s"
+
+
 def app_pods():
     def per_pod(metric_sel, by_metric_sel, legend="{{p}}"):
-        return prom(short_pod(f"sum by (pod) ({metric_sel}) / sum by (pod) ({by_metric_sel})"), legend)
+        return prom(short_pod(f"sum by (pod) ({metric_sel}) / sum by (pod) ({by_metric_sel})"), legend, interval=APP_STEP)
 
     cpu = timeseries("Pod별 CPU ÷ requests · 기준 100%", "api 컨테이너 CPU 사용 ÷ requests, Pod 별. requests = limits(1코어)라 100% 가 상한 — "
                      "점선. 스로틀(옆)과 같이 본다", 6, [
@@ -158,44 +167,48 @@ def app_pods():
                      unit="percentunit", thresholds=steps(GREEN, (1, RED)), threshold_lines=True, minmax=(0, None),
                      no_value=EMPTY)
     throttle = timeseries("Pod별 CPU 스로틀 · 기준 50%", "CPU limit 때문에 멈춘 주기 ÷ 전체 주기, Pod 별. PoC R3: 50% 넘으면 포화(점선), 100% 면 "
-                          "readiness 도 못 받아 ALB 503", 6, [
+                          "readiness 도 못 받아 ALB 503. 기동(JVM 시작 · 웜업) 구간도 그대로 그린다 — ① 칸 · 판정은 기동 중 Pod 를 뺀다", 6, [
                               per_pod(f'rate(container_cpu_cfs_throttled_periods_total{{{NS},{API_POD},container="api"}}[$__rate_interval])',
                                       f'rate(container_cpu_cfs_periods_total{{{NS},{API_POD},container="api"}}[$__rate_interval])')],
                           unit="percentunit", thresholds=steps(GREEN, (0.5, RED)), threshold_lines=True, minmax=(0, None),
                           no_value=EMPTY)
     tomcat = timeseries(f"Pod별 Tomcat 바쁜 스레드 · 기준 {TOMCAT_THREADS}", "요청을 처리 중인 Tomcat 스레드, Pod 별. 점선 = Pod 당 "
                         f"최대 스레드 {TOMCAT_THREADS}(설정 기본값 — 닿으면 요청이 줄을 선다 → p99 상승)", 6, [
-                            prom(short_pod(f"sum by (pod) (tomcat_threads_busy_threads{{{JOB}}})"), "{{p}}")],
+                            prom(short_pod(f"sum by (pod) (max_over_time(tomcat_threads_busy_threads{{{JOB}}}[$__interval]))"), "{{p}}",
+                                 interval=APP_STEP)],
                         count=True, thresholds=steps(GREEN, (TOMCAT_THREADS, RED)), threshold_lines=True, no_value=EMPTY)
     hikari = timeseries("Pod별 DB 커넥션 대기", "Hikari 커넥션을 기다리는 스레드, Pod 별(Pod 당 풀 = hikaricp_connections_max, 지금 5). 0 보다 크게 "
                         "이어지면 풀 부족 — 발급 INSERT 경로. 타임아웃 = 기다리다 실패한 수(빨강)", 6, [
-                            prom(short_pod(f"sum by (pod) (hikaricp_connections_pending{{{JOB}}})"), "{{p}}"),
+                            prom(short_pod(f"sum by (pod) (max_over_time(hikaricp_connections_pending{{{JOB}}}[$__interval]))"), "{{p}}",
+                                 interval=APP_STEP),
                             prom(f"sum(increase(hikaricp_connections_timeout_total{{{JOB}}}[$__interval]))", "타임아웃", interval="1m")],
                         count=True, no_value=EMPTY, overrides=[series("타임아웃", RED)])
     memory = timeseries("메모리 · JVM 힙 · 기준 85%", "컨테이너 메모리(working set) ÷ limit 과 JVM 힙 사용 ÷ 최대, 가장 높은 Pod. 컨테이너가 limit 에 "
                         "닿으면 OOM 재시작, 힙이 차면 GC 가 길어진다. 점선 = 85%", 6, [
-                            prom(f'max(sum by (pod) (container_memory_working_set_bytes{{{NS},{API_POD},container="api"}}) / sum by (pod) '
-                                 f'(kube_pod_container_resource_limits{{{NS},{API_POD},container="api",resource="memory"}}))',
-                                 "컨테이너 ÷ limit"),
-                            prom(f'max(sum by (pod) (jvm_memory_used_bytes{{{JOB},area="heap"}}) / sum by (pod) '
-                                 f'(jvm_memory_max_bytes{{{JOB},area="heap"}}))', "JVM 힙 ÷ 최대")],
+                            prom(f'max(sum by (pod) (max_over_time(container_memory_working_set_bytes{{{NS},{API_POD},container="api"}}[$__interval])) '
+                                 f'/ sum by (pod) (kube_pod_container_resource_limits{{{NS},{API_POD},container="api",resource="memory"}}))',
+                                 "컨테이너 ÷ limit", interval=APP_STEP),
+                            prom(f'max(sum by (pod) (max_over_time(jvm_memory_used_bytes{{{JOB},area="heap"}}[$__interval])) / sum by (pod) '
+                                 f'(jvm_memory_max_bytes{{{JOB},area="heap"}}))', "JVM 힙 ÷ 최대", interval=APP_STEP)],
                         unit="percentunit", thresholds=steps(GREEN, (0.85, RED)), threshold_lines=True, minmax=(0, None),
                         no_value=EMPTY, overrides=[series("컨테이너 ÷ limit", "#73BFB8"), series("JVM 힙 ÷ 최대", BLUE)])
     gc = timeseries("GC 시간 비율 · 기준 5%", "1초 중 GC 로 멈춘 비율, GC 종류별 가장 높은 Pod. 5% 를 넘으면(점선) 메모리 부족 신호. gc=Copy · "
                     "MarkSweepCompact = Serial GC(작은 JVM 기본, Copy = Young · MarkSweepCompact = Old) — 부하 시험 때 GC 종류를 검토", 6, [
-                        prom(f"max by (gc) (rate(jvm_gc_pause_seconds_sum{{{JOB}}}[$__rate_interval]))", "{{gc}}")],
+                        prom(f"max by (gc) (rate(jvm_gc_pause_seconds_sum{{{JOB}}}[$__rate_interval]))", "{{gc}}", interval=APP_STEP)],
                     unit="percentunit", thresholds=steps(GREEN, (0.05, RED)), threshold_lines=True, minmax=(0, None),
                     no_value=EMPTY, overrides=[series("Copy", YELLOW, "Copy · Young"),
                                                                  series("MarkSweepCompact", RED, "MarkSweepCompact · Old")])
     active = timeseries("Pod별 처리 중 요청", "액티브 서비스 — 지금 처리 중인 요청 수(http_server_requests_active_seconds 의 _gcount), "
                         "Pod 별로 쌓는다. uri 가 모두 UNKNOWN 이라 URI 별로는 못 나눈다. 처리 가능 최대 = 스레드 × Pod(Pod 수에 따라 "
                         "바뀐다) — 처음엔 숨김, 범례를 누르면 점선. 쌓인 높이가 닿으면 새 요청은 Tomcat 앞에서 기다린다", 6, [
-                            prom(short_pod(f"sum by (pod) (http_server_requests_active_seconds_gcount{{{JOB}}})"), "{{p}}"),
-                            prom(f"sum(tomcat_threads_config_max_threads{{{JOB}}})", "처리 가능 최대")],
+                            prom(short_pod(f"sum by (pod) (max_over_time(http_server_requests_active_seconds_gcount{{{JOB}}}[$__interval]))"),
+                                 "{{p}}", interval=APP_STEP),
+                            prom(f"sum(tomcat_threads_config_max_threads{{{JOB}}})", "처리 가능 최대", interval=APP_STEP)],
                         stack=True, count=True, no_value=EMPTY, toggles=["처리 가능 최대"])
     longest = timeseries("Pod별 가장 오래 처리 중인 요청 · 기준 1초", "지금 처리 중인 요청 중 가장 오래된 것의 경과 시간(_max), Pod 별. 선 색 = "
                          "1초 미만 파랑 · 1~3초 노랑 · 3~8초 주황 · 8초 이상 빨강(제니퍼 색 구간)", 6, [
-                             prom(short_pod(f"max by (pod) (http_server_requests_active_seconds_max{{{JOB}}})"), "{{p}}")],
+                             prom(short_pod(f"max by (pod) (max_over_time(http_server_requests_active_seconds_max{{{JOB}}}[$__interval]))"), "{{p}}",
+                                  interval=APP_STEP)],
                          unit="s", thresholds=steps(BLUE, (1, YELLOW), (3, ORANGE), (8, RED)), threshold_lines=True,
                          by_value=True, minmax=(0, None), soft_max=REQUEST_FLOOR, no_value=EMPTY)
     restarts_sel, oom_sel = RESTARTS_SEL, OOM_SEL
@@ -212,8 +225,8 @@ def app_pods():
                           thresholds=steps(GREEN, (1, ORANGE)), empty=EMPTY)
     scrape = timeseries("수집 상태", "앱 up = 발급 앱 수집 대상 수(up 합) — Ready Pod(점선)와 같아야 정상. redis-exporter up · redis_up 은 "
                         "1 이어야 정상 — 끊기면 모든 패널이 비어 장애처럼 보인다(이벤트 12)", 12, [
-                            prom(f"sum(up{{{JOB}}})", "앱 up"), prom(API_READY, "Ready Pod"),
-                            prom(REDIS_EXPORTER_UP, "redis-exporter up"), prom(REDIS_UP, "redis_up")],
+                            prom(f"sum(up{{{JOB}}})", "앱 up", interval=APP_STEP), prom(API_READY, "Ready Pod", interval=APP_STEP),
+                            prom(REDIS_EXPORTER_UP, "redis-exporter up", interval=APP_STEP), prom(REDIS_UP, "redis_up", interval=APP_STEP)],
                         decimals=0, minmax=(0, None), step=True, no_value=EMPTY, overrides=[
                             series("앱 up", GREEN, fill=10), ref_line("Ready Pod"),
                             series("redis-exporter up", ORANGE, fill=0), series("redis_up", RED, fill=0)])
