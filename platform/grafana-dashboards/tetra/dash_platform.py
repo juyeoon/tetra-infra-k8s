@@ -2,10 +2,11 @@
 # 쿼리는 Console(tetra-mvp-operations-console-api PromQueries · TrafficQueries)과 같게. 노드 풀 = label_tetra_io_pool(system · app · redis)
 # 변수 없음 — 데이터 소스 uid 고정(prometheus · cloudwatch-seoul). cAdvisor · kube-state-metrics 에는 event_id 가 없다
 # 배치는 시안 FinalPlatform — 화면에 보이는 문장(칸 보조 문구 · Ready / 전체 등)은 PromQL 글자 라벨(text_labels)로 만든다
-from grafana import (ANY_RED, ANY_YELLOW, AT_LEAST_ONE, BLUE, GRAY, GREEN, ORANGE, OVER_100, PROM, PURPLE, RED,
+from event_common import ISSUANCE_ALB
+from grafana import (ANY_RED, ANY_YELLOW, AT_LEAST_ONE, BLUE, EMPTY_TEXT, GRAY, GREEN, ORANGE, OVER_100, PROM, PURPLE, RED,
                      TRANSPARENT, USAGE_PCT, alert_list, bar_lcd, by_name, combined_map, cw, cw_expr, cw_zero_line, dashboard, data_link,
-                     divide, grid, kst_hhmm, lcd_placeholder, line, link, prom, regex_map, row, series, series_matrix, stack, steps,
-                     strip, table, text_labels, tile, timeline, timeseries, value_map)
+                     divide, grid, kst_hhmm, lcd_placeholder, line, link, prom, regex_map, ref_line, row, series, series_matrix, stack, stat,
+                     steps, strip, table, text_labels, tile, timeline, timeseries, value_map)
 
 UID = "tetra-platform"
 ABOUT = "플랫폼이 이벤트를 받을 준비가 돼 있나 — 애드온 · 모니터링 자체 · 노드 · GitOps · 자동화 · DB. 이벤트와 무관하게 하루 단위로 본다"
@@ -399,8 +400,33 @@ def rds_web():
                          "5xx 없음", ["5xx"], "vector(1)", bucket=300),
                      count=True, overrides=[series("5xx", RED), series("정상 대상", GREEN, span=True), series("5xx 없음", GRAY, fill=0)])
     # no_value 를 숫자로 두지 않는다 — 시계열은 그 값을 빈 칸(NULL)에 채워, 아직 안 들어온 마지막 칸의 정상 대상이 0 으로 그려진다
-    return row("⑦ RDS · Portal · Console", [
-        line(9, stack(12, (7, graph), (2, rds_strip)), web)], collapsed=True)
+    return row("⑦ RDS · 발급 ALB LCU · Portal · Console", [
+        line(9, stack(12, (7, graph), (2, rds_strip)), web), line(6, *lcu())], collapsed=True)
+
+
+# ---------- 발급 ALB LCU 예약 (2026-11-04) — 분당 ReservedLCUs × 60 = 예약 LCU, PeakLCUs 는 분 값 그대로 LCU ----------
+# ReservedLCUs 는 예약이 있을 때만 점이 있고(예약이 걸친 15분 묶음 안 빈 분은 0) 15분 묶음으로 9~25분 늦게 들어온다. PeakLCUs 는 예약 중
+# 37~60% 분만 들어온다(빠진 분은 0 이 아니라 점 없음). LoadBalancer 를 정확히 줘야 지표 1개(안 주면 ALB 3개 — 요금 3배)
+RESERVED_LCU = (f"SEARCH('{{AWS/ApplicationELB,LoadBalancer}} MetricName=\"ReservedLCUs\" LoadBalancer=\"{ISSUANCE_ALB}\"', "
+                "'Maximum', 60) * 60")
+
+
+def lcu():
+    lb = {"LoadBalancer": ISSUANCE_ALB}
+    none = {"type": "special", "options": {"match": "null+nan", "result": {"text": "예약 없음", "color": EMPTY_TEXT, "index": 0}}}
+    zero = {"type": "value", "options": {"0": {"text": "예약 없음", "color": EMPTY_TEXT, "index": 1}}}
+    now = stat("예약 LCU · 발급 ALB", "발급 ALB(tetra-dev-issuance-alb, 모든 이벤트 공용)에 지금 걸린 LCU 예약 = 마지막 ReservedLCUs(분당 값) × 60. "
+               "예약이 없으면(점 없음 · 0) '예약 없음'. 예약을 바꾸면 provisioned 다음 정각 분부터 바뀌지만, 이 지표는 15분 묶음으로 9~25분 늦게 "
+               "들어와 그동안은 앞 값이다(지난 2시간 안 마지막 값). 예약 상태(pending · provisioned)는 CloudWatch 에 없어 AWS 콘솔 · "
+               "describe-capacity-reservation 으로 본다", 6, [cw_expr(RESERVED_LCU, "예약 LCU", period="60")],
+               unit="none", calc="lastNotNull", no_value="예약 없음", mappings=[none, zero], time_from="2h")
+    graph = timeseries("발급 ALB LCU · 예약 vs Peak", "예약 LCU(ReservedLCUs × 60, 점선 계단)와 PeakLCUs(그 분에 쓴 최대 LCU, 분 값 그대로 — 5분 "
+                       "이상 간격이면 Maximum). Peak 가 예약에 닿으면 그 위는 예약 없이 늘려야 해서 늦을 수 있다. 예약은 15분 묶음으로 9~25분 늦어 "
+                       "오른쪽 끝이 비어 보일 수 있고, Peak 는 예약 중 분의 절반쯤만 들어와 점이 끊긴다. CloudWatch 서울 1분", 18, [
+                           cw_expr(RESERVED_LCU, "예약 LCU", period="60"),
+                           cw("AWS/ApplicationELB", "PeakLCUs", lb, "Maximum", "Peak LCU", period="60")],
+                       unit="none", minmax=(0, None), overrides=[ref_line("예약 LCU", ORANGE), series("Peak LCU", BLUE, fill=20)])
+    return [graph, now]
 
 
 def build():

@@ -4497,7 +4497,7 @@
     },
     {
       "type": "row",
-      "title": "⑦ RDS · Portal · Console",
+      "title": "⑦ RDS · 발급 ALB LCU · Portal · Console",
       "id": 33,
       "collapsed": true,
       "gridPos": {
@@ -5011,6 +5011,253 @@
               "sort": "desc"
             }
           }
+        },
+        {
+          "type": "timeseries",
+          "id": 37,
+          "title": "발급 ALB LCU · 예약 vs Peak",
+          "description": "예약 LCU(ReservedLCUs × 60, 점선 계단)와 PeakLCUs(그 분에 쓴 최대 LCU, 분 값 그대로 — 5분 이상 간격이면 Maximum). Peak 가 예약에 닿으면 그 위는 예약 없이 늘려야 해서 늦을 수 있다. 예약은 15분 묶음으로 9~25분 늦어 오른쪽 끝이 비어 보일 수 있고, Peak 는 예약 중 분의 절반쯤만 들어와 점이 끊긴다. CloudWatch 서울 1분",
+          "gridPos": {
+            "h": 6,
+            "w": 18,
+            "x": 0,
+            "y": 61
+          },
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "cloudwatch-seoul"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "cloudwatch",
+                "uid": "cloudwatch-seoul"
+              },
+              "queryMode": "Metrics",
+              "region": "default",
+              "id": "",
+              "namespace": "",
+              "period": "60",
+              "matchExact": true,
+              "expression": "SEARCH('{AWS/ApplicationELB,LoadBalancer} MetricName=\"ReservedLCUs\" LoadBalancer=\"app/tetra-dev-issuance-alb/4533c28a8dac4993\"', 'Maximum', 60) * 60",
+              "label": "예약 LCU",
+              "metricQueryType": 0,
+              "metricEditorMode": 1,
+              "sqlExpression": "",
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "cloudwatch",
+                "uid": "cloudwatch-seoul"
+              },
+              "queryMode": "Metrics",
+              "region": "default",
+              "id": "",
+              "namespace": "AWS/ApplicationELB",
+              "metricName": "PeakLCUs",
+              "dimensions": {
+                "LoadBalancer": "app/tetra-dev-issuance-alb/4533c28a8dac4993"
+              },
+              "statistic": "Maximum",
+              "period": "60",
+              "matchExact": true,
+              "expression": "",
+              "label": "Peak LCU",
+              "metricQueryType": 0,
+              "metricEditorMode": 0,
+              "sqlExpression": "",
+              "refId": "B"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "min": 0,
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "lineInterpolation": "linear",
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "mode": "none",
+                  "group": "A"
+                },
+                "thresholdsStyle": {
+                  "mode": "off"
+                },
+                "axisSoftMin": 0
+              }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "예약 LCU"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "orange"
+                    }
+                  },
+                  {
+                    "id": "custom.lineStyle",
+                    "value": {
+                      "fill": "dash",
+                      "dash": [
+                        10,
+                        10
+                      ]
+                    }
+                  },
+                  {
+                    "id": "custom.fillOpacity",
+                    "value": 0
+                  },
+                  {
+                    "id": "custom.stacking",
+                    "value": {
+                      "mode": "none",
+                      "group": "A"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Peak LCU"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "blue"
+                    }
+                  },
+                  {
+                    "id": "custom.fillOpacity",
+                    "value": 20
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "legend": {
+              "showLegend": true,
+              "displayMode": "list",
+              "placement": "bottom",
+              "calcs": []
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "type": "stat",
+          "id": 38,
+          "title": "예약 LCU · 발급 ALB",
+          "description": "발급 ALB(tetra-dev-issuance-alb, 모든 이벤트 공용)에 지금 걸린 LCU 예약 = 마지막 ReservedLCUs(분당 값) × 60. 예약이 없으면(점 없음 · 0) '예약 없음'. 예약을 바꾸면 provisioned 다음 정각 분부터 바뀌지만, 이 지표는 15분 묶음으로 9~25분 늦게 들어와 그동안은 앞 값이다(지난 2시간 안 마지막 값). 예약 상태(pending · provisioned)는 CloudWatch 에 없어 AWS 콘솔 · describe-capacity-reservation 으로 본다",
+          "gridPos": {
+            "h": 6,
+            "w": 6,
+            "x": 18,
+            "y": 61
+          },
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "cloudwatch-seoul"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "cloudwatch",
+                "uid": "cloudwatch-seoul"
+              },
+              "queryMode": "Metrics",
+              "region": "default",
+              "id": "",
+              "namespace": "",
+              "period": "60",
+              "matchExact": true,
+              "expression": "SEARCH('{AWS/ApplicationELB,LoadBalancer} MetricName=\"ReservedLCUs\" LoadBalancer=\"app/tetra-dev-issuance-alb/4533c28a8dac4993\"', 'Maximum', 60) * 60",
+              "label": "예약 LCU",
+              "metricQueryType": 0,
+              "metricEditorMode": 1,
+              "sqlExpression": "",
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "decimals": 0,
+              "noValue": "예약 없음",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "text",
+                    "value": null
+                  }
+                ]
+              },
+              "mappings": [
+                {
+                  "type": "special",
+                  "options": {
+                    "match": "null+nan",
+                    "result": {
+                      "text": "예약 없음",
+                      "color": "#bcccdd",
+                      "index": 0
+                    }
+                  }
+                },
+                {
+                  "type": "value",
+                  "options": {
+                    "0": {
+                      "text": "예약 없음",
+                      "color": "#bcccdd",
+                      "index": 1
+                    }
+                  }
+                }
+              ]
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "values": false,
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": ""
+            },
+            "orientation": "auto",
+            "textMode": "value_and_name",
+            "colorMode": "value",
+            "graphMode": "none",
+            "justifyMode": "auto",
+            "wideLayout": true,
+            "showPercentChange": false
+          },
+          "timeFrom": "2h",
+          "hideTimeOverride": true
         }
       ]
     }

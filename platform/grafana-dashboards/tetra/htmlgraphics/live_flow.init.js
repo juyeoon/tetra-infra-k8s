@@ -1,7 +1,7 @@
 // Tetra / 이벤트 인프라 · 트래픽 라이브 — onInit: 그림 뼈대(SVG)를 패널 크기에 맞춰 만들고 입자 움직임을 돌린다. 값 · Pod · 흐름은 onRender
 // 패널 데이터만 쓴다 — 외부 스크립트 · 네트워크 · 글자 실행 없음(build.py 금지어 검사). 글자는 textContent, 속성은 숫자 · 고정 글자만
-// 크기: viewBox 폭 1600 · 높이 = 패널 비율(onInitOnResize — 패널 크기가 바뀌면 다시 그린다). 좌우 여백 3%, 앞쪽 상자는 좁게 —
-// 대상 그룹 → Pod(퍼지는 선) · Pod → Redis · RDS(모이는 선) 구간이 각각 그림 폭의 15% 이상
+// 크기: viewBox 폭 1600 · 높이 = 패널 비율(onInitOnResize — 패널 크기가 바뀌면 다시 그린다). 좌우 여백 3%. 패널은 폭 14칸(1920 화면 약 1,090px)이라
+// 글자는 아래 0.75 하한 덕에 1920 전체 폭 때의 약 77% — 앞쪽 상자를 넓히고 대상 그룹 → Pod 선(10%) · Pod → Redis · RDS 선(14%)을 줄였다(2026-11-04)
 const svg = htmlNode.querySelector('svg');
 const NS = svg.namespaceURI;
 if (htmlNode.lf && htmlNode.lf.raf) cancelAnimationFrame(htmlNode.lf.raf);
@@ -32,7 +32,7 @@ function text(parent, x, y, cls, anchor) {
 }
 
 // 가로 배치(좌우 여백 3%) — 사용자 · [CloudFront · api-gate] · 대상 그룹 · (선 246) · Pod · (선 248) · [Redis · RDS]
-const X = { user: [48, 110], cf: [186, 126], gate: [320, 126], tg: [496, 120], pods: [862, 240], end: [1350, 202] };
+const X = { user: [40, 112], cf: [170, 172], gate: [350, 172], tg: [556, 160], pods: [880, 240], end: [1340, 220] };
 const top = u(70); // 머리 줄(시각 · 큰 값 두 줄) 아래
 const bottom = H - u(30); // 범례 위
 const yc = (top + bottom) / 2;
@@ -69,24 +69,25 @@ const t = {
 // 공용 구간 묶음(점선) · 상자
 const gTop = yc - boxH / 2 - u(30);
 const gBottom = yc + boxH / 2 + u(18);
-el('rect', { x: 176, y: gTop.toFixed(1), width: 282, height: (gBottom - gTop).toFixed(1), rx: 10, class: 'lf-group' }, layer('nodes'));
-text(layer('nodes'), 317, (gTop + u(20)).toFixed(1), 'lf-caption', 'middle').textContent = '공용 구간';
+el('rect', { x: 160, y: gTop.toFixed(1), width: 372, height: (gBottom - gTop).toFixed(1), rx: 10, class: 'lf-group' }, layer('nodes'));
+text(layer('nodes'), 346, (gTop + u(20)).toFixed(1), 'lf-caption', 'middle').textContent = '공용 구간';
 const by = yc - boxH / 2;
 const nodes = {
   user: box('user', by, 'lf-front', '사용자 · 접속 중'),
-  cf: box('cf', by, 'lf-front lf-shared', 'CloudFront (공용)'),
-  gate: box('gate', by, 'lf-front lf-shared', 'api-gate (공용)'),
-  tg: box('tg', by, 'lf-front', '대상 그룹'),
+  cf: box('cf', by, 'lf-front lf-shared', 'CloudFront (공용 · 1분)'),
+  gate: box('gate', by, 'lf-front lf-shared', 'api-gate (공용 · 1분)'),
+  tg: box('tg', by, 'lf-front', '대상 그룹 (Pod 합)'),
   redis: box('end', yc - boxH - u(16), 'lf-redis', 'Redis'),
   rds: box('end', yc + u(16), 'lf-rds', 'RDS (공용)'),
 };
-const err = text(layer('nodes'), X.tg[0] + X.tg[1] / 2, (by + boxH + u(26)).toFixed(1), 'lf-note', 'middle');
+const err = text(layer('nodes'), X.tg[0] + X.tg[1] / 2, (by + boxH + u(26)).toFixed(1), 'lf-note', 'middle'); // '1초 · 5xx 0.0%'
+const rdsNote = text(layer('nodes'), X.end[0] + X.end[1] / 2, (yc + u(16) + boxH + u(22)).toFixed(1), 'lf-note', 'middle'); // 이 이벤트 연결
 el('path', { d: 'M' + (X.user[0] + X.user[1]) + ',' + yc.toFixed(1) + ' L' + X.tg[0] + ',' + yc.toFixed(1), class: 'lf-link' }, layer('links'));
 text(layer('nodes'), 48, (H - u(10)).toFixed(1), 'lf-legend').textContent =
-  '파란 점 = 요청(많을수록 촘촘) · 빨간 점 = Redis 명령 · 보라 점선 = RDS · 점선 상자 = 공용 구간 · Pod 테두리: 초록 정상 · 노랑 바쁨(CPU ≥ 80%) · 점선 기동 중';
+  '파란 점 = 요청 · 빨간 점 = Redis 명령 · 보라 점 = DB 커넥션 대여(발급 INSERT) · 점선 상자 = 공용 · Pod 테두리: 초록 정상 · 노랑 CPU ≥ 80% · 점선 기동 중';
 
 htmlNode.lf = {
-  t: t, nodes: nodes, err: err, el: el, text: text, fit: fit, layer: layer, flows: [], live: false, raf: 0, clockAt: 0, u: u, svg: svg,
+  t: t, nodes: nodes, err: err, rdsNote: rdsNote, el: el, text: text, fit: fit, layer: layer, flows: [], live: false, raf: 0, clockAt: 0, u: u, svg: svg,
   W: W, H: H, headFs: u(sizes.head),
   X: X, yc: yc, top: top, bottom: bottom, redisY: yc - boxH / 2 - u(16), rdsY: yc + boxH / 2 + u(16),
   root: htmlNode.querySelector('.lf'), empty: htmlNode.querySelector('.lf-empty span'),

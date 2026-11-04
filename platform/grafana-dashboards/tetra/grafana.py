@@ -757,37 +757,40 @@ def tile(title, desc, w, target, value="Value", sub="", sub_field=None, threshol
 
 
 # ---------- 계층 상태 칸 (Canvas) — 왼쪽 색 띠 · 칸 이름 · 상태 · 부제 한 줄 ----------
-LEVELS = ((0, "정상", GREEN), (1, "진행 중", BLUE), (2, "주의", YELLOW), (3, "위험", RED))  # 클수록 나쁘다 — 가장 나쁜 값 = max
+LEVELS = ((0, "정상", GREEN), (0.5, "기동 중", BLUE), (1, "진행 중", BLUE), (2, "주의", YELLOW), (3, "위험", RED))  # 클수록 나쁘다 — 가장 나쁜 값 = max
+# 기동 중 = 판정에서 뺀 기동 중 Pod 가 있다(event_common.starting) — 파랑은 지금 시점만, 주의 · 위험은 최근 창의 최악
 
 
-def worst(warn=(), danger=(), progress=()):
-    """조건들 → 가장 나쁜 단계(LEVELS: 0 정상 · 1 진행 중 · 2 주의 · 3 위험), 라벨 없는 값 하나(PromQL)
+def worst(warn=(), danger=(), progress=(), starting=()):
+    """조건들 → 가장 나쁜 단계(LEVELS: 0 정상 · 0.5 기동 중 · 1 진행 중 · 2 주의 · 3 위험), 라벨 없는 값 하나(PromQL)
     조건 = 비교로 걸러 값이 남으면 참인 식('max_over_time(x[…]) >= 0.02' 등) — 비거나 지표가 없으면 거짓"""
     parts = ["vector(0)"]
-    for level, conds in ((1, progress), (2, warn), (3, danger)):
+    for level, conds in ((0.5, starting), (1, progress), (2, warn), (3, danger)):
         for c in conds:  # 조건마다 라벨 c 를 달리해야 or 가 앞 조각을 지우지 않는다
             parts.append(f'(label_replace(vector({level}), "c", "{len(parts)}", "", "") and on() ({c}))')
     return f"max({' or '.join(parts)})"
 
 
-STATUS_TEXT = (12, 22, 11)  # 계층 상태 칸 글자 — 칸 이름 · 상태 · 부제 px
+STATUS_TEXT = (10, 17, 9)  # 계층 상태 칸 글자 — 칸 이름 · 상태 · 부제 px. 높이 2(68px)에 맞춰 75%(12 · 22 · 11 → 9 · 16.5 · 8.25), 하한 9px
+STATUS_TOP = (5, 18, 45)  # 칸 이름 · 상태 · 부제 위치(위에서 px) — 높이 2 칸 안
 
 
 def status_tile(title, desc, w, targets, value="Value", sub="sub", transformations=None):
-    """계층 상태 칸 (Canvas, 높이 3) — 왼쪽 색 띠(단계 색) · 칸 이름(고정 글자) · 상태(값 필드 value 의 단계 → LEVELS 글자) · 부제 한 줄
+    """계층 상태 칸 (Canvas, 높이 2) — 왼쪽 색 띠(단계 색) · 칸 이름(고정 글자) · 상태(값 필드 value 의 단계 → LEVELS 글자) · 부제 한 줄
     (글자 필드 sub). 단계는 worst(PromQL) 또는 SQL 식. 값이 없으면(이벤트 밖) 띠 회색 · 상태 '–'. 칸 바탕은 패널 바탕색(EMPTY_BG)
     제목 없는 투명 패널 — 설명은 마우스를 올리면 (i)"""
     name_px, state_px, sub_px = STATUS_TEXT
     band = {"type": "rectangle", "name": "띠", "config": {"text": {"mode": "fixed", "fixed": ""}, "color": {"fixed": TRANSPARENT},
                                                          "size": 12, "align": "center", "valign": "middle"},
             "constraint": {"horizontal": "left", "vertical": "topbottom"},
-            "placement": {"left": 0, "width": 5, "top": 0, "bottom": 0, "rotation": 0},
+            "placement": {"left": 0, "width": 4, "top": 0, "bottom": 0, "rotation": 0},
             "background": {"color": {"field": value, "fixed": GRAY}}, "border": {"color": {"fixed": TRANSPARENT}}}
-    texts = [_canvas_text("칸 이름", 7, 18, name_px, {"mode": "fixed", "fixed": title}, EMPTY_TEXT),
-             _canvas_text("상태", 25, 34, state_px, {"mode": "field", "field": value, "fixed": TILE_EMPTY}, "#ffffff"),
-             _canvas_text("부제", 62, 34, sub_px, {"mode": "field", "field": sub, "fixed": ""}, EMPTY_TEXT, valign="top")]
+    name_top, state_top, sub_top = STATUS_TOP
+    texts = [_canvas_text("칸 이름", name_top, 14, name_px, {"mode": "fixed", "fixed": title}, EMPTY_TEXT),
+             _canvas_text("상태", state_top, 24, state_px, {"mode": "field", "field": value, "fixed": TILE_EMPTY}, "#ffffff"),
+             _canvas_text("부제", sub_top, 20, sub_px, {"mode": "field", "field": sub, "fixed": ""}, EMPTY_TEXT, valign="top")]
     for t in texts:
-        t["placement"]["left"] = 14  # 띠 오른쪽
+        t["placement"]["left"] = 11  # 띠 오른쪽
     root = {"type": "frame", "name": "칸", "elements": [band] + texts, "background": {"color": {"fixed": EMPTY_BG}},
             "border": {"color": {"fixed": TRANSPARENT}, "radius": 4}}
     mappings = value_map(*LEVELS) + [{"type": "special", "options": {"match": "null+nan",

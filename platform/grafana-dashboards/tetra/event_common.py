@@ -181,15 +181,88 @@ KEDA_ERRORS = 'keda_scaler_detail_errors_total{exported_namespace="tenant-$tenan
 APP_POOL_REQ_WARN, APP_POOL_REQ_DANGER = 0.7, 0.85  # app 풀 CPU Requests ÷ 할당 가능 — F2 자원 한계 주의 · 위험(F3 판정은 주의)
 APP_POOL_REQ_STEPS = steps(GREEN, (APP_POOL_REQ_WARN, YELLOW), (APP_POOL_REQ_DANGER, RED))
 NODE_SLOW = 180  # 초 — app 노드가 생긴 지 이만큼 지나도 Ready 가 아니면 늦다(Ready 까지 보통 21~46초, 이벤트 13 · 14)
-TICKET = 'uri=~".*/ticket"'  # 번호표
+TICKET_URI = 'uri=~".*/ticket"'  # 번호표 API (TICKET = 번호표 끝 게이지와 다른 이름)
+TICKET_P95 = quantile(0.95, f"{EV},{TICKET_URI}", "1m")  # 번호표 p95 — 발급 p95 와 같은 식 · 같은 기준(앱 Pod 판정, 2026-11-04)
 
 
 def ticket_fail_ratio(window="1m"):
     """번호표 실패 = /ticket 5xx ÷ /ticket 요청. 409(시작 전 · 종료 · 이미 발급) · 401 · 403(세션 · 토큰)은 앱이 정한 정상 거절이라 넣지 않는다"""
-    req = f"http_server_requests_seconds_count{{{EV},{TICKET}}}"
+    req = f"http_server_requests_seconds_count{{{EV},{TICKET_URI}}}"
     total = f"sum(rate({req}[{window}]))"
-    err = f'sum(rate(http_server_requests_seconds_count{{{EV},{TICKET},status=~"5.."}}[{window}]))'
+    err = f'sum(rate(http_server_requests_seconds_count{{{EV},{TICKET_URI},status=~"5.."}}[{window}]))'
     return f"(({err}) or on() 0 * {total}) / {total}"
+
+
+# ---------- 기동 중 api Pod (F2 · F3 판정에서 뺀다, 2026-11-04) ----------
+# 기동 중 = 생성 STARTUP_LIMIT 초 안이고 그동안 Ready 였던 적이 없다 — 사전 확장 · KEDA 확장 모두. 그만큼 지나도 Ready 가 아니면 원래 기준.
+# rate · increase 1분 창을 쓰는 판정(CPU 스로틀 · Readiness 실패)은 처음 Ready 뒤 RATE_GRACE 초까지 더 뺀다 — 창에 기동분이 남아서
+# (이벤트 20: nt4qp Ready 13:07:43 뒤 13:08:07 점에 스로틀 59%). Ready 는 kube-state-metrics(30초 수집)라 판정이 최대 30초 늦다
+STARTUP_LIMIT = 180  # 초
+RATE_GRACE = 60  # 초
+
+
+def starting(grace=0):
+    """기동 중 api Pod(라벨 namespace · pod) — 'X unless on(pod) starting()' 으로 뺀다, count(starting()) = 기동 중 Pod 수
+    grace = 처음 Ready 뒤에도 Ready 가 grace 초 내내 이어지기 전이면 기동 중(생성 STARTUP_LIMIT + grace 초 안)"""
+    age = f"(time() - kube_pod_created{{{NS}}})"
+    ready = f'kube_pod_status_ready{{{NS},condition="true"}}'
+    e = f"(({age} < {STARTUP_LIMIT}) unless on(namespace,pod) (max_over_time({ready}[{STARTUP_LIMIT}s]) == 1))"
+    if grace:
+        e = (f"({e} or on(namespace,pod) (({age} < {STARTUP_LIMIT + grace}) unless on(namespace,pod) "
+             f"(min_over_time({ready}[{grace}s]) == 1)))")
+    return f"({e} * on(namespace,pod) group_left() {pods('api')})"
+
+
+STARTING = starting()
+STARTING_RATE = starting(RATE_GRACE)
+
+# ---------- 앱 포화 (A1 · A3) — 점 = 15초(앱 수집 간격). 순간 포화 = 주의, 30초 넘게(점 SAT_POINTS 개 연속) = 위험 ----------
+SAT_POINTS = 3  # 15초 점 3개 연속 = 30초 — 1초 수집이어도 점은 15초(서브쿼리)라 뜻이 같다
+POD_THROTTLE = (f'sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{{{NS},{API_POD},container="api"}}[1m])) '
+                f'/ sum by (pod) (rate(container_cpu_cfs_periods_total{{{NS},{API_POD},container="api"}}[1m]))')
+THROTTLE_RUN = f"max(({POD_THROTTLE}) unless on(pod) {STARTING_RATE})"  # 기동 뺀 가장 높은 Pod 스로틀
+TOMCAT_MAX = f"tomcat_threads_config_max_threads{{{JOB}}}"
+TOMCAT_CUR = f"tomcat_threads_current_threads{{{JOB}}}"
+TOMCAT_BUSY = f"tomcat_threads_busy_threads{{{JOB}}}"
+# 스레드 풀이 최대에 '닿은 순간'(이번 점에 최대, 15초 전엔 아님)인 Pod 수 — 풀은 몰림이 수집 사이여도 남아 15초 점이 놓치지 않는다.
+# 다만 몰림 2~3초 뒤에도 2분 45초 최대에 머문다(이벤트 20) — 그래서 지속 시간은 풀이 아니라 바쁜 스레드로 잰다
+POOL_HIT = (f"count((({TOMCAT_CUR} >= on(pod) {TOMCAT_MAX}) unless on(pod) ({TOMCAT_CUR} offset 15s >= on(pod) {TOMCAT_MAX} offset 15s)) "
+            f"unless on(pod) {STARTING})")
+POOL_FULL = f"count(({TOMCAT_CUR} >= on(pod) {TOMCAT_MAX}) unless on(pod) {STARTING})"  # 지금 풀이 최대인 Pod 수(F3 지금 값)
+BUSY_FULL = f"max(({TOMCAT_BUSY} >= bool on(pod) {TOMCAT_MAX}) unless on(pod) {STARTING})"  # 1 = 바쁜 스레드가 최대인 Pod 가 있다
+SAT_NOW = f"(({THROTTLE_RUN} >= {THROTTLE_DANGER}) or on() ({POOL_HIT} > 0) or on() ({BUSY_FULL} == 1))"  # 순간 포화 점
+
+
+def lasting_points(flag, points=SAT_POINTS):
+    """flag(1/0 값 하나)가 15초 점 points 개 연속 1 — 그 마지막 점에서 참"""
+    w = f"[{15 * points}s:15s]"
+    return f"((min_over_time(({flag}){w}) == 1) and on() (count_over_time(({flag}){w}) >= {points}))"
+
+
+SAT_LONG_THROTTLE = lasting_points(f"{THROTTLE_RUN} >= bool {THROTTLE_DANGER}")
+SAT_LONG_TOMCAT = lasting_points(BUSY_FULL)
+P95_EITHER = (f'max(label_replace({CLAIM_P95}, "q", "claim", "", "") or label_replace({TICKET_P95}, "q", "ticket", "", ""))')
+# 발급 · 번호표 p95 중 높은 쪽(A2) — 둘 다 라벨이 없어 'A or B' 면 B 가 지워진다, 라벨을 달리해 둘 다 남긴다
+IMPACT = f"(({P95_EITHER} >= {P95_WARN}) or on() (({error_ratio()}) >= {ERR_WARN}))"  # 포화와 같이 있으면 위험 — 주의 기준
+SAT_IMPACT = f"((max_over_time((max(({SAT_NOW}) * 0 + 1))[1m:15s]) == 1) and on() {IMPACT})"  # 1분 안 순간 포화 + 지금 영향
+
+# ---------- 요청량 — 그 Pod 의 마지막 수집 간격 평균(1초 수집이면 초당, 15초 수집이면 15초 평균) ----------
+# irate = 마지막 두 샘플 차 ÷ 실제 간격. or 뒤 = 지금 처음 생긴 시리즈(샘플 하나라 irate 가 없다 — 번호표 몰림 첫 수집)의 첫 값 ÷ 그 Pod 의
+# 수집 간격(process_uptime_seconds 차). rate 1분은 이 첫 값을 버려 이벤트 20 번호표 1만 건이 0.3 req/s 로 보였다(번호표_순간RPS_조사_1104)
+SCRAPE_GAP = f"max(idelta(process_uptime_seconds{{{EV}}}[1m]))"  # 앱 수집 간격(초) — 1 이면 '1초', 15 면 '15초 평균'
+
+
+def req_now(by="pod", sel=""):
+    """Pod · uri 별 초당 요청(위 설명). sel = 덧붙일 라벨 조건(uri=~"$api")"""
+    c = f'http_server_requests_seconds_count{{{EV},uri!~"{EXCL}"{"," + sel if sel else ""}}}'
+    return (f"sum by ({by}) (irate({c}[1m]) or ({c} unless {c} offset 1m) / on(pod) group_left() "
+            f"idelta(process_uptime_seconds{{{EV}}}[1m]))")
+
+
+def req_peak(by="", sel=""):
+    """패널 점 간격($__interval) 안 1초마다의 최대 — 창 = 간격이라 1초 점이 빠짐없이 어느 한 점에 든다. by 없으면 이벤트 합"""
+    x = req_now(by or "pod", sel)
+    return f"max_over_time(({x if by else f'sum({x})'})[$__interval:1s])"
 
 
 AT_MAX = f"({API_READY} >= bool {HPA_MAX})"  # 1 = Ready Pod 가 KEDA 최대에 닿음, 0 = 아래(둘 다 있을 때만)
@@ -221,15 +294,19 @@ def redis_errors(window):
             f'(sum(rate(redis_errors_total{{{EV},err=~"OOM.*"}}[{window}])) or on() 0 * {REDIS_UP})')
 
 
+STARTUP_WARN = 90  # 초 — 확장 Pod 기동(생성 → Ready) 주의(F2 확장 칸 · 기동 시간 분포 색, 테스트 15 뒤 다시 본다)
+
+
 def startup_dist(title, w):
     """Pod 기동 시간 분포 (Bar chart) — 시간 범위 안 api Pod 마다 생성 → Ready(kube_pod_status_ready_time − kube_pod_created)를 구간별로
-    ~30 · 30~60초 초록 · 60~90초 노랑 · 90초~ 빨강"""
+    90초 미만 초록 · 90초~ 노랑(STARTUP_WARN — F2 확장 칸 주의와 같은 숫자, 2026-11-04 빨강 → 노랑)"""
     started = (f"((max by (pod) (last_over_time(kube_pod_status_ready_time{{{NS}}}[$__range])) - max by (pod) "
                f"(last_over_time(kube_pod_created{{{NS}}}[$__range]))) and on(pod) last_over_time({pods('api')}[$__range]))")
     buckets = [("~30초", f"{started} < 30", GREEN), ("30~60초", f"({started} >= 30) < 60", GREEN),
-               ("60~90초", f"({started} >= 60) < 90", YELLOW), ("90초~", f"{started} >= 90", RED)]
+               ("60~90초", f"({started} >= 60) < {STARTUP_WARN}", GREEN), ("90초~", f"{started} >= {STARTUP_WARN}", YELLOW)]
     return bar_buckets(title, "시간 범위 안 api Pod 마다 생성 → Ready 까지 걸린 시간(kube_pod_status_ready_time − "
-                       "kube_pod_created)을 구간별로 센다", w,
+                       f"kube_pod_created)을 구간별로 센다. 색 = {STARTUP_WARN}초 이상 노랑(이벤트 인프라 확장 칸 주의와 같은 숫자 — 칸은 준비 때 먼저 뜬 "
+                       "Pod 를 빼고 확장 Pod 만 판정하므로, 준비 Pod 가 느리면 칸은 정상이어도 여기는 노랑)", w,
                        [prom(f"count({e}) or on() {present(over_range=True)}", n, instant=True) for n, e, _ in buckets],
                        {n: c for n, _, c in buckets}, empty=EMPTY)
 
@@ -322,7 +399,7 @@ KEDA_MAX = ('max by (event_id) (label_replace(max_over_time(kube_horizontalpodau
             '"keda-hpa-issuance-([0-9]+)"))')
 POD_RATIO = f"({READY_MAX} / {KEDA_MAX} + {KEDA_MAX} * 1e-9)"  # Ready ÷ KEDA 최대 — 1e-9 × 최대로 6/12 와 2/4 를 가른다(글자 매핑 열쇠)
 RPS_MAX = (f'max by (event_id) (max_over_time((sum by (event_id) (rate(http_server_requests_seconds_count{{uri!~"{EXCL}"}}[1m])))'
-           '[28d:15s] offset -14d))')  # ① 요청량 칸과 같은 식(rate 1m, 15초 간격)의 14일 최대 — 1분 간격이면 1분 안 급증을 놓친다(12: 6.5 vs 28.9)
+           '[28d:15s] offset -14d))')  # 1분 평균(rate 1m, 15초 간격)의 14일 최대 — 1분 간격이면 1분 안 급증을 놓친다(12: 6.5 vs 28.9). 새 식(req_now)은 28일 × 1초라 무겁다
 # 발급 p95 최대 열은 뺐다 — Console 식(새 버킷 포함) 14일 × 1분이 1.8초(표 전체 1초 안을 넘는다). rate 식은 0.5초지만 첫 요청을
 # 놓쳐(이벤트 13: 없음) ① 발급 p95 칸과 달라진다
 
@@ -357,14 +434,15 @@ def event_list(uid, w):
            "&from=${__data.fields.from_ms}&to=${__data.fields.to_ms}")
     return table("이벤트 목록", "보존 기간(14일) 안 이벤트(모든 테넌트, 최근이 위). 데이터 구간 = "
                  "이벤트 시작 · 종료가 아니라 앱 지표가 있는 구간(api 앱이 처음 뜬 시각 – 마지막으로 수집된 시각 · 길이). 상태 = "
-                 f"마지막 데이터가 {LIVE[:-1]}분 안이면 진행 중. 최대 요청량 = ① 요청량 칸과 같은 식의 14일 최대(req/s), Ready Pod = "
+                 f"마지막 데이터가 {LIVE[:-1]}분 안이면 진행 중. 최대 요청량 = 1분 평균(rate 1m, 15초 간격)의 14일 최대(req/s) — ① 요청량 칸 · "
+                 "트래픽 라이브는 수집 간격 평균(15초 수집이면 15초 평균)이라 몰림이 더 크게 보인다, Ready Pod = "
                  "최대 Ready / KEDA 최대 Pod(닿으면 주황). 지금 고른 이벤트 줄은 배경색. 이벤트 번호를 누르면 그 이벤트 구간(앞뒤 5분)과 테넌트 · "
                  "이벤트 변수로 다시 연다", w,
                  [prom(text, instant=True, table=True), prom(picked, instant=True, table=True),
                   prom(RPS_MAX, instant=True, table=True), prom(POD_RATIO, instant=True, table=True),
                   prom(pods, instant=True, table=True)],
-                 rename={"ev": "이벤트", "state": "상태", "span": "데이터 구간", "Value #C": "최대 요청량", "Value #D": "Ready Pod"},
-                 order=["이벤트", "상태", "데이터 구간", "최대 요청량", "Ready Pod"], exclude=("Value #A", "wd"),
+                 rename={"ev": "이벤트", "state": "상태", "span": "데이터 구간", "Value #C": "최대 요청량 (1분 평균)", "Value #D": "Ready Pod"},
+                 order=["이벤트", "상태", "데이터 구간", "최대 요청량 (1분 평균)", "Ready Pod"], exclude=("Value #A", "wd"),
                  cell_height="md", align="left",  # no_value 는 빈 칸마다 찍혀 두지 않는다(빈 칸은 '–')
                  before=[text_map("Value #D", "E", "Value #E", "t"),
                          {"id": "joinByField", "options": {"byField": "event_id", "mode": "outerTabular"}},
@@ -374,5 +452,5 @@ def event_list(uid, w):
                          {"id": "sortBy", "options": {"fields": {}, "sort": [{"field": "from_ms", "desc": True}]}}],
                  overrides=[hidden_column(n) for n in ("tenant_id", "event_id", "from_ms", "to_ms")] + [
                      row_highlight("Value #B", PICKED), markdown_cell("이벤트"), column_link("이벤트", "이 이벤트 구간으로", url),
-                     pill_cell("상태", {"진행 중": BLUE, "끝남": GRAY}), number_cell("최대 요청량", unit="reqps"),
+                     pill_cell("상태", {"진행 중": BLUE, "끝남": GRAY}), number_cell("최대 요청량 (1분 평균)", unit="reqps"),
                      number_cell("Ready Pod", thresholds=steps(TEXT, (0.9999, ORANGE)), empty=None)])

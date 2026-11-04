@@ -188,7 +188,7 @@
       "type": "table",
       "id": 1,
       "title": "이벤트 목록",
-      "description": "보존 기간(14일) 안 이벤트(모든 테넌트, 최근이 위). 데이터 구간 = 이벤트 시작 · 종료가 아니라 앱 지표가 있는 구간(api 앱이 처음 뜬 시각 – 마지막으로 수집된 시각 · 길이). 상태 = 마지막 데이터가 2분 안이면 진행 중. 최대 요청량 = ① 요청량 칸과 같은 식의 14일 최대(req/s), Ready Pod = 최대 Ready / KEDA 최대 Pod(닿으면 주황). 지금 고른 이벤트 줄은 배경색. 이벤트 번호를 누르면 그 이벤트 구간(앞뒤 5분)과 테넌트 · 이벤트 변수로 다시 연다",
+      "description": "보존 기간(14일) 안 이벤트(모든 테넌트, 최근이 위). 데이터 구간 = 이벤트 시작 · 종료가 아니라 앱 지표가 있는 구간(api 앱이 처음 뜬 시각 – 마지막으로 수집된 시각 · 길이). 상태 = 마지막 데이터가 2분 안이면 진행 중. 최대 요청량 = 1분 평균(rate 1m, 15초 간격)의 14일 최대(req/s) — ① 요청량 칸 · 트래픽 라이브는 수집 간격 평균(15초 수집이면 15초 평균)이라 몰림이 더 크게 보인다, Ready Pod = 최대 Ready / KEDA 최대 Pod(닿으면 주황). 지금 고른 이벤트 줄은 배경색. 이벤트 번호를 누르면 그 이벤트 구간(앞뒤 5분)과 테넌트 · 이벤트 변수로 다시 연다",
       "gridPos": {
         "h": 8,
         "w": 24,
@@ -444,7 +444,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "최대 요청량"
+              "options": "최대 요청량 (1분 평균)"
             },
             "properties": [
               {
@@ -593,7 +593,7 @@
               "ev": "이벤트",
               "state": "상태",
               "span": "데이터 구간",
-              "Value #C": "최대 요청량",
+              "Value #C": "최대 요청량 (1분 평균)",
               "Value #D": "Ready Pod"
             },
             "indexByName": {
@@ -624,7 +624,7 @@
       "type": "stat",
       "id": 3,
       "title": "",
-      "description": "요청량 = 초당 요청(req/s, health · actuator 제외, rate 1m — Console 과 같다). 색 기준은 OPS-05 와 같은 숫자. 큰 값 = 시간 범위 안 최대(색도 최대 기준). 이름 줄 = 최대에 처음 닿은 시각(한국) · 지금 = 범위 안 마지막 값",
+      "description": "요청량 = 초당 요청(req/s, health · actuator 제외) — Pod 마다 마지막 수집 간격의 평균(1초 수집이면 초당, 15초 수집이면 15초 평균), 처음 생긴 시리즈의 첫 값도 센다(트래픽 라이브와 같은 식). Console · KEDA 는 rate 1분이라 몰림 때 더 작다. 큰 값 = 시간 범위 안 최대(색도 최대 기준). 이름 줄 = 최대에 처음 닿은 시각(한국) · 지금 = 범위 안 마지막 값",
       "gridPos": {
         "h": 4,
         "w": 3,
@@ -642,7 +642,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(label_replace(label_replace(label_replace((((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0)) * on() group_left(pk) count_values (\"pk\", ((round(max_over_time(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0)[$__range:15s] @ end())) and on() (max_over_time(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0)[$__range:15s] @ end()) >= 10)) or on() round(max_over_time(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0)[$__range:15s] @ end()), 0.01))) * on() group_left(now) count_values (\"now\", ((round(last_over_time(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0)[$__range:15s] @ end())) and on() (last_over_time(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0)[$__range:15s] @ end()) >= 10)) or on() round(last_over_time(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0)[$__range:15s] @ end()), 0.01))) * on() group_left(hh) count_values (\"hh\", (hour((2e9 - max_over_time(((round(log2(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0) > 0) * 1000) + 100000) * 1e10 + (2e9 - timestamp(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0) > 0)))[$__range:15s] @ end()) % 1e10) + 32400) or on() vector(0))) * on() group_left(mm) count_values (\"mm\", (minute((2e9 - max_over_time(((round(log2(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0) > 0) * 1000) + 100000) * 1e10 + (2e9 - timestamp(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0) > 0)))[$__range:15s] @ end()) % 1e10) + 32400) or on() vector(0))), \"hh\", \"0${1}\", \"hh\", \"([0-9])\"), \"mm\", \"0${1}\", \"mm\", \"([0-9])\"), \"now\", \"${1},${2}${3}\", \"now\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"now\", \"${1},${2}${3}\", \"now\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"name_src\", \";\", \"pk\", \"now\", \"hh\", \"mm\"), \"name\", \"요청량 · ${3}:${4} · 지\\u2060금\\u00a0${2}\", \"name_src\", \"(.*);(.*);(.*);(.*)\"), \"name\", \"요청량 · 지\\u2060금\\u00a0${1}\", \"name_src\", \"0;(.*);.*;.*\"), \"pk\", \"\", \"\", \"\"), \"now\", \"\", \"\", \"\"), \"hh\", \"\", \"\", \"\"), \"mm\", \"\", \"\", \"\"), \"name_src\", \"\", \"\", \"\") or on() label_replace(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0), \"name\", \"요청량\", \"\", \"\") or on() (label_replace(vector(NaN), \"name\", \"요청량\", \"\", \"\") unless on() count_over_time(((sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m])) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0)[$__range:15s] @ end()))",
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(label_replace(label_replace(label_replace((((max_over_time((sum(sum by (pod) (irate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]) or (http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"} unless http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"} offset 1m) / on(pod) group_left() idelta(process_uptime_seconds{event_id=\"$event\"}[1m]))))[$__interval:1s]) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0)) * on() group_left(pk) count_values (\"pk\", ((round(max_over_time(((max_over_time((sum(sum by (pod) (irate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]) or (http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"} unless http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"} offset 1m) / on(pod) group_left() idelta(process_uptime_seconds{event_id=\"$event\"}[1m]))))[$__interval:1s]) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0)[$__range:15s] @ end())) and on() (max_over_time(((max_over_time((sum(sum by (pod) (irate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]) or (http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"} unless http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"} offset 1m) / on(pod) group_left() idelta(process_uptime_seconds{event_id=\"$event\"}[1m]))))[$__interval:1s]) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0)[$__range:15s] @ end()) >= 10)) or on() round(max_over_time(((max_over_time((sum(sum by (pod) (irate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]) or (http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"} unless http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"} offset 1m) / on(pod) group_left() idelta(process_uptime_seconds{event_id=\"$event\"}[1m]))))[$__interval:1s]) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0)[$__range:15s] @ end()), 0.01))) * on() group_left(now) count_values (\"now\", ((round(last_over_time(((max_over_time((sum(sum by (pod) (irate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]) or (http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"} unless http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"} offset 1m) / on(pod) group_left() idelta(process_uptime_seconds{event_id=\"$event\"}[1m]))))[$__interval:1s]) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0)[$__range:15s] @ end())) and on() (last_over_time(((max_over_time((sum(sum by (pod) (irate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]) or (http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"} unless http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"} offset 1m) / on(pod) group_left() idelta(process_uptime_seconds{event_id=\"$event\"}[1m]))))[$__interval:1s]) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0)[$__range:15s] @ end()) >= 10)) or on() round(last_over_time(((max_over_time((sum(sum by (pod) (irate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]) or (http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"} unless http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"} offset 1m) / on(pod) group_left() idelta(process_uptime_seconds{event_id=\"$event\"}[1m]))))[$__interval:1s]) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0)[$__range:15s] @ end()), 0.01))) * on() group_left(hh) count_values (\"hh\", (hour((2e9 - max_over_time(((round(log2(((max_over_time((sum(sum by (pod) (irate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]) or (http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"} unless http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"} offset 1m) / on(pod) group_left() idelta(process_uptime_seconds{event_id=\"$event\"}[1m]))))[$__interval:1s]) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0) > 0) * 1000) + 100000) * 1e10 + (2e9 - timestamp(((max_over_time((sum(sum by (pod) (irate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]) or (http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"} unless http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"} offset 1m) / on(pod) group_left() idelta(process_uptime_seconds{event_id=\"$event\"}[1m]))))[$__interval:1s]) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0) > 0)))[$__range:15s] @ end()) % 1e10) + 32400) or on() vector(0))) * on() group_left(mm) count_values (\"mm\", (minute((2e9 - max_over_time(((round(log2(((max_over_time((sum(sum by (pod) (irate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]) or (http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"} unless http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"} offset 1m) / on(pod) group_left() idelta(process_uptime_seconds{event_id=\"$event\"}[1m]))))[$__interval:1s]) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0) > 0) * 1000) + 100000) * 1e10 + (2e9 - timestamp(((max_over_time((sum(sum by (pod) (irate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]) or (http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"} unless http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"} offset 1m) / on(pod) group_left() idelta(process_uptime_seconds{event_id=\"$event\"}[1m]))))[$__interval:1s]) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0) > 0)))[$__range:15s] @ end()) % 1e10) + 32400) or on() vector(0))), \"hh\", \"0${1}\", \"hh\", \"([0-9])\"), \"mm\", \"0${1}\", \"mm\", \"([0-9])\"), \"now\", \"${1},${2}${3}\", \"now\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"now\", \"${1},${2}${3}\", \"now\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"name_src\", \";\", \"pk\", \"now\", \"hh\", \"mm\"), \"name\", \"요청량 · ${3}:${4} · 지\\u2060금\\u00a0${2}\", \"name_src\", \"(.*);(.*);(.*);(.*)\"), \"name\", \"요청량 · 지\\u2060금\\u00a0${1}\", \"name_src\", \"0;(.*);.*;.*\"), \"pk\", \"\", \"\", \"\"), \"now\", \"\", \"\", \"\"), \"hh\", \"\", \"\", \"\"), \"mm\", \"\", \"\", \"\"), \"name_src\", \"\", \"\", \"\") or on() label_replace(((max_over_time((sum(sum by (pod) (irate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]) or (http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"} unless http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"} offset 1m) / on(pod) group_left() idelta(process_uptime_seconds{event_id=\"$event\"}[1m]))))[$__interval:1s]) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0), \"name\", \"요청량\", \"\", \"\") or on() (label_replace(vector(NaN), \"name\", \"요청량\", \"\", \"\") unless on() count_over_time(((max_over_time((sum(sum by (pod) (irate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]) or (http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"} unless http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"} offset 1m) / on(pod) group_left() idelta(process_uptime_seconds{event_id=\"$event\"}[1m]))))[$__interval:1s]) or on() 0 * max(up{job=\"issuance-$event\"})) >= 0)[$__range:15s] @ end()))",
           "legendFormat": "{{name}}",
           "instant": false,
           "range": true,
@@ -1023,7 +1023,7 @@
       "type": "stat",
       "id": 7,
       "title": "",
-      "description": "CPU 스로틀 = limit 때문에 멈춘 주기 비율, 가장 높은 Pod(1m). 50% 넘으면 빨강 — PoC R3 포화 기준. 큰 값 = 시간 범위 안 최대(색도 최대 기준). 이름 줄 = 최대에 처음 닿은 시각(한국) · 지금 = 범위 안 마지막 값",
+      "description": "CPU 스로틀 = limit 때문에 멈춘 주기 비율, 가장 높은 Pod(1m). 50% 넘으면 빨강 — PoC R3 포화 기준. 기동 중 Pod(생성 3분 안 처음 Ready 전 + Ready 뒤 1분 — JVM 시작 · 웜업이 1코어에 붙는다)는 뺀다(이벤트 인프라 · 장애 대응 판정과 같다). 기동 스로틀까지 보려면 ⑤ Pod별 CPU 스로틀. 큰 값 = 시간 범위 안 최대(색도 최대 기준). 이름 줄 = 최대에 처음 닿은 시각(한국) · 지금 = 범위 안 마지막 값",
       "gridPos": {
         "h": 4,
         "w": 3,
@@ -1041,7 +1041,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(label_replace(label_replace(label_replace((((max(sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m])) / sum by (pod) (rate(container_cpu_cfs_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m])))) >= 0)) * on() group_left(pk) count_values (\"pk\", round((max_over_time(((max(sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m])) / sum by (pod) (rate(container_cpu_cfs_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m])))) >= 0)[$__range:15s] @ end()) * 100))) * on() group_left(now) count_values (\"now\", round((last_over_time(((max(sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m])) / sum by (pod) (rate(container_cpu_cfs_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m])))) >= 0)[$__range:15s] @ end()) * 100))) * on() group_left(hh) count_values (\"hh\", (hour((2e9 - max_over_time(((round(log2(((max(sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m])) / sum by (pod) (rate(container_cpu_cfs_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m])))) >= 0) > 0) * 1000) + 100000) * 1e10 + (2e9 - timestamp(((max(sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m])) / sum by (pod) (rate(container_cpu_cfs_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m])))) >= 0) > 0)))[$__range:15s] @ end()) % 1e10) + 32400) or on() vector(0))) * on() group_left(mm) count_values (\"mm\", (minute((2e9 - max_over_time(((round(log2(((max(sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m])) / sum by (pod) (rate(container_cpu_cfs_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m])))) >= 0) > 0) * 1000) + 100000) * 1e10 + (2e9 - timestamp(((max(sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m])) / sum by (pod) (rate(container_cpu_cfs_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m])))) >= 0) > 0)))[$__range:15s] @ end()) % 1e10) + 32400) or on() vector(0))), \"hh\", \"0${1}\", \"hh\", \"([0-9])\"), \"mm\", \"0${1}\", \"mm\", \"([0-9])\"), \"now\", \"${1},${2}${3}\", \"now\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"now\", \"${1},${2}${3}\", \"now\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"name_src\", \";\", \"pk\", \"now\", \"hh\", \"mm\"), \"name\", \"CPU 스로틀 · ${3}:${4} · 지\\u2060금\\u00a0${2}%\", \"name_src\", \"(.*);(.*);(.*);(.*)\"), \"name\", \"CPU 스로틀 · 지\\u2060금\\u00a0${1}%\", \"name_src\", \"0;(.*);.*;.*\"), \"pk\", \"\", \"\", \"\"), \"now\", \"\", \"\", \"\"), \"hh\", \"\", \"\", \"\"), \"mm\", \"\", \"\", \"\"), \"name_src\", \"\", \"\", \"\") or on() label_replace(((max(sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m])) / sum by (pod) (rate(container_cpu_cfs_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m])))) >= 0), \"name\", \"CPU 스로틀\", \"\", \"\") or on() (label_replace(vector(NaN), \"name\", \"CPU 스로틀\", \"\", \"\") unless on() count_over_time(((max(sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m])) / sum by (pod) (rate(container_cpu_cfs_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m])))) >= 0)[$__range:15s] @ end()))",
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(label_replace(label_replace(label_replace((((max((sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m])) / sum by (pod) (rate(container_cpu_cfs_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m]))) unless on(pod) (((((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 180) unless on(namespace,pod) (max_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[180s]) == 1)) or on(namespace,pod) (((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 240) unless on(namespace,pod) (min_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[60s]) == 1))) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))) >= 0)) * on() group_left(pk) count_values (\"pk\", round((max_over_time(((max((sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m])) / sum by (pod) (rate(container_cpu_cfs_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m]))) unless on(pod) (((((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 180) unless on(namespace,pod) (max_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[180s]) == 1)) or on(namespace,pod) (((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 240) unless on(namespace,pod) (min_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[60s]) == 1))) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))) >= 0)[$__range:15s] @ end()) * 100))) * on() group_left(now) count_values (\"now\", round((last_over_time(((max((sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m])) / sum by (pod) (rate(container_cpu_cfs_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m]))) unless on(pod) (((((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 180) unless on(namespace,pod) (max_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[180s]) == 1)) or on(namespace,pod) (((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 240) unless on(namespace,pod) (min_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[60s]) == 1))) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))) >= 0)[$__range:15s] @ end()) * 100))) * on() group_left(hh) count_values (\"hh\", (hour((2e9 - max_over_time(((round(log2(((max((sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m])) / sum by (pod) (rate(container_cpu_cfs_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m]))) unless on(pod) (((((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 180) unless on(namespace,pod) (max_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[180s]) == 1)) or on(namespace,pod) (((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 240) unless on(namespace,pod) (min_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[60s]) == 1))) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))) >= 0) > 0) * 1000) + 100000) * 1e10 + (2e9 - timestamp(((max((sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m])) / sum by (pod) (rate(container_cpu_cfs_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m]))) unless on(pod) (((((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 180) unless on(namespace,pod) (max_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[180s]) == 1)) or on(namespace,pod) (((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 240) unless on(namespace,pod) (min_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[60s]) == 1))) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))) >= 0) > 0)))[$__range:15s] @ end()) % 1e10) + 32400) or on() vector(0))) * on() group_left(mm) count_values (\"mm\", (minute((2e9 - max_over_time(((round(log2(((max((sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m])) / sum by (pod) (rate(container_cpu_cfs_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m]))) unless on(pod) (((((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 180) unless on(namespace,pod) (max_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[180s]) == 1)) or on(namespace,pod) (((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 240) unless on(namespace,pod) (min_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[60s]) == 1))) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))) >= 0) > 0) * 1000) + 100000) * 1e10 + (2e9 - timestamp(((max((sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m])) / sum by (pod) (rate(container_cpu_cfs_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m]))) unless on(pod) (((((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 180) unless on(namespace,pod) (max_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[180s]) == 1)) or on(namespace,pod) (((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 240) unless on(namespace,pod) (min_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[60s]) == 1))) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))) >= 0) > 0)))[$__range:15s] @ end()) % 1e10) + 32400) or on() vector(0))), \"hh\", \"0${1}\", \"hh\", \"([0-9])\"), \"mm\", \"0${1}\", \"mm\", \"([0-9])\"), \"now\", \"${1},${2}${3}\", \"now\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"now\", \"${1},${2}${3}\", \"now\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"name_src\", \";\", \"pk\", \"now\", \"hh\", \"mm\"), \"name\", \"CPU 스로틀 · ${3}:${4} · 지\\u2060금\\u00a0${2}%\", \"name_src\", \"(.*);(.*);(.*);(.*)\"), \"name\", \"CPU 스로틀 · 지\\u2060금\\u00a0${1}%\", \"name_src\", \"0;(.*);.*;.*\"), \"pk\", \"\", \"\", \"\"), \"now\", \"\", \"\", \"\"), \"hh\", \"\", \"\", \"\"), \"mm\", \"\", \"\", \"\"), \"name_src\", \"\", \"\", \"\") or on() label_replace(((max((sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m])) / sum by (pod) (rate(container_cpu_cfs_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m]))) unless on(pod) (((((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 180) unless on(namespace,pod) (max_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[180s]) == 1)) or on(namespace,pod) (((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 240) unless on(namespace,pod) (min_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[60s]) == 1))) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))) >= 0), \"name\", \"CPU 스로틀\", \"\", \"\") or on() (label_replace(vector(NaN), \"name\", \"CPU 스로틀\", \"\", \"\") unless on() count_over_time(((max((sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m])) / sum by (pod) (rate(container_cpu_cfs_periods_total{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[1m]))) unless on(pod) (((((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 180) unless on(namespace,pod) (max_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[180s]) == 1)) or on(namespace,pod) (((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 240) unless on(namespace,pod) (min_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[60s]) == 1))) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))) >= 0)[$__range:15s] @ end()))",
           "legendFormat": "{{name}}",
           "instant": false,
           "range": true,
@@ -1390,7 +1390,7 @@
       "type": "timeseries",
       "id": 12,
       "title": "요청량 · 발급 p95 · 기준 500ms",
-      "description": "요청량 = 초당 요청(req/s, health · actuator 제외, 왼쪽 축). 발급 p95 = 오른쪽 축, 점선 = 주의 500ms · 위험 2초. Pod 수는 ⑥ 확장 타임라인 — 요청량이 오르는데 p95 가 점선 아래면 '받아 내는 중'",
+      "description": "요청량 = 초당 요청(req/s, health · actuator 제외, 왼쪽 축 — 점 간격 안 1초마다의 최대, Pod 마다 수집 간격 평균이라 15초 수집이면 15초 평균). 발급 p95 = 오른쪽 축, 점선 = 주의 500ms · 위험 2초. Pod 수는 ⑥ 확장 타임라인 — 요청량이 오르는데 p95 가 점선 아래면 '받아 내는 중'",
       "gridPos": {
         "h": 9,
         "w": 16,
@@ -1408,7 +1408,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum(rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[$__rate_interval])) or on() 0 * max(up{job=\"issuance-$event\"})",
+          "expr": "max_over_time((sum(sum by (pod) (irate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"}[1m]) or (http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"} unless http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\"} offset 1m) / on(pod) group_left() idelta(process_uptime_seconds{event_id=\"$event\"}[1m]))))[$__interval:1s]) or on() 0 * max(up{job=\"issuance-$event\"})",
           "legendFormat": "요청량",
           "instant": false,
           "range": true,
@@ -1829,7 +1829,7 @@
       "type": "timeseries",
       "id": 15,
       "title": "API별 요청량",
-      "description": "uri 별 초당 요청(req/s, 위 API 변수로 거른다). uri!~\"/actuator.*|/api/issuance/health\" — 필터에서 거절된 요청(uri=UNKNOWN)은 남긴다. 커서는 CloudFront 1초 캐시를 지나 앱까지 온 요청만 보인다 — 엣지에서 막은 양은 ⑧ CloudFront 요청 수와 비교",
+      "description": "uri 별 초당 요청(req/s, 위 API 변수로 거른다 — 점 간격 안 1초마다의 최대, Pod 마다 수집 간격 평균 · 처음 생긴 시리즈의 첫 값도 센다). uri!~\"/actuator.*|/api/issuance/health\" — 필터에서 거절된 요청(uri=UNKNOWN)은 남긴다. 커서는 CloudFront 1초 캐시를 지나 앱까지 온 요청만 보인다 — 엣지에서 막은 양은 ⑧ CloudFront 요청 수와 비교",
       "gridPos": {
         "h": 8,
         "w": 8,
@@ -1847,7 +1847,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(sum by (uri) (rate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\",uri=~\"$api\"}[$__rate_interval])), \"api\", \"$1\", \"uri\", \"(.*)\"), \"api\", \"번호표 ticket\", \"uri\", \".*/ticket\"), \"api\", \"발급 coupons/claim\", \"uri\", \".*/coupons/claim\"), \"api\", \"커서 queue/cursor\", \"uri\", \".*/queue/cursor\"), \"api\", \"세션 session\", \"uri\", \".*/session\"), \"api\", \"쿠폰 목록 coupons\", \"uri\", \".*/coupons\")",
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(max_over_time((sum by (uri) (irate(http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\",uri=~\"$api\"}[1m]) or (http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\",uri=~\"$api\"} unless http_server_requests_seconds_count{event_id=\"$event\",uri!~\"/actuator.*|/api/issuance/health\",uri=~\"$api\"} offset 1m) / on(pod) group_left() idelta(process_uptime_seconds{event_id=\"$event\"}[1m])))[$__interval:1s]), \"api\", \"$1\", \"uri\", \"(.*)\"), \"api\", \"번호표 ticket\", \"uri\", \".*/ticket\"), \"api\", \"발급 coupons/claim\", \"uri\", \".*/coupons/claim\"), \"api\", \"커서 queue/cursor\", \"uri\", \".*/queue/cursor\"), \"api\", \"세션 session\", \"uri\", \".*/session\"), \"api\", \"쿠폰 목록 coupons\", \"uri\", \".*/coupons\")",
           "legendFormat": "{{api}}",
           "instant": false,
           "range": true,
@@ -2751,6 +2751,7 @@
           "instant": false,
           "range": true,
           "format": "time_series",
+          "interval": "15s",
           "refId": "A"
         }
       ],
@@ -2829,7 +2830,7 @@
       "type": "timeseries",
       "id": 24,
       "title": "Pod별 CPU 스로틀 · 기준 50%",
-      "description": "CPU limit 때문에 멈춘 주기 ÷ 전체 주기, Pod 별. PoC R3: 50% 넘으면 포화(점선), 100% 면 readiness 도 못 받아 ALB 503",
+      "description": "CPU limit 때문에 멈춘 주기 ÷ 전체 주기, Pod 별. PoC R3: 50% 넘으면 포화(점선), 100% 면 readiness 도 못 받아 ALB 503. 기동(JVM 시작 · 웜업) 구간도 그대로 그린다 — ① 칸 · 판정은 기동 중 Pod 를 뺀다",
       "gridPos": {
         "h": 7,
         "w": 6,
@@ -2852,6 +2853,7 @@
           "instant": false,
           "range": true,
           "format": "time_series",
+          "interval": "15s",
           "refId": "A"
         }
       ],
@@ -2948,11 +2950,12 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "label_replace(sum by (pod) (tomcat_threads_busy_threads{job=\"issuance-$event\"}), \"p\", \"$1\", \"pod\", \".*-([a-z0-9]+)\")",
+          "expr": "label_replace(sum by (pod) (max_over_time(tomcat_threads_busy_threads{job=\"issuance-$event\"}[$__interval])), \"p\", \"$1\", \"pod\", \".*-([a-z0-9]+)\")",
           "legendFormat": "{{p}}",
           "instant": false,
           "range": true,
           "format": "time_series",
+          "interval": "15s",
           "refId": "A"
         }
       ],
@@ -3049,11 +3052,12 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "label_replace(sum by (pod) (hikaricp_connections_pending{job=\"issuance-$event\"}), \"p\", \"$1\", \"pod\", \".*-([a-z0-9]+)\")",
+          "expr": "label_replace(sum by (pod) (max_over_time(hikaricp_connections_pending{job=\"issuance-$event\"}[$__interval])), \"p\", \"$1\", \"pod\", \".*-([a-z0-9]+)\")",
           "legendFormat": "{{p}}",
           "instant": false,
           "range": true,
           "format": "time_series",
+          "interval": "15s",
           "refId": "A"
         },
         {
@@ -3163,11 +3167,12 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max(sum by (pod) (container_memory_working_set_bytes{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}) / sum by (pod) (kube_pod_container_resource_limits{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\",resource=\"memory\"}))",
+          "expr": "max(sum by (pod) (max_over_time(container_memory_working_set_bytes{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\"}[$__interval])) / sum by (pod) (kube_pod_container_resource_limits{namespace=\"tenant-$tenant\",pod=~\"issuance-$event-.*\",container=\"api\",resource=\"memory\"}))",
           "legendFormat": "컨테이너 ÷ limit",
           "instant": false,
           "range": true,
           "format": "time_series",
+          "interval": "15s",
           "refId": "A"
         },
         {
@@ -3176,11 +3181,12 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "max(sum by (pod) (jvm_memory_used_bytes{job=\"issuance-$event\",area=\"heap\"}) / sum by (pod) (jvm_memory_max_bytes{job=\"issuance-$event\",area=\"heap\"}))",
+          "expr": "max(sum by (pod) (max_over_time(jvm_memory_used_bytes{job=\"issuance-$event\",area=\"heap\"}[$__interval])) / sum by (pod) (jvm_memory_max_bytes{job=\"issuance-$event\",area=\"heap\"}))",
           "legendFormat": "JVM 힙 ÷ 최대",
           "instant": false,
           "range": true,
           "format": "time_series",
+          "interval": "15s",
           "refId": "B"
         }
       ],
@@ -3296,6 +3302,7 @@
           "instant": false,
           "range": true,
           "format": "time_series",
+          "interval": "15s",
           "refId": "A"
         }
       ],
@@ -3414,11 +3421,12 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "label_replace(sum by (pod) (http_server_requests_active_seconds_gcount{job=\"issuance-$event\"}), \"p\", \"$1\", \"pod\", \".*-([a-z0-9]+)\")",
+          "expr": "label_replace(sum by (pod) (max_over_time(http_server_requests_active_seconds_gcount{job=\"issuance-$event\"}[$__interval])), \"p\", \"$1\", \"pod\", \".*-([a-z0-9]+)\")",
           "legendFormat": "{{p}}",
           "instant": false,
           "range": true,
           "format": "time_series",
+          "interval": "15s",
           "refId": "A"
         },
         {
@@ -3432,6 +3440,7 @@
           "instant": false,
           "range": true,
           "format": "time_series",
+          "interval": "15s",
           "refId": "B"
         }
       ],
@@ -3571,11 +3580,12 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "label_replace(max by (pod) (http_server_requests_active_seconds_max{job=\"issuance-$event\"}), \"p\", \"$1\", \"pod\", \".*-([a-z0-9]+)\")",
+          "expr": "label_replace(max by (pod) (max_over_time(http_server_requests_active_seconds_max{job=\"issuance-$event\"}[$__interval])), \"p\", \"$1\", \"pod\", \".*-([a-z0-9]+)\")",
           "legendFormat": "{{p}}",
           "instant": false,
           "range": true,
           "format": "time_series",
+          "interval": "15s",
           "refId": "A"
         }
       ],
@@ -3900,6 +3910,7 @@
           "instant": false,
           "range": true,
           "format": "time_series",
+          "interval": "15s",
           "refId": "A"
         },
         {
@@ -3913,6 +3924,7 @@
           "instant": false,
           "range": true,
           "format": "time_series",
+          "interval": "15s",
           "refId": "B"
         },
         {
@@ -3926,6 +3938,7 @@
           "instant": false,
           "range": true,
           "format": "time_series",
+          "interval": "15s",
           "refId": "C"
         },
         {
@@ -3939,6 +3952,7 @@
           "instant": false,
           "range": true,
           "format": "time_series",
+          "interval": "15s",
           "refId": "D"
         }
       ],
@@ -4449,7 +4463,7 @@
       "type": "barchart",
       "id": 37,
       "title": "Pod 기동 시간 분포",
-      "description": "시간 범위 안 api Pod 마다 생성 → Ready 까지 걸린 시간(kube_pod_status_ready_time − kube_pod_created)을 구간별로 센다",
+      "description": "시간 범위 안 api Pod 마다 생성 → Ready 까지 걸린 시간(kube_pod_status_ready_time − kube_pod_created)을 구간별로 센다. 색 = 90초 이상 노랑(이벤트 인프라 확장 칸 주의와 같은 숫자 — 칸은 준비 때 먼저 뜬 Pod 를 빼고 확장 Pod 만 판정하므로, 준비 Pod 가 느리면 칸은 정상이어도 여기는 노랑)",
       "gridPos": {
         "h": 6,
         "w": 6,
@@ -4552,12 +4566,12 @@
                       },
                       "60~90초": {
                         "text": "60~90초",
-                        "color": "yellow",
+                        "color": "green",
                         "index": 2
                       },
                       "90초~": {
                         "text": "90초~",
-                        "color": "red",
+                        "color": "yellow",
                         "index": 3
                       }
                     }

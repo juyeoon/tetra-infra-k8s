@@ -1,0 +1,26 @@
+/* Tetra / 이벤트 인프라 · 주의 · 위험 이력 — 위: 계층별 단계 띠 8줄(트래픽 라이브와 같은 남색 바탕), 아래: 기록 목록(최근이 위)
+   글자 11px · 띠 줄 18px(높이 10 패널에 띠 + 목록 6줄). 색 = 계층 상태 칸과 같다(초록 정상 · 파랑 기동 중 · 진행 중 · 노랑 주의 · 빨강 위험) */
+.hi { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; font-family: Inter, "Noto Sans KR", sans-serif;
+      font-size: 11px; color: #e6ecf5; }
+.hi-svg { display: block; width: 100%; flex: 0 0 auto; }
+.hi-svg text { fill: #bcccdd; font-size: 11px; }
+.hi-svg .hi-tick { fill: #8e9bb3; font-size: 10px; }
+.hi-grid line { stroke: #2b3a55; stroke-width: 1; }
+.hi-track { fill: #182036; }
+.hi-lv0 { fill: #73bf69; opacity: 0.55; }
+.hi-lv05, .hi-lv1 { fill: #5794f2; }
+.hi-lv2 { fill: #fade2a; }
+.hi-lv3 { fill: #f2495c; }
+.hi-lag { fill: #404d6b; opacity: 0.6; }
+.hi-list { flex: 1 1 auto; overflow: hidden; padding: 2px 0 0 0; }
+.hi-row { display: grid; grid-template-columns: 62px 92px 34px 1fr 58px; gap: 6px; align-items: center; height: 19px; padding: 0 4px;
+          border-bottom: 1px solid #1f2f52; white-space: nowrap; }
+.hi-row span { overflow: hidden; text-overflow: ellipsis; }
+.hi-head { color: #8e9bb3; font-size: 10px; }
+.hi-g2 { color: #fade2a; }
+.hi-g3 { color: #f2495c; }
+.hi-more, .hi-none { color: #8e9bb3; padding: 3px 4px; }
+.hi-empty { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; }
+.hi-empty span { padding: 8px 16px; border: 1px solid #404d6b; border-radius: 6px; background: #12192e; color: #bcccdd; font-size: 13px; }
+.hi.is-empty .hi-empty { display: flex; }
+.hi.is-empty .hi-svg, .hi.is-empty .hi-list { opacity: 0.15; }
