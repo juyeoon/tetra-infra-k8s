@@ -2,9 +2,9 @@
 # 쿼리는 Console OPS-05(tetra-mvp-operations-console-api TrafficQueries)와 같게. 이벤트 = 변수 $tenant · $event (API 는 $api)
 # 앱 · Redis 지표는 event_id 라벨(Micrometer 태그 · PodMonitor relabel). cAdvisor · kube-state-metrics 에는 없어서 Pod 이름
 # (issuance-<id>-… · redis-<id>-…) 또는 kube_pod_labels{label_tetra_io_event_id} 로 거른다. 네임스페이스 = tenant-<tenant_id>
-from grafana import (BLUE, GRAY, GREEN, HEAT_ORANGE, ORANGE, RANGE_STEP, RED, TEXT, YELLOW, bar_buckets, column_link, custom_var,
-                     heatmap, hidden_column, markdown_cell, nan_free, number_cell, pill_cell, prom, query_var, row_highlight, steps,
-                     table, text_labels, text_map)
+from grafana import (BLUE, GRAY, GREEN, HEAT_ORANGE, ORANGE, RANGE_STEP, RED, TEXT, TILE_EMPTY, YELLOW, bar_buckets, column_link,
+                     custom_var, heatmap, hidden_column, markdown_cell, nan_free, number_cell, pill_cell, prom, query_var, row_highlight,
+                     steps, table, text_labels, text_map)
 
 # ---------- 이벤트 시작 · 끝 — 값 목록은 보존 기간(14일) 안, 시간 범위와 상관없이 ----------
 SPAN = "[28d] offset -14d"  # 시간 범위 끝의 앞뒤 14일 — 지난 이벤트를 보고 있어도 그 뒤 이벤트까지 나온다
@@ -160,6 +160,7 @@ RDS_MAX_CONNECTIONS = 630  # max_connections(db.m7g.large 공식값 — issuance
 P95_WARN, P95_DANGER = 0.5, 2.0  # Console TrafficRules — 주의 500ms · 위험 2초
 P95 = steps(GREEN, (P95_WARN, YELLOW), (P95_DANGER, RED))
 ERR_WARN, ERR_DANGER = 0.01, 0.02  # Console TrafficRules — 5xx 비율 주의 1% · 위험 2%
+ERR_WARN_PCT, ERR_DANGER_PCT = ERR_WARN * 100, ERR_DANGER * 100  # 같은 기준, % 단위(CloudFront 5xxErrorRate)
 TOMCAT_THREADS = 200  # Pod 당 최대 스레드 — Spring server.tomcat.threads.max 기본값(tomcat_threads_config_max_threads 가 바뀌면 같이)
 CLAIM_P95 = quantile(0.95, f"{EV},{CLAIM}", "1m")  # 발급 p95, 창 1m — 새로 생긴 버킷 시리즈도 센다(Console 과 같다)
 THROTTLE = (f'max(sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{{{NS},{API_POD},container="api"}}[1m])) '
@@ -280,6 +281,32 @@ def tg_search(metric, stat, period=60):
     같은 테넌트 이벤트가 겹치면 섞인다. 요금은 찾은 지표 수(2주 안 이 테넌트 대상 그룹 수)만큼"""
     return (f"SEARCH('{{AWS/ApplicationELB,LoadBalancer,TargetGroup}} MetricName=\"{metric}\" "
             f"LoadBalancer=\"{ISSUANCE_ALB}\" $tg', '{stat}', {period})")
+
+
+# ---------- CloudWatch 1분 비율 · p99 판정 (F2 엣지 · ALB 대상 그룹 칸 · 계층별 표, F3 ALB · 앞단 판정 칸) ----------
+# 분당 요청이 CW_MIN_REQ 건 미만인 분은 판정 · 범위 최대에서 뺀다 — 입장 전 health 요청에 api-gate 가 준 503 한두 건이 1분 비율 50% 로
+# 잡혀 엣지가 위험이 됐다(이벤트 4 · 5 · 6 · 7 · 11 · 19, 2026-11-04 조사). 120 이면 1건 0.83%(주의 아래) · 2건 1.67%(위험 아래)라
+# 한두 건으로는 위험이 뜰 수 없고, 몰림 분(수천 건)의 오류는 그대로 본다. Prometheus 칸(앱 5xx · 발급 p95)은 Console 과 같게 하한 없음
+CW_MIN_REQ = 120
+
+
+def busy_max(value, req, expr="cv.__value__", where=""):
+    """SQL — 요청이 CW_MIN_REQ 이상인 분의 expr 최대. value · req = CloudWatch 1분 재료 표 자리('{0}' · '{cf5}' — 같은 시각끼리 잇는다,
+    식 안 별칭 cv · cr — SQL 칸의 WITH v 와 겹치지 않게), where = 덧붙일 조건(F3 최근 6분). 그런 분이 없으면 NULL — 값 '–', 판정은 넘지 않음(COALESCE 0)"""
+    return (f"(SELECT MAX({expr}) FROM {value} cv JOIN {req} cr ON cr.time = cv.time WHERE cr.__value__ >= {CW_MIN_REQ}"
+            f"{' AND ' + where if where else ''})")
+
+
+def cf_5xx_count(rate, req, where=""):
+    """SQL — CloudFront 5xx 건수 = 5xxErrorRate(%) × Requests ÷ 100 의 합(요청이 적은 분도 센다 — CloudWatch 는 요청마다 0 · 100 표본이라
+    정수). rate · req · where 는 busy_max 와 같다. 없으면 0"""
+    return (f"COALESCE((SELECT ROUND(SUM(cv.__value__ * cr.__value__ / 100)) FROM {rate} cv JOIN {req} cr ON cr.time = cv.time"
+            f"{' WHERE ' + where if where else ''}), 0)")
+
+
+def pct_or_dash(x):
+    """SQL — 비율(%) 글자 '0.0%', NULL(판정할 분 없음)이면 '–'"""
+    return f"COALESCE(CONCAT(FORMAT({x}, 1), '%'), '{TILE_EMPTY}')"
 
 
 # ---------- 이벤트 목록 표 ----------

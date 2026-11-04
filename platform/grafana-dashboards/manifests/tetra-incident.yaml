@@ -1157,15 +1157,26 @@ data:
             },
             {
               "datasource": {
-                "type": "prometheus",
-                "uid": "prometheus"
+                "type": "cloudwatch",
+                "uid": "cloudwatch-use1"
               },
-              "editorMode": "code",
-              "expr": "(last_over_time((sum(rate(container_cpu_usage_seconds_total{namespace=\"tenant-$tenant\",pod=~\"redis-$event-.*\",container=\"redis\"}[1m])))[$__range:15s])) or on() vector(-1)",
-              "legendFormat": "",
-              "instant": true,
-              "range": false,
-              "format": "table",
+              "queryMode": "Metrics",
+              "region": "default",
+              "id": "",
+              "namespace": "AWS/CloudFront",
+              "metricName": "Requests",
+              "dimensions": {
+                "DistributionId": "E4Z6V7C21VKLY",
+                "Region": "Global"
+              },
+              "statistic": "Sum",
+              "period": "60",
+              "matchExact": true,
+              "expression": "",
+              "label": "CloudFront 요청",
+              "metricQueryType": 0,
+              "metricEditorMode": 0,
+              "sqlExpression": "",
               "hide": true,
               "refId": "T"
             },
@@ -1175,7 +1186,7 @@ data:
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "(last_over_time((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"}))[$__range:15s])) or on() vector(-1)",
+              "expr": "(last_over_time((sum(rate(container_cpu_usage_seconds_total{namespace=\"tenant-$tenant\",pod=~\"redis-$event-.*\",container=\"redis\"}[1m])))[$__range:15s])) or on() vector(-1)",
               "legendFormat": "",
               "instant": true,
               "range": false,
@@ -1189,7 +1200,7 @@ data:
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "(round(sum(increase(redis_errors_total{event_id=\"$event\",err=~\"OOM.*\"}[$__range]))) or on() (0 * max(last_over_time(redis_up{event_id=\"$event\"}[$__range])))) or on() vector(-1)",
+              "expr": "(last_over_time((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"}))[$__range:15s])) or on() vector(-1)",
               "legendFormat": "",
               "instant": true,
               "range": false,
@@ -1203,7 +1214,7 @@ data:
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "(round(sum(increase(redis_rejected_connections_total{event_id=\"$event\"}[$__range])))) or on() vector(-1)",
+              "expr": "(round(sum(increase(redis_errors_total{event_id=\"$event\",err=~\"OOM.*\"}[$__range]))) or on() (0 * max(last_over_time(redis_up{event_id=\"$event\"}[$__range])))) or on() vector(-1)",
               "legendFormat": "",
               "instant": true,
               "range": false,
@@ -1217,13 +1228,27 @@ data:
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "(last_over_time((((sum(rate(redis_commands_duration_seconds_total{event_id=\"$event\"}[1m])) / sum(rate(redis_commands_total{event_id=\"$event\"}[1m]))) >= 0))[$__range:15s])) or on() vector(-1)",
+              "expr": "(round(sum(increase(redis_rejected_connections_total{event_id=\"$event\"}[$__range])))) or on() vector(-1)",
               "legendFormat": "",
               "instant": true,
               "range": false,
               "format": "table",
               "hide": true,
               "refId": "X"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "editorMode": "code",
+              "expr": "(last_over_time((((sum(rate(redis_commands_duration_seconds_total{event_id=\"$event\"}[1m])) / sum(rate(redis_commands_total{event_id=\"$event\"}[1m]))) >= 0))[$__range:15s])) or on() vector(-1)",
+              "legendFormat": "",
+              "instant": true,
+              "range": false,
+              "format": "table",
+              "hide": true,
+              "refId": "Y"
             },
             {
               "datasource": {
@@ -1247,7 +1272,7 @@ data:
               "metricEditorMode": 0,
               "sqlExpression": "",
               "hide": true,
-              "refId": "Y"
+              "refId": "Z"
             },
             {
               "datasource": {
@@ -1271,7 +1296,7 @@ data:
               "metricEditorMode": 0,
               "sqlExpression": "",
               "hide": true,
-              "refId": "Z"
+              "refId": "AA"
             },
             {
               "datasource": {
@@ -1295,7 +1320,7 @@ data:
               "metricEditorMode": 0,
               "sqlExpression": "",
               "hide": true,
-              "refId": "AA"
+              "refId": "AB"
             },
             {
               "datasource": {
@@ -1309,7 +1334,7 @@ data:
               "range": false,
               "format": "table",
               "hide": true,
-              "refId": "AB"
+              "refId": "AC"
             },
             {
               "datasource": {
@@ -1323,7 +1348,7 @@ data:
               "range": false,
               "format": "table",
               "hide": true,
-              "refId": "AC"
+              "refId": "AD"
             },
             {
               "datasource": {
@@ -1337,7 +1362,7 @@ data:
               "range": false,
               "format": "table",
               "hide": true,
-              "refId": "AD"
+              "refId": "AE"
             },
             {
               "datasource": {
@@ -1351,7 +1376,7 @@ data:
               "range": false,
               "format": "table",
               "hide": true,
-              "refId": "AE"
+              "refId": "AF"
             },
             {
               "datasource": {
@@ -1359,8 +1384,8 @@ data:
                 "uid": "__expr__"
               },
               "type": "sql",
-              "expression": "SELECT CASE WHEN alive = 0 THEN NULL ELSE mx END AS Value, CASE WHEN alive = 0 THEN '–' WHEN mx = 0 THEN '없음' WHEN sc0 = mx THEN '앱 Pod 포화' WHEN sc1 = mx THEN '확장 막힘' WHEN sc2 = mx THEN 'ALB · 앞단' WHEN sc3 = mx THEN 'Redis' WHEN sc4 = mx THEN 'DB (공용)' WHEN sc5 = mx THEN '앱 오류 · 재시작' END AS top, CASE WHEN alive = 0 THEN '이 구간에 이벤트 없음 · 위⁠ ⁠''⁠이⁠벤⁠트⁠ ⁠전⁠체⁠''⁠로⁠ ⁠이⁠동' WHEN mx = 0 THEN '6계층 모두 정상' WHEN sc0 = mx THEN CONCAT('기준 4개 중 ', CAST(n0 AS CHAR), '개 넘음') WHEN sc1 = mx THEN CONCAT('기준 4개 중 ', CAST(n1 AS CHAR), '개 넘음') WHEN sc2 = mx THEN CONCAT('기준 4개 중 ', CAST(n2 AS CHAR), '개 넘음') WHEN sc3 = mx THEN CONCAT('기준 4개 중 ', CAST(n3 AS CHAR), '개 넘음') WHEN sc4 = mx THEN CONCAT('기준 2개 중 ', CAST(n4 AS CHAR), '개 넘음') WHEN sc5 = mx THEN CONCAT('기준 4개 중 ', CAST(n5 AS CHAR), '개 넘음') END AS sub FROM (SELECT alive, sc0, n0, sc1, n1, sc2, n2, sc3, n3, sc4, n4, sc5, n5, CASE WHEN sc0 = 2 OR sc1 = 2 OR sc2 = 2 OR sc3 = 2 OR sc4 = 2 OR sc5 = 2 THEN 2 WHEN sc0 = 1 OR sc1 = 1 OR sc2 = 1 OR sc3 = 1 OR sc4 = 1 OR sc5 = 1 THEN 1 ELSE 0 END AS mx FROM (SELECT alive, CASE WHEN n0 >= 2 THEN 2 ELSE n0 END AS sc0, n0, CASE WHEN n1 >= 2 THEN 2 ELSE n1 END AS sc1, n1, CASE WHEN n2 >= 2 THEN 2 ELSE n2 END AS sc2, n2, CASE WHEN n3 >= 2 THEN 2 ELSE n3 END AS sc3, n3, CASE WHEN n4 >= 2 THEN 2 ELSE n4 END AS sc4, n4, CASE WHEN n5 >= 2 THEN 2 ELSE n5 END AS sc5, n5 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, x1_1, x1_2, x1_3, x1_4, x2_1, x2_2, x2_3, x2_4, x3_1, x3_2, x3_3, x3_4, x3_5, x4_1, x4_2, x4_3, x5_1, x5_2, x5_3, x5_4, e0_1, e0_2, e0_3, e0_4, e1_1, e1_2, e1_3, e1_4, e2_1, e2_2, e2_3, e2_4, e3_1, e3_2, e3_3, e3_4, e3_5, e4_1, e4_2, e4_3, e5_1, e5_2, e5_3, e5_4, e0_1 + e0_2 + e0_3 + e0_4 AS n0, CASE WHEN x0_1 IS NULL AND x0_2 IS NULL AND x0_3 IS NULL AND x0_4 IS NULL THEN 1 ELSE 0 END AS none0, e1_1 + e1_2 + e1_3 + e1_4 AS n1, CASE WHEN x1_1 IS NULL AND x1_2 IS NULL AND x1_3 IS NULL AND x1_4 IS NULL THEN 1 ELSE 0 END AS none1, e2_1 + e2_2 + e2_3 + e2_4 AS n2, CASE WHEN x2_1 IS NULL AND x2_2 IS NULL AND x2_3 IS NULL AND x2_4 IS NULL THEN 1 ELSE 0 END AS none2, e3_1 + e3_2 + e3_3 + e3_4 + e3_5 AS n3, CASE WHEN x3_1 IS NULL AND x3_2 IS NULL AND x3_3 IS NULL AND x3_4 IS NULL AND x3_5 IS NULL THEN 1 ELSE 0 END AS none3, e4_1 + e4_2 + e4_3 AS n4, CASE WHEN x4_1 IS NULL AND x4_2 IS NULL AND x4_3 IS NULL THEN 1 ELSE 0 END AS none4, e5_1 + e5_2 + e5_3 + e5_4 AS n5, CASE WHEN x5_1 IS NULL AND x5_2 IS NULL AND x5_3 IS NULL AND x5_4 IS NULL THEN 1 ELSE 0 END AS none5 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, x1_1, x1_2, x1_3, x1_4, x2_1, x2_2, x2_3, x2_4, x3_1, x3_2, x3_3, x3_4, x3_5, x4_1, x4_2, x4_3, x5_1, x5_2, x5_3, x5_4, CASE WHEN x0_1 >= 0.5 THEN 1 ELSE 0 END AS e0_1, CASE WHEN x0_2 >= 200 THEN 1 ELSE 0 END AS e0_2, CASE WHEN x0_3 >= (SELECT MAX(NULLIF(__value__, -1)) FROM E) THEN 1 ELSE 0 END AS e0_3, CASE WHEN x0_4 > 0 THEN 1 ELSE 0 END AS e0_4, CASE WHEN (SELECT MAX(NULLIF(__value__, -1)) FROM I) = 1 THEN 1 ELSE 0 END AS e1_1, CASE WHEN x1_2 >= 1 THEN 1 ELSE 0 END AS e1_2, CASE WHEN x1_3 >= 0.7 THEN 1 ELSE 0 END AS e1_3, CASE WHEN (SELECT MAX(NULLIF(__value__, -1)) FROM M) >= 1 THEN 1 ELSE 0 END AS e1_4, CASE WHEN x2_1 >= 1 THEN 1 ELSE 0 END AS e2_1, CASE WHEN x2_2 >= 1 THEN 1 ELSE 0 END AS e2_2, CASE WHEN x2_3 >= 1 THEN 1 ELSE 0 END AS e2_3, CASE WHEN x2_4 >= 1 THEN 1 ELSE 0 END AS e2_4, CASE WHEN x3_1 >= 0.9 THEN 1 ELSE 0 END AS e3_1, CASE WHEN x3_2 >= 0.8 THEN 1 ELSE 0 END AS e3_2, CASE WHEN x3_3 >= 1 THEN 1 ELSE 0 END AS e3_3, CASE WHEN x3_4 >= 1 THEN 1 ELSE 0 END AS e3_4, 0 AS e3_5, CASE WHEN x4_1 >= 80 THEN 1 ELSE 0 END AS e4_1, CASE WHEN x4_2 >= 441 THEN 1 ELSE 0 END AS e4_2, 0 AS e4_3, CASE WHEN x5_1 >= 0.01 THEN 1 ELSE 0 END AS e5_1, CASE WHEN x5_2 >= 1 THEN 1 ELSE 0 END AS e5_2, CASE WHEN x5_3 >= 1 THEN 1 ELSE 0 END AS e5_3, CASE WHEN x5_4 >= 1 THEN 1 ELSE 0 END AS e5_4 FROM (SELECT (SELECT COUNT(*) FROM A) AS alive, (SELECT MAX(NULLIF(__value__, -1)) FROM B) AS x0_1, (SELECT MAX(NULLIF(__value__, -1)) FROM C) AS x0_2, (SELECT MAX(NULLIF(__value__, -1)) FROM D) AS x0_3, (SELECT MAX(NULLIF(__value__, -1)) FROM G) AS x0_4, (SELECT MAX(NULLIF(__value__, -1)) FROM H) AS x1_1, (SELECT MAX(NULLIF(__value__, -1)) FROM J) AS x1_2, (SELECT MAX(NULLIF(__value__, -1)) FROM K) AS x1_3, (SELECT MAX(NULLIF(__value__, -1)) FROM L) AS x1_4, COALESCE((SELECT MAX(__value__) FROM O WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM N) - 360), 0) AS x2_1, COALESCE((SELECT MAX(__value__) FROM P WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM N) - 360), 0) AS x2_2, (SELECT __value__ FROM R WHERE __value__ IS NOT NULL ORDER BY time DESC LIMIT 1) AS x2_3, COALESCE((SELECT MAX(__value__) FROM S WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM N) - 360), 0) AS x2_4, (SELECT MAX(NULLIF(__value__, -1)) FROM T) AS x3_1, (SELECT MAX(NULLIF(__value__, -1)) FROM U) AS x3_2, (SELECT MAX(NULLIF(__value__, -1)) FROM V) AS x3_3, (SELECT MAX(NULLIF(__value__, -1)) FROM W) AS x3_4, (SELECT MAX(NULLIF(__value__, -1)) FROM X) AS x3_5, (SELECT MAX(__value__) FROM Y WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM N) - 360) AS x4_1, (SELECT MAX(__value__) FROM Z WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM N) - 360) AS x4_2, (SELECT MAX(__value__) FROM AA WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM N) - 360) AS x4_3, (SELECT MAX(NULLIF(__value__, -1)) FROM AB) AS x5_1, (SELECT MAX(NULLIF(__value__, -1)) FROM AC) AS x5_2, (SELECT MAX(NULLIF(__value__, -1)) FROM AD) AS x5_3, (SELECT MAX(NULLIF(__value__, -1)) FROM AE) AS x5_4) v) e) s) t) u",
-              "refId": "AF"
+              "expression": "SELECT CASE WHEN alive = 0 THEN NULL ELSE mx END AS Value, CASE WHEN alive = 0 THEN '–' WHEN mx = 0 THEN '없음' WHEN sc0 = mx THEN '앱 Pod 포화' WHEN sc1 = mx THEN '확장 막힘' WHEN sc2 = mx THEN 'ALB · 앞단' WHEN sc3 = mx THEN 'Redis' WHEN sc4 = mx THEN 'DB (공용)' WHEN sc5 = mx THEN '앱 오류 · 재시작' END AS top, CASE WHEN alive = 0 THEN '이 구간에 이벤트 없음 · 위⁠ ⁠''⁠이⁠벤⁠트⁠ ⁠전⁠체⁠''⁠로⁠ ⁠이⁠동' WHEN mx = 0 THEN '6계층 모두 정상' WHEN sc0 = mx THEN CONCAT('기준 4개 중 ', CAST(n0 AS CHAR), '개 넘음') WHEN sc1 = mx THEN CONCAT('기준 4개 중 ', CAST(n1 AS CHAR), '개 넘음') WHEN sc2 = mx THEN CONCAT('기준 4개 중 ', CAST(n2 AS CHAR), '개 넘음') WHEN sc3 = mx THEN CONCAT('기준 4개 중 ', CAST(n3 AS CHAR), '개 넘음') WHEN sc4 = mx THEN CONCAT('기준 2개 중 ', CAST(n4 AS CHAR), '개 넘음') WHEN sc5 = mx THEN CONCAT('기준 4개 중 ', CAST(n5 AS CHAR), '개 넘음') END AS sub FROM (SELECT alive, sc0, n0, sc1, n1, sc2, n2, sc3, n3, sc4, n4, sc5, n5, CASE WHEN sc0 = 2 OR sc1 = 2 OR sc2 = 2 OR sc3 = 2 OR sc4 = 2 OR sc5 = 2 THEN 2 WHEN sc0 = 1 OR sc1 = 1 OR sc2 = 1 OR sc3 = 1 OR sc4 = 1 OR sc5 = 1 THEN 1 ELSE 0 END AS mx FROM (SELECT alive, CASE WHEN n0 >= 2 THEN 2 ELSE n0 END AS sc0, n0, CASE WHEN n1 >= 2 THEN 2 ELSE n1 END AS sc1, n1, CASE WHEN n2 >= 2 THEN 2 ELSE n2 END AS sc2, n2, CASE WHEN n3 >= 2 THEN 2 ELSE n3 END AS sc3, n3, CASE WHEN n4 >= 2 THEN 2 ELSE n4 END AS sc4, n4, CASE WHEN n5 >= 2 THEN 2 ELSE n5 END AS sc5, n5 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, x1_1, x1_2, x1_3, x1_4, x2_1, x2_2, x2_3, x2_4, x3_1, x3_2, x3_3, x3_4, x3_5, x4_1, x4_2, x4_3, x5_1, x5_2, x5_3, x5_4, e0_1, e0_2, e0_3, e0_4, e1_1, e1_2, e1_3, e1_4, e2_1, e2_2, e2_3, e2_4, e3_1, e3_2, e3_3, e3_4, e3_5, e4_1, e4_2, e4_3, e5_1, e5_2, e5_3, e5_4, e0_1 + e0_2 + e0_3 + e0_4 AS n0, CASE WHEN x0_1 IS NULL AND x0_2 IS NULL AND x0_3 IS NULL AND x0_4 IS NULL THEN 1 ELSE 0 END AS none0, e1_1 + e1_2 + e1_3 + e1_4 AS n1, CASE WHEN x1_1 IS NULL AND x1_2 IS NULL AND x1_3 IS NULL AND x1_4 IS NULL THEN 1 ELSE 0 END AS none1, e2_1 + e2_2 + e2_3 + e2_4 AS n2, CASE WHEN x2_1 IS NULL AND x2_2 IS NULL AND x2_3 IS NULL AND x2_4 IS NULL THEN 1 ELSE 0 END AS none2, e3_1 + e3_2 + e3_3 + e3_4 + e3_5 AS n3, CASE WHEN x3_1 IS NULL AND x3_2 IS NULL AND x3_3 IS NULL AND x3_4 IS NULL AND x3_5 IS NULL THEN 1 ELSE 0 END AS none3, e4_1 + e4_2 + e4_3 AS n4, CASE WHEN x4_1 IS NULL AND x4_2 IS NULL AND x4_3 IS NULL THEN 1 ELSE 0 END AS none4, e5_1 + e5_2 + e5_3 + e5_4 AS n5, CASE WHEN x5_1 IS NULL AND x5_2 IS NULL AND x5_3 IS NULL AND x5_4 IS NULL THEN 1 ELSE 0 END AS none5 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, x1_1, x1_2, x1_3, x1_4, x2_1, x2_2, x2_3, x2_4, x3_1, x3_2, x3_3, x3_4, x3_5, x4_1, x4_2, x4_3, x5_1, x5_2, x5_3, x5_4, CASE WHEN x0_1 >= 0.5 THEN 1 ELSE 0 END AS e0_1, CASE WHEN x0_2 >= 200 THEN 1 ELSE 0 END AS e0_2, CASE WHEN x0_3 >= (SELECT MAX(NULLIF(__value__, -1)) FROM E) THEN 1 ELSE 0 END AS e0_3, CASE WHEN x0_4 > 0 THEN 1 ELSE 0 END AS e0_4, CASE WHEN (SELECT MAX(NULLIF(__value__, -1)) FROM I) = 1 THEN 1 ELSE 0 END AS e1_1, CASE WHEN x1_2 >= 1 THEN 1 ELSE 0 END AS e1_2, CASE WHEN x1_3 >= 0.7 THEN 1 ELSE 0 END AS e1_3, CASE WHEN (SELECT MAX(NULLIF(__value__, -1)) FROM M) >= 1 THEN 1 ELSE 0 END AS e1_4, CASE WHEN x2_1 >= 1 THEN 1 ELSE 0 END AS e2_1, CASE WHEN x2_2 >= 1 THEN 1 ELSE 0 END AS e2_2, CASE WHEN x2_3 >= 1 THEN 1 ELSE 0 END AS e2_3, CASE WHEN x2_4 >= 1 THEN 1 ELSE 0 END AS e2_4, CASE WHEN x3_1 >= 0.9 THEN 1 ELSE 0 END AS e3_1, CASE WHEN x3_2 >= 0.8 THEN 1 ELSE 0 END AS e3_2, CASE WHEN x3_3 >= 1 THEN 1 ELSE 0 END AS e3_3, CASE WHEN x3_4 >= 1 THEN 1 ELSE 0 END AS e3_4, 0 AS e3_5, CASE WHEN x4_1 >= 80 THEN 1 ELSE 0 END AS e4_1, CASE WHEN x4_2 >= 441 THEN 1 ELSE 0 END AS e4_2, 0 AS e4_3, CASE WHEN x5_1 >= 0.01 THEN 1 ELSE 0 END AS e5_1, CASE WHEN x5_2 >= 1 THEN 1 ELSE 0 END AS e5_2, CASE WHEN x5_3 >= 1 THEN 1 ELSE 0 END AS e5_3, CASE WHEN x5_4 >= 1 THEN 1 ELSE 0 END AS e5_4 FROM (SELECT (SELECT COUNT(*) FROM A) AS alive, (SELECT MAX(NULLIF(__value__, -1)) FROM B) AS x0_1, (SELECT MAX(NULLIF(__value__, -1)) FROM C) AS x0_2, (SELECT MAX(NULLIF(__value__, -1)) FROM D) AS x0_3, (SELECT MAX(NULLIF(__value__, -1)) FROM G) AS x0_4, (SELECT MAX(NULLIF(__value__, -1)) FROM H) AS x1_1, (SELECT MAX(NULLIF(__value__, -1)) FROM J) AS x1_2, (SELECT MAX(NULLIF(__value__, -1)) FROM K) AS x1_3, (SELECT MAX(NULLIF(__value__, -1)) FROM L) AS x1_4, COALESCE((SELECT MAX(__value__) FROM O WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM N) - 360), 0) AS x2_1, COALESCE((SELECT MAX(__value__) FROM P WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM N) - 360), 0) AS x2_2, (SELECT __value__ FROM R WHERE __value__ IS NOT NULL ORDER BY time DESC LIMIT 1) AS x2_3, COALESCE((SELECT MAX(cv.__value__) FROM S cv JOIN T cr ON cr.time = cv.time WHERE cr.__value__ >= 120 AND UNIX_TIMESTAMP(cv.time) > (SELECT MAX(__value__) FROM N) - 360), 0) AS x2_4, (SELECT MAX(NULLIF(__value__, -1)) FROM U) AS x3_1, (SELECT MAX(NULLIF(__value__, -1)) FROM V) AS x3_2, (SELECT MAX(NULLIF(__value__, -1)) FROM W) AS x3_3, (SELECT MAX(NULLIF(__value__, -1)) FROM X) AS x3_4, (SELECT MAX(NULLIF(__value__, -1)) FROM Y) AS x3_5, (SELECT MAX(__value__) FROM Z WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM N) - 360) AS x4_1, (SELECT MAX(__value__) FROM AA WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM N) - 360) AS x4_2, (SELECT MAX(__value__) FROM AB WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM N) - 360) AS x4_3, (SELECT MAX(NULLIF(__value__, -1)) FROM AC) AS x5_1, (SELECT MAX(NULLIF(__value__, -1)) FROM AD) AS x5_2, (SELECT MAX(NULLIF(__value__, -1)) FROM AE) AS x5_3, (SELECT MAX(NULLIF(__value__, -1)) FROM AF) AS x5_4) v) e) s) t) u",
+              "refId": "AG"
             }
           ],
           "transparent": true,
@@ -3145,7 +3170,7 @@ data:
           "type": "canvas",
           "id": 13,
           "title": "",
-          "description": "ALB · 앞단 — 판정 = 아래 기준을 넘은 항목 1개 의심 · 2개 이상 원인, 넘은 값은 판정 색. CloudWatch 1분 — 값 = 범위 끝 6분 안 최대(1~3분 늦게 들어온다). 대상 5xx(앱이 낸 것, 이 테넌트 발급 대상 그룹) ≥ 1/분 · ELB 5xx(ALB 가 직접 — 대상 없음 · 시간 초과, ALB 전체) ≥ 1 · unhealthy 대상 ≥ 1(값 = unhealthy / 전체, 범위 안 마지막 점 — 대상 그룹 지표는 이벤트가 끝나면 끊겨 ALB 줄 오른쪽 칸과 같은 값) · CloudFront 5xx 비율(배포 하나 · 모든 테넌트) ≥ 1% — F2 ALB · 엣지 칸 주의와 같다. 값은 범위 안 마지막 값(관제 — 지금). 범위에 고른 이벤트가 없으면 '판정 없음'(회색 — 횟수 · 개수 0, 지연 · 비율 '요청 없음 –', 공용 '–'), 이벤트는 있는데 항목이 모두 비면 '수집 없음'",
+          "description": "ALB · 앞단 — 판정 = 아래 기준을 넘은 항목 1개 의심 · 2개 이상 원인, 넘은 값은 판정 색. CloudWatch 1분 — 값 = 범위 끝 6분 안 최대(1~3분 늦게 들어온다). 대상 5xx(앱이 낸 것, 이 테넌트 발급 대상 그룹) ≥ 1/분 · ELB 5xx(ALB 가 직접 — 대상 없음 · 시간 초과, ALB 전체) ≥ 1 · unhealthy 대상 ≥ 1(값 = unhealthy / 전체, 범위 안 마지막 점 — 대상 그룹 지표는 이벤트가 끝나면 끊겨 ALB 줄 오른쪽 칸과 같은 값) · CloudFront 5xx 비율(배포 하나 · 모든 테넌트) ≥ 1% — F2 ALB · 엣지 칸 주의와 같다. CloudFront 는 분당 요청 120건 미만인 분을 뺀다 — 입장 전 health 요청에 api-gate 가 준 503 한두 건이 50% 로 잡혀서(그런 분만 있으면 '–', 판정은 넘지 않음). 옆 건수 = 최근 6분 5xx 합(모든 분). 값은 범위 안 마지막 값(관제 — 지금). 범위에 고른 이벤트가 없으면 '판정 없음'(회색 — 횟수 · 개수 0, 지연 · 비율 '요청 없음 –', 공용 '–'), 이벤트는 있는데 항목이 모두 비면 '수집 없음'",
           "gridPos": {
             "h": 5,
             "w": 4,
@@ -3296,12 +3321,37 @@ data:
             },
             {
               "datasource": {
+                "type": "cloudwatch",
+                "uid": "cloudwatch-use1"
+              },
+              "queryMode": "Metrics",
+              "region": "default",
+              "id": "",
+              "namespace": "AWS/CloudFront",
+              "metricName": "Requests",
+              "dimensions": {
+                "DistributionId": "E4Z6V7C21VKLY",
+                "Region": "Global"
+              },
+              "statistic": "Sum",
+              "period": "60",
+              "matchExact": true,
+              "expression": "",
+              "label": "CloudFront 요청",
+              "metricQueryType": 0,
+              "metricEditorMode": 0,
+              "sqlExpression": "",
+              "hide": true,
+              "refId": "H"
+            },
+            {
+              "datasource": {
                 "type": "__expr__",
                 "uid": "__expr__"
               },
               "type": "sql",
-              "expression": "SELECT CASE WHEN alive = 0 THEN -2 WHEN none0 = 1 THEN -1 ELSE CASE WHEN n0 >= 2 THEN 2 ELSE n0 END END AS lv, CASE WHEN alive = 0 THEN FORMAT(0, 0) ELSE COALESCE(FORMAT(x0_1, 0), '–') END AS v1, CASE WHEN alive = 0 THEN 9 WHEN x0_1 IS NULL THEN NULL ELSE CASE WHEN e0_1 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m1, CASE WHEN alive = 0 THEN FORMAT(0, 0) ELSE COALESCE(FORMAT(x0_2, 0), '–') END AS v2, CASE WHEN alive = 0 THEN 9 WHEN x0_2 IS NULL THEN NULL ELSE CASE WHEN e0_2 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m2, CASE WHEN alive = 0 THEN '0 / 0' ELSE COALESCE(CONCAT(FORMAT(x0_3, 0), ' / ', FORMAT(x0_3 + COALESCE((SELECT __value__ FROM E WHERE __value__ IS NOT NULL ORDER BY time DESC LIMIT 1), 0), 0)), '–') END AS v3, CASE WHEN alive = 0 THEN 9 WHEN x0_3 IS NULL THEN NULL ELSE CASE WHEN e0_3 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m3, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(CONCAT(FORMAT(x0_4, 1), '%'), '–') END AS v4, CASE WHEN alive = 0 THEN 9 WHEN x0_4 IS NULL THEN NULL ELSE CASE WHEN e0_4 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m4 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, e0_1, e0_2, e0_3, e0_4, e0_1 + e0_2 + e0_3 + e0_4 AS n0, CASE WHEN x0_1 IS NULL AND x0_2 IS NULL AND x0_3 IS NULL AND x0_4 IS NULL THEN 1 ELSE 0 END AS none0 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, CASE WHEN x0_1 >= 1 THEN 1 ELSE 0 END AS e0_1, CASE WHEN x0_2 >= 1 THEN 1 ELSE 0 END AS e0_2, CASE WHEN x0_3 >= 1 THEN 1 ELSE 0 END AS e0_3, CASE WHEN x0_4 >= 1 THEN 1 ELSE 0 END AS e0_4 FROM (SELECT (SELECT COUNT(*) FROM A) AS alive, COALESCE((SELECT MAX(__value__) FROM C WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM B) - 360), 0) AS x0_1, COALESCE((SELECT MAX(__value__) FROM D WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM B) - 360), 0) AS x0_2, (SELECT __value__ FROM F WHERE __value__ IS NOT NULL ORDER BY time DESC LIMIT 1) AS x0_3, COALESCE((SELECT MAX(__value__) FROM G WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM B) - 360), 0) AS x0_4) v) e) s",
-              "refId": "H"
+              "expression": "SELECT CASE WHEN alive = 0 THEN -2 WHEN none0 = 1 THEN -1 ELSE CASE WHEN n0 >= 2 THEN 2 ELSE n0 END END AS lv, CASE WHEN alive = 0 THEN FORMAT(0, 0) ELSE COALESCE(FORMAT(x0_1, 0), '–') END AS v1, CASE WHEN alive = 0 THEN 9 WHEN x0_1 IS NULL THEN NULL ELSE CASE WHEN e0_1 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m1, CASE WHEN alive = 0 THEN FORMAT(0, 0) ELSE COALESCE(FORMAT(x0_2, 0), '–') END AS v2, CASE WHEN alive = 0 THEN 9 WHEN x0_2 IS NULL THEN NULL ELSE CASE WHEN e0_2 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m2, CASE WHEN alive = 0 THEN '0 / 0' ELSE COALESCE(CONCAT(FORMAT(x0_3, 0), ' / ', FORMAT(x0_3 + COALESCE((SELECT __value__ FROM E WHERE __value__ IS NOT NULL ORDER BY time DESC LIMIT 1), 0), 0)), '–') END AS v3, CASE WHEN alive = 0 THEN 9 WHEN x0_3 IS NULL THEN NULL ELSE CASE WHEN e0_3 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m3, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(CONCAT(COALESCE(CONCAT(FORMAT((SELECT MAX(cv.__value__) FROM G cv JOIN H cr ON cr.time = cv.time WHERE cr.__value__ >= 120 AND UNIX_TIMESTAMP(cv.time) > (SELECT MAX(__value__) FROM B) - 360), 1), '%'), '–'), ' · ', CAST(COALESCE((SELECT ROUND(SUM(cv.__value__ * cr.__value__ / 100)) FROM G cv JOIN H cr ON cr.time = cv.time WHERE UNIX_TIMESTAMP(cv.time) > (SELECT MAX(__value__) FROM B) - 360), 0) AS SIGNED), '건'), '–') END AS v4, CASE WHEN alive = 0 THEN 9 WHEN x0_4 IS NULL THEN NULL ELSE CASE WHEN e0_4 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m4 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, e0_1, e0_2, e0_3, e0_4, e0_1 + e0_2 + e0_3 + e0_4 AS n0, CASE WHEN x0_1 IS NULL AND x0_2 IS NULL AND x0_3 IS NULL AND x0_4 IS NULL THEN 1 ELSE 0 END AS none0 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, CASE WHEN x0_1 >= 1 THEN 1 ELSE 0 END AS e0_1, CASE WHEN x0_2 >= 1 THEN 1 ELSE 0 END AS e0_2, CASE WHEN x0_3 >= 1 THEN 1 ELSE 0 END AS e0_3, CASE WHEN x0_4 >= 1 THEN 1 ELSE 0 END AS e0_4 FROM (SELECT (SELECT COUNT(*) FROM A) AS alive, COALESCE((SELECT MAX(__value__) FROM C WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM B) - 360), 0) AS x0_1, COALESCE((SELECT MAX(__value__) FROM D WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM B) - 360), 0) AS x0_2, (SELECT __value__ FROM F WHERE __value__ IS NOT NULL ORDER BY time DESC LIMIT 1) AS x0_3, COALESCE((SELECT MAX(cv.__value__) FROM G cv JOIN H cr ON cr.time = cv.time WHERE cr.__value__ >= 120 AND UNIX_TIMESTAMP(cv.time) > (SELECT MAX(__value__) FROM B) - 360), 0) AS x0_4) v) e) s",
+              "refId": "I"
             }
           ],
           "transparent": true,

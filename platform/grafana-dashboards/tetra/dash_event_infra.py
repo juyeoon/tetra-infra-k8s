@@ -6,12 +6,13 @@
 # 칸 값은 범위 안 가장 나쁜 값(최대). 기준은 Console TrafficRules · F1 상수(event_common). Loki 가 필요한 것(k8s 이벤트 로그 · 주석)은 Loki 뒤에
 from dash_platform import ADDONS_OK, NODE_CPU, RUNNING, SYSTEM_READY
 from event_common import (ALIVE, API_GATE, API_PENDING, API_POD, API_READY, APP_NODES, APP_PODS, APP_POOL_REQ_DANGER,
-                          APP_POOL_REQ_STEPS, CF, CLAIM_P95, CLEANUP, EMPTY, ERR_DANGER, ERR_WARN, EV, EXCL, HPA_DESIRED, HPA_MAX, ISSUANCE_ALB, JOB, KEDA_ERRORS, NS, OOM_SEL,
+                          APP_POOL_REQ_STEPS, CF, CLAIM_P95, CLEANUP, CW_MIN_REQ, EMPTY, ERR_DANGER, ERR_DANGER_PCT, ERR_WARN, ERR_WARN_PCT, EV,
+                          EXCL, HPA_DESIRED, HPA_MAX, ISSUANCE_ALB, JOB, KEDA_ERRORS, NS, OOM_SEL,
                           P95_DANGER, P95_WARN, RDS, RDS_CONN_DANGER, RDS_CONN_WARN, RDS_CPU_WARN, RDS_MAX_CONNECTIONS, REDIS_CPU_DANGER,
                           REDIS_DOWN_1M, REDIS_MEM, REDIS_MEM_WARN, REDIS_POD, REDIS_UP, REQ, RESTARTS_SEL, SESSIONS, SPAN, THROTTLE, THROTTLE_DANGER,
-                          TOMCAT_THREADS, VARIABLES, api_name, claim_heatmap, error_ratio, first_seen, in_event, last_seen, pods,
-                          present, quantile, redis_errors, rps, short_pod, startup_dist, startup_scaled, tg_search)
-from grafana import (ANY_RED, BLUE, CW_USE1, GREEN, HEAT_BLUE, ORANGE, PURPLE, RED, TRANSPARENT, YELLOW, bar_lcd, by_name, cw,
+                          TOMCAT_THREADS, VARIABLES, api_name, busy_max, cf_5xx_count, claim_heatmap, error_ratio, first_seen, in_event,
+                          last_seen, pct_or_dash, pods, present, quantile, redis_errors, rps, short_pod, startup_dist, startup_scaled, tg_search)
+from grafana import (ANY_RED, BLUE, CW_USE1, GREEN, HEAT_BLUE, ORANGE, PURPLE, RED, TILE_EMPTY, TRANSPARENT, YELLOW, bar_lcd, by_name, cw,
                      cw_expr, dashboard, gray_empty, html_graphics, line, link, marked_cell, nan_free, of_max, polystat,
                      prom, query_var, ref_at, ref_line, row, series, sql, sql_refs, stack, status_tile, steps, strip, table,
                      text_labels, timeline, timeseries, value_map, worst)
@@ -189,32 +190,38 @@ def tiles():
                          [("u", f"round({pk(up_sum)})"), ("r", f"round({pk(API_READY)})"), ("x", lst(f"({REDIS_UP}) unless on() {CLEANUP}"))],
                          [("sub", ["u", "r", "x"], [("(.*);(.*);(.*)", "앱 up ${1}/${2} · redis_up ${3}")])])
     cf = {"DistributionId": CF["DistributionId"], "Region": "Global"}
-    edge = sql_tile("엣지 (공용)", "CloudFront(배포 하나 · 모든 테넌트 합) 5xx 비율 1분 최대 — 주의 1% · 위험 2%(Console 5xx 기준). api-gate "
-                    "Function 오류(실행 · 검증) · KVS 읽기 오류 1 이상 주의, 스로틀 1 이상 위험. 컴퓨트(실행 시간 ÷ 한도, 평소에도 34~78%)는 "
-                    "판정하지 않고 숫자만. CloudWatch us-east-1 1분, 범위에 이 이벤트가 있을 때만", [
+    edge = sql_tile("엣지 (공용)", f"CloudFront(배포 하나 · 모든 테넌트 합) 5xx 비율 1분 최대 — 주의 1% · 위험 2%(Console 5xx 기준). 분당 요청 "
+                    f"{CW_MIN_REQ}건 미만인 분은 판정 · 최대에서 뺀다 — 입장 전 health 요청에 api-gate 가 준 503 한두 건이 50% 로 잡혀서(그런 분만 "
+                    "있으면 '–'). 건수 = 범위 안 5xx 합(모든 분). api-gate Function 오류(실행 · 검증) · KVS 읽기 오류 1 이상 주의, 스로틀 1 이상 "
+                    "위험. 컴퓨트(실행 시간 ÷ 한도, 평소에도 34~78%)는 판정하지 않고 숫자만 — 5xx 가 1% 이상 · 100건 이상이거나 오류가 "
+                    "있으면 부제에서 뺀다(한 줄에 들게 — 컴퓨트는 ④ api-gate 줄). CloudWatch us-east-1 1분, 범위에 이 이벤트가 있을 때만", [
                         cw("AWS/CloudFront", "5xxErrorRate", cf, "Average", "5xx", period="60", ds=CW_USE1, hide=True),
                         cw("AWS/CloudFront", "FunctionComputeUtilization", API_GATE, "Maximum", "컴퓨트", period="60", ds=CW_USE1, hide=True),
                         cw("AWS/CloudFront", "FunctionExecutionErrors", API_GATE, "Sum", "실행 오류", period="60", ds=CW_USE1, hide=True),
                         cw("AWS/CloudFront", "FunctionValidationErrors", API_GATE, "Sum", "검증 오류", period="60", ds=CW_USE1, hide=True),
                         cw("AWS/CloudFront", "FunctionThrottles", API_GATE, "Sum", "스로틀", period="60", ds=CW_USE1, hide=True),
-                        cw("AWS/CloudFront", "KvsReadErrors", API_GATE, "Sum", "KVS 오류", period="60", ds=CW_USE1, hide=True)],
-                    {"e5": agg("MAX", 0), "cu": agg("MAX", 1), "fe": f"{agg('SUM', 2)} + {agg('SUM', 3)}", "th": agg("SUM", 4),
-                     "kv": agg("SUM", 5)},
-                    level_sql(["e5 >= 2", "th >= 1"], ["e5 >= 1", "fe >= 1", "kv >= 1"]),
-                    "CONCAT('5xx ', FORMAT(e5, 1), '%', CASE WHEN fe + kv > 0 THEN CONCAT(' · 오류 ', CAST(fe + kv AS SIGNED)) ELSE '' END, "
-                    "' · 컴퓨트 ', CAST(ROUND(cu) AS SIGNED), '%')")  # 오류는 있을 때만 — 칸 부제 한 줄
+                        cw("AWS/CloudFront", "KvsReadErrors", API_GATE, "Sum", "KVS 오류", period="60", ds=CW_USE1, hide=True),
+                        cw("AWS/CloudFront", "Requests", cf, "Sum", "요청", period="60", ds=CW_USE1, hide=True)],
+                    {"e5": busy_max("{0}", "{6}"), "n5": cf_5xx_count("{0}", "{6}"), "cu": agg("MAX", 1),
+                     "fe": f"{agg('SUM', 2)} + {agg('SUM', 3)}", "th": agg("SUM", 4), "kv": agg("SUM", 5)},
+                    level_sql([f"COALESCE(e5, 0) >= {ERR_DANGER_PCT:g}", "th >= 1"], [f"COALESCE(e5, 0) >= {ERR_WARN_PCT:g}", "fe >= 1", "kv >= 1"]),
+                    f"CONCAT('5xx ', {pct_or_dash('e5')}, ' · ', CAST(n5 AS SIGNED), '건', "
+                    "CASE WHEN fe + kv > 0 THEN CONCAT(' · 오류 ', CAST(fe + kv AS SIGNED)) "
+                    f"WHEN n5 >= 100 OR COALESCE(e5, 0) >= {ERR_WARN_PCT:g} THEN '' "
+                    "ELSE CONCAT(' · 컴퓨트 ', CAST(ROUND(cu) AS SIGNED), '%') END)")  # 컴퓨트(숫자만)는 5xx · 오류가 조용할 때만 — 칸 부제 한 줄(1600px)
     alb = sql_tile("ALB 대상 그룹", "이 테넌트 발급 대상 그룹(이름에 이벤트 id 가 없어 테넌트 토큰 + 시간 범위 — 같은 테넌트 이벤트가 겹치면 섞임). "
                    "위험 = ALB 가 직접 만든 5xx(ELB 5xx — ALB 전체, 대상 없음 · 응답 없음) 1 이상 · 대상 5xx ÷ 요청 ≥ 2% · p99 ≥ 2초 · 앱이 "
-                   "떠 있는데 Ready 0. 주의 = 대상 5xx 1분 1 이상 · p99 ≥ 500ms. Ready = Prometheus(readiness gate 로 ALB 정상 대상과 같다). "
-                   "부제(한 줄) = 범위 끝 Ready / KEDA 최대 · 5xx 범위 합(ELB + 대상) · p99 1분 최대", [
+                   "떠 있는데 Ready 0. 주의 = 대상 5xx 1분 1 이상 · p99 ≥ 500ms. p99 = 대상 그룹 요청이 분당 "
+                   f"{CW_MIN_REQ}건 이상인 분의 1분 최대(적은 분은 느린 한 건이 곧 p99 라 뺀다, 그런 분만 있으면 '–'). Ready = Prometheus(readiness "
+                   "gate 로 ALB 정상 대상과 같다). 부제(한 줄) = 범위 끝 Ready / KEDA 최대 · 5xx 범위 합(ELB + 대상) · p99", [
                        cw("AWS/ApplicationELB", "HTTPCode_ELB_5XX_Count", TG, "Sum", "ELB 5xx", period="60", hide=True),
                        cw_expr(f"SUM({tg_search('HTTPCode_Target_5XX_Count', 'Sum')})", "대상 5xx", period="60", hide=True),
                        cw_expr(f"SUM({tg_search('RequestCount', 'Sum')})", "요청", period="60", hide=True),
                        cw_expr(f"MAX({tg_search('TargetResponseTime', 'p99')})", "p99", period="60", hide=True),
                        sql_input(lst(API_READY)), sql_input(lst(HPA_MAX)), sql_input(f"max(up{{{JOB}}})")],
-                   {"elb": agg("SUM", 0), "t5m": agg("MAX", 1), "t5": agg("SUM", 1), "req": agg("SUM", 2), "p99": agg("MAX", 3, "NULL"),
+                   {"elb": agg("SUM", 0), "t5m": agg("MAX", 1), "t5": agg("SUM", 1), "req": agg("SUM", 2), "p99": busy_max("{3}", "{2}"),
                     "ready": agg("MAX", 4, "NULL"), "mx": agg("MAX", 5, "NULL"), "up_now": agg("MAX", 6)},
-                   level_sql(["elb >= 1", "(req > 0 AND t5 / req >= 0.02)", f"COALESCE(p99, 0) >= {P95_DANGER}",
+                   level_sql(["elb >= 1", f"(req > 0 AND t5 / req >= {ERR_DANGER:g})", f"COALESCE(p99, 0) >= {P95_DANGER}",
                               "(up_now > 0 AND COALESCE(ready, 0) = 0)"],
                              ["t5m >= 1", f"COALESCE(p99, 0) >= {P95_WARN}"]),
                    "CONCAT(COALESCE(CAST(ready AS SIGNED), '–'), '/', COALESCE(CAST(mx AS SIGNED), '–'), ' · 5xx ', "
@@ -448,16 +455,17 @@ def layer_rows():
     gate_err = f"{z(val('g_exe', 'SUM'))} + {z(val('g_val', 'SUM'))}"
     t5, e5, treq = z(val("tg_5", "SUM")), z(val("elb_5", "SUM")), z(val("tg_req", "SUM"))
     a4, a5, aall = z(val("a_4", "SUM")), z(val("a_5", "SUM")), z(val("a_all", "SUM"))
-    cf5 = z(val("cf_5"))
+    cf5, cfn = busy_max("{cf_5}", "{cf_req}"), cf_5xx_count("{cf_5}", "{cf_req}")  # 분당 요청 CW_MIN_REQ 이상인 분의 최대 · 범위 합 건수
+    tp99 = busy_max("{tg_p99}", "{tg_req}")
     p95 = val("t_p95")
     return [
         (1, "'CloudFront (공용)'", f"FORMAT({val('cf_req')} / 60, 1)", "NULL", "NULL", f"CONCAT(FORMAT({val('cf_4')}, 1), '%')",
-         f"CONCAT({mark(cf5, 1, 2)}, FORMAT({cf5}, 1), '%')", "NULL"),
+         f"CONCAT({mark(z(cf5), f'{ERR_WARN_PCT:g}', f'{ERR_DANGER_PCT:g}')}, {pct_or_dash(cf5)}, ' · ', CAST({cfn} AS SIGNED), '건')", "NULL"),
         (2, "'api-gate (공용)'",
          f"CONCAT(FORMAT({val('g_inv')} / 60, 1), ' · 컴퓨트 ', FORMAT({val('g_cu')}, 0), '%')", "NULL", "NULL", "NULL",
          f"CONCAT(CASE WHEN {gate_err} >= 1 THEN '~' ELSE '=' END, 'Function 오류 ', CAST({gate_err} AS SIGNED))", "NULL"),
         (3, "'ALB 대상 그룹'", f"FORMAT({val('tg_req')} / 60, 1)", "NULL",
-         f"CONCAT({mark(val('tg_p99'), P95_WARN, P95_DANGER)}, {ms(val('tg_p99'))})", f"CAST({z(val('tg_4', 'SUM'))} AS SIGNED)",
+         f"CONCAT({mark(z(tp99), P95_WARN, P95_DANGER)}, COALESCE({ms(tp99)}, '{TILE_EMPTY}'))", f"CAST({z(val('tg_4', 'SUM'))} AS SIGNED)",
          f"CONCAT(CASE WHEN {e5} >= 1 OR ({treq} > 0 AND {t5} / {treq} >= {ERR_DANGER}) THEN '!' WHEN {t5} >= 1 THEN '~' ELSE '=' END, "
          f"'ELB ', CAST({e5} AS SIGNED), ' · 대상 ', CAST({t5} AS SIGNED))", f"{val('s_ready')} / {val('s_max')}"),
         (50, "'앱 전체'", f"FORMAT({val('t_rps')}, 1)", f"CONCAT({mark(p95, P95_WARN, P95_DANGER)}, {ms(p95)})", ms(val("t_p99")),
@@ -538,7 +546,9 @@ def layer_table():
          f"COALESCE(c5, '–') AS c5, {bar} AS sat FROM ({fixed} UNION ALL {apis}) t WHERE (SELECT COUNT(*) FROM {{alive}}) > 0 "
          "ORDER BY ord, name").format(**ref)
     return table("계층별 오류 · 지연", "줄마다 범위 안 값 — 요청량 = 1분 최대(req/s, CloudWatch 는 1분 합 ÷ 60, Redis 는 명령/s, RDS 는 쓰기 IOPS), p95 · p99 = 범위 전체 "
-                 "히스토그램(앱 · Console 과 같은 버킷 증가) 또는 1분 최대(ALB p99), 4xx · 5xx = 범위 합(CloudFront 는 1분 최대 비율). ELB 5xx = "
+                 "히스토그램(앱 · Console 과 같은 버킷 증가) 또는 1분 최대(ALB p99), 4xx · 5xx = 범위 합(CloudFront 는 1분 최대 비율 — 5xx 는 "
+                 "옆에 범위 합 건수). CloudFront 5xx · ALB p99 는 분당 요청 "
+                 f"{CW_MIN_REQ}건 미만인 분을 뺀다 — 입장 전 health 요청에 api-gate 가 준 503 한두 건이 50% 로 잡혀서(그런 분만 있으면 '–'). ELB 5xx = "
                  "ALB 가 직접 만든 것(대상 없음 · 시간 초과, ALB 전체), 대상 5xx = 앱이 낸 것. 칸 색 = 위험 · 주의 · 정상(p95 500ms · 2초, "
                  "5xx 비율 1% · 2%). Redis · RDS 는 백분위수가 없어 평균 지연(판정 없음), api-gate 는 Function 이 만든 응답 수 지표가 없어 "
                  "요청량 칸 = Function 실행/s · 컴퓨트, 5xx 칸 = Function 오류. 포화 = Ready Pod ÷ KEDA 최대(ALB) · Tomcat 바쁜 스레드(앱 전체) · CPU(Redis, 1코어) · 연결 ÷ "

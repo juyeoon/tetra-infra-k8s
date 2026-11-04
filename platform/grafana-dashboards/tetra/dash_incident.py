@@ -6,12 +6,13 @@
 # 서비스 숫자(재고 · 발급 결과 · 입장 거절 사유)와 Loki 가 필요한 것(실시간 에러 로그 · Kubernetes 이벤트)은 넣지 않는다
 from dash_event_infra import APP_POOL_REQ, INFRA_VARIABLES, NONE, R, REDIS_CPU, TG, lst, sql_input
 from event_common import (ALIVE, API_PENDING, API_POD, API_READY, APP_POOL_REQ_DANGER, APP_POOL_REQ_STEPS, APP_POOL_REQ_WARN, AT_MAX, CF,
-                          CLAIM_P95, CLEANUP, EMPTY, ERR_DANGER, ERR_WARN, EV, EXCL, HPA_DESIRED, HPA_MAX, ISSUANCE_ALB, JOB, KEDA_ERRORS,
+                          CLAIM_P95, CLEANUP, CW_MIN_REQ, EMPTY, ERR_DANGER, ERR_WARN, ERR_WARN_PCT, EV, EXCL, HPA_DESIRED, HPA_MAX, ISSUANCE_ALB,
+                          JOB, KEDA_ERRORS,
                           NODE_SLOW, NOT_COLLECTED, NS, OOM_SEL, P95, P95_DANGER, P95_WARN, RDS, RDS_CONN_WARN, RDS_CPU_WARN,
                           RDS_MAX_CONNECTIONS, REDIS_CPU_DANGER, REDIS_DOWN_1M, REDIS_EXPORTER_UP, REDIS_MEM, REDIS_MEM_WARN, REDIS_POD,
                           REDIS_UP, RESTARTS_SEL, THROTTLE, THROTTLE_DANGER,
-                          TOMCAT_THREADS, WAITING, admitted_per_sec, api_name, at_max_minutes, creating_nodes, error_ratio, in_event,
-                          present, range_max_label, ticket_fail_ratio, tg_search)
+                          TOMCAT_THREADS, WAITING, admitted_per_sec, api_name, at_max_minutes, busy_max, cf_5xx_count, creating_nodes,
+                          error_ratio, in_event, pct_or_dash, present, range_max_label, ticket_fail_ratio, tg_search)
 from grafana import (ANY_RED, CW_LAG, CW_USE1, EMPTY_BG, EMPTY_TEXT, GRAY, GREEN, IDLE_LEVEL, NO_VERDICT, NUMBER_ONLY, ORANGE, PROM,
                      PURPLE, RANGE_STEP, RED, TILE_EMPTY, TILE_TEXT, YELLOW, alert_list, bar_buckets, by_name, cw, cw_expr, cw_zero_line,
                      dashboard, drop_empty_series, level_color, line, link, nan_free, of_max, outline_tile, prom, ref_line, row, series, sql,
@@ -170,6 +171,9 @@ def recent(name, fn="MAX"):
     return f"(SELECT {fn}(__value__) FROM {{{name}}} WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM {{end}}) - {RECENT})"
 
 
+RECENT_CW = f"UNIX_TIMESTAMP(cv.time) > (SELECT MAX(__value__) FROM {{end}}) - {RECENT}"  # busy_max · cf_5xx_count 의 '최근' 조건
+
+
 def last(name):
     """SQL — CloudWatch 재료의 범위 안 마지막 점 값(Stat lastNotNull 과 같다), 없으면 NULL"""
     return f"(SELECT __value__ FROM {{{name}}} WHERE __value__ IS NOT NULL ORDER BY time DESC LIMIT 1)"
@@ -208,6 +212,7 @@ def layers():
     pend5 = (f"last_over_time(((min_over_time(({API_PENDING})[5m:15s]) > bool 0) * "
              f"(count_over_time(({API_PENDING})[5m:15s]) >= bool 20)){R})")  # Pending 이 5분 내내 있었다(Console) — 마지막 점
     redis_lat = f"sum(rate(redis_commands_duration_seconds_total{{{EV}}}[1m])) / sum(rate(redis_commands_total{{{EV}}}[1m]))"
+    cf_now = busy_max("{cf5}", "{cfreq}", where=RECENT_CW)  # 최근 6분 안 분당 요청 CW_MIN_REQ 이상인 분의 최대 — 없으면 NULL('–')
     return [
         ("앱 Pod 포화", {
             "thr": sql_input(lst(nan_free(THROTTLE))), "tom": sql_input(lst(f"max(tomcat_threads_busy_threads{{{JOB}}})")),
@@ -236,15 +241,18 @@ def layers():
             "t5": cw_expr(f"SUM({tg_search('HTTPCode_Target_5XX_Count', 'Sum')})", "대상 5xx", **cw60),
             "e5": cw("AWS/ApplicationELB", "HTTPCode_ELB_5XX_Count", TG, "Sum", "ELB 5xx", **cw60),
             **hosts(hide=True),
-            "cf5": cw("AWS/CloudFront", "5xxErrorRate", CF, "Average", "CloudFront 5xx", ds=CW_USE1, **cw60)}, [
+            "cf5": cw("AWS/CloudFront", "5xxErrorRate", CF, "Average", "CloudFront 5xx", ds=CW_USE1, **cw60),
+            "cfreq": cw("AWS/CloudFront", "Requests", CF, "Sum", "CloudFront 요청", ds=CW_USE1, **cw60)}, [
             ("대상 5xx /분", f"COALESCE({recent('t5')}, 0)", "@ >= 1", num("@")),
             ("ELB 5xx", f"COALESCE({recent('e5')}, 0)", "@ >= 1", num("@")),
             ("unhealthy 대상", last("unh"), "@ >= 1", unhealthy_text, "'0 / 0'"),
-            ("CloudFront 5xx (공용)", f"COALESCE({recent('cf5')}, 0)", f"@ >= {ERR_WARN * 100:g}", "CONCAT(FORMAT(@, 1), '%')", SHARED_IDLE)],
+            ("CloudFront 5xx (공용)", f"COALESCE({cf_now}, 0)", f"@ >= {ERR_WARN_PCT:g}",
+             f"CONCAT({pct_or_dash(cf_now)}, ' · ', CAST({cf_5xx_count('{cf5}', '{cfreq}', RECENT_CW)} AS SIGNED), '건')", SHARED_IDLE)],
          "CloudWatch 1분 — 값 = 범위 끝 6분 안 최대(1~3분 늦게 들어온다). 대상 5xx(앱이 낸 것, 이 테넌트 발급 대상 그룹) ≥ 1/분 · ELB 5xx"
          "(ALB 가 직접 — 대상 없음 · 시간 초과, ALB 전체) ≥ 1 · unhealthy 대상 ≥ 1(값 = unhealthy / 전체, 범위 안 마지막 점 — 대상 그룹 "
          "지표는 이벤트가 끝나면 끊겨 ALB 줄 오른쪽 칸과 같은 값) · CloudFront 5xx 비율(배포 하나 · "
-         f"모든 테넌트) ≥ {pct(ERR_WARN)} — F2 ALB · 엣지 칸 주의와 같다"),
+         f"모든 테넌트) ≥ {pct(ERR_WARN)} — F2 ALB · 엣지 칸 주의와 같다. CloudFront 는 분당 요청 {CW_MIN_REQ}건 미만인 분을 뺀다 — 입장 전 "
+         "health 요청에 api-gate 가 준 503 한두 건이 50% 로 잡혀서(그런 분만 있으면 '–', 판정은 넘지 않음). 옆 건수 = 최근 6분 5xx 합(모든 분)"),
         ("Redis", {
             "cpu": sql_input(lst(REDIS_CPU)), "mem": sql_input(lst(REDIS_MEM)),
             "oom": sql_input(f'round(sum(increase(redis_errors_total{{{EV},err=~"OOM.*"}}[$__range]))) '
