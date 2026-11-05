@@ -40,7 +40,8 @@ api:
   resources:
     cpu: "1"
     memory: 1536Mi
-  javaToolOptions: "-XX:MaxRAMPercentage=65"
+  # -Xlog:gc — GC 멈춤 시각·길이를 표준출력(Pod 로그)에 남긴다. 몰림 순간 ALB 1초 연결 대기와 시각을 맞춰 보려고 (11-05 ①-3)
+  javaToolOptions: "-XX:MaxRAMPercentage=65 -Xlog:gc:stdout:time,uptime"
   terminationGracePeriodSeconds: 45 # preStop 15 + graceful 20 < 45
   preStopSeconds: 15
   # KEDA — 예상보다 몰릴 때 Pod 를 더 늘린다. 기준: 이벤트별 Pod 당 RPS (PoC 운영 처리량 1,980의 여유)

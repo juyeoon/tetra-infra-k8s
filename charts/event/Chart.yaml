@@ -2,4 +2,4 @@ apiVersion: v2
 name: event
 description: 이벤트마다 한 번 — 발급 API · Redis · Ingress · 재고 적재/집계 Job · KEDA · NetworkPolicy (플랜 5-3 ② · ③-1)
 type: application
-version: 0.1.4 # 바꾸면 CI 가 ECR tetra/charts/event 에 게시 → envs/dev/versions.yaml 의 eventChart 를 올린다
+version: 0.1.5 # 바꾸면 CI 가 ECR tetra/charts/event 에 게시 → envs/dev/versions.yaml 의 eventChart 를 올린다
