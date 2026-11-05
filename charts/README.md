@@ -21,7 +21,7 @@
 | 환경변수 (Secret · 기타) | `VALUES_DB_PASSWORD` · `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=65` · Job만 `TETRA_MODE` = `stock-load` / `aggregate` |
 | 포트 | 8080 요청 · 8081 관리(헬스체크 · 지표) |
 | 헬스 | liveness `:8081/actuator/health/liveness` · readiness `:8081/actuator/health/readiness`(ALB 헬스체크도) |
-| 지표 · 확장 | `:8081/actuator/prometheus`, `http_server_requests_seconds_count`에 `event_id` 태그 → KEDA: 이벤트별 Pod 당 RPS 1,500 |
+| 지표 · 확장 | `:8081/actuator/prometheus` 를 1초마다 수집(ServiceMonitor, 값 `api.metrics.interval` — 0.1.4 부터, 모든 플랜 같음), `http_server_requests_seconds_count`에 `event_id` 태그 → KEDA: 이벤트별 Pod 당 RPS 1,500. 15초로 되돌릴 때는 `envs/dev/plans.yaml` 에 `api: {metrics: {interval: 15s}}` 한 줄 — 차트 게시 없이 MR 하나(ApplicationSet events 가 main 의 plans.yaml 을 읽는다). 0.1.4 이상 차트만 읽고, 병합 시각은 versions MR 과 같은 주의(증설 ~ 동결 확인 사이 이벤트가 없을 때) |
 | 자원 | API 1000m / 1536Mi(requests = limits), Redis 1 / 2Gi, Job 500m / 1Gi |
 | 종료 | preStop 15초 · graceful 20초 · grace 45초 |
 
