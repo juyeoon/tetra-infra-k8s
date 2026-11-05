@@ -2,4 +2,4 @@
 # 테넌트 · 이벤트 파일(ops-values)에는 버전을 넣지 않는다
 tenantChart: 0.1.0 # ECR tetra/charts/tenant
 eventChart: 0.1.4 # ECR tetra/charts/event
-issuanceApiImageTag: "1d34dfb6" # ECR tetra/issuance-api 의 커밋 SHA(8자리) — issuance-api main 병합 → CI 빌드 · ECR push → ci-bot 이 bot/issuance-api-<sha8> MR 을 만들고 자동 병합. 비어 있으면 Pod 를 띄우는 단계에서 실패
+issuanceApiImageTag: "0678a61c" # ECR tetra/issuance-api 의 커밋 SHA(8자리) — issuance-api main 병합 → CI 빌드 · ECR push → ci-bot 이 bot/issuance-api-<sha8> MR 을 만들고 자동 병합. 비어 있으면 Pod 를 띄우는 단계에서 실패
