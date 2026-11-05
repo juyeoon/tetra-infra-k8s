@@ -78,7 +78,8 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 6
-          readinessProbe: # 요청을 받아도 되나(웜업 완료 · DB · Redis) — 실패하면 트래픽에서만 빠짐
+          readinessProbe: # 요청을 받아도 되나 — 앱 readiness 그룹 = 웜업 완료(readinessState) · 이 이벤트 인증키(eventAuthKey, 기동 때 읽음).
+            # DB · Redis 는 넣지 않는다(공용 의존성이 잠깐 흔들려도 모든 Pod 가 한꺼번에 빠지지 않게 — issuance-api application.yml). 실패하면 트래픽에서만 빠짐
             httpGet:
               path: /actuator/health/readiness
               port: management
@@ -142,7 +143,10 @@ spec:
   endpoints:
     - port: management
       path: /actuator/prometheus
-      interval: 15s
+      interval: {{ .Values.api.metrics.interval }}
+      {{- with .Values.api.metrics.scrapeTimeout }}
+      scrapeTimeout: {{ . }}
+      {{- end }}
 {{- $p := include "event.plan" . | fromJson }}
 {{- $keda := include "event.useKeda" . }}
 ---

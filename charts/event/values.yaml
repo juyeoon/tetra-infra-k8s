@@ -31,6 +31,11 @@ env: dev # TETRA_ENV → 이미지 안 values/values-dev.yml
 api:
   port: 8080 # 요청
   managementPort: 8081 # 헬스체크 · 지표 (요청 스레드와 분리 — issuance B6)
+  # 지표 수집(ServiceMonitor endpoints[0]) — 1초(2026-11-04). 15초면 번호표 몰림(2~3초)이 점 하나에 묻히고 몰림 때 처음 생긴 시리즈의 첫 값을 놓친다.
+  # 모든 플랜 같음. 되돌릴 땐 envs/dev/plans.yaml 에 api: {metrics: {interval: 15s}} (차트 게시 없이 — charts/README.md)
+  metrics:
+    interval: 1s
+    scrapeTimeout: "" # 비우면 interval 과 같다(Prometheus 전역 10s 가 interval 보다 길어서). interval 보다 길면 operator 가 거절
   # PoC 확정 스펙: requests = limits(Guaranteed)
   resources:
     cpu: "1"
