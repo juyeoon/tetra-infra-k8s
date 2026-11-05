@@ -1,0 +1,40 @@
+/* Tetra / 이벤트 인프라 · 자원 지도 — 육각형 한 덩어리(가운데 이 이벤트 Pod, 바깥 풀 노드). 색 = 상태(정상 회색 · 기동 중 · 새 파랑 ·
+   주의 노랑 · 위험 빨강 — 파랑 · 노랑 · 빨강은 이력 띠와 같은 색). 글자 11px(육각형 안 9~11px, onRender 가 크기에 맞춘다) */
+.rm { position: relative; width: 100%; height: 100%; overflow: hidden; font-family: Inter, "Noto Sans KR", sans-serif; font-size: 11px;
+      color: #e6ecf5; }
+.rm-svg { position: absolute; left: 0; top: 0; display: block; width: 100%; height: 100%; }
+.rm-hex polygon { stroke: none; }
+.rm-s0 polygon { fill: #4b5672; }
+.rm-s1 polygon { fill: #5794f2; }
+.rm-s2 polygon { fill: #fade2a; }
+.rm-s3 polygon { fill: #f2495c; }
+.rm-c0 { background: #4b5672; }
+.rm-c1 { background: #5794f2; }
+.rm-c2 { background: #fade2a; }
+.rm-c3 { background: #f2495c; }
+.rm-hex text { fill: #10172a; font-size: 10px; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.rm-s0 text { fill: #e6ecf5; }
+.rm-gone { opacity: 0.4; }
+.rm-hex:hover polygon { stroke: #ffffff; stroke-width: 2; }
+.rm-edge { fill: none; stroke: #bcccdd; stroke-width: 1.5; stroke-linecap: round; pointer-events: none; }
+.rm-edge-shared { stroke: #8e9bb3; stroke-dasharray: 4 3; }
+.rm-head { position: absolute; left: 6px; top: 2px; color: #bcccdd; line-height: 16px; pointer-events: none; }
+.rm-legend { position: absolute; left: 6px; bottom: 2px; line-height: 17px; pointer-events: none; }
+.rm-counts { display: grid; grid-template-columns: auto auto; column-gap: 12px; }
+.rm-sw { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
+.rm-n { margin-left: 4px; color: #ffffff; font-weight: 600; }
+.rm-note { color: #8e9bb3; }
+.rm-line { display: inline-block; width: 16px; margin-right: 5px; vertical-align: 3px; border-top: 1.5px solid #bcccdd; }
+.rm-line-shared { border-top: 1.5px dashed #8e9bb3; }
+.rm-tip { position: absolute; z-index: 2; display: none; padding: 6px 9px; border: 1px solid #404d6b; border-radius: 4px; background: #0b1120;
+          color: #e6ecf5; line-height: 16px; white-space: nowrap; pointer-events: none; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); }
+.rm-tt { font-weight: 600; color: #ffffff; }
+.rm-tsub { color: #8e9bb3; }
+.rm-ts0 { color: #bcccdd; }
+.rm-ts1 { color: #5794f2; }
+.rm-ts2 { color: #fade2a; }
+.rm-ts3 { color: #f2495c; }
+.rm-empty { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; }
+.rm-empty span { padding: 10px 20px; border: 1px solid #404d6b; border-radius: 6px; background: #12192e; color: #bcccdd; font-size: 16px; }
+.rm.is-empty .rm-empty { display: flex; }
+.rm.is-empty .rm-svg, .rm.is-empty .rm-legend, .rm.is-empty .rm-head { opacity: 0.15; }

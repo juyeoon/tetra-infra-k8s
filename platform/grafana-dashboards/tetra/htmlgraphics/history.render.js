@@ -1,12 +1,16 @@
-// Tetra / 이벤트 인프라 · 주의 · 위험 이력 — onRender: 범위 안 계층별 단계 띠 + 기록 목록(주의 · 위험 구간, 최근이 위)
+// Tetra / 이벤트 인프라 · 주의 · 위험 이력 — onRender: 이벤트 시작 ~ 범위 끝의 계층별 단계 띠 + 기록 목록(주의 · 위험 구간, 최근이 위)
 // Prometheus 계층 = 점 단계 코드(단계 × 100 + 순서 — 50 기동 중 · 100 진행 중 · 2xx 주의 · 3xx 위험, 이름은 codeData.reasons)
-// CloudWatch 계층(엣지 · ALB · RDS) = 1분 재료를 왼쪽 칸과 같은 기준으로 판정 — ALB 는 Prometheus 의 Ready 0 · 기동 중과 같은 줄에 겹친다
+// CloudWatch 계층(엣지 · ALB · RDS) = 1분 재료를 계층 상태 칸과 같은 기준으로 판정 — ALB 는 Prometheus 의 Ready 0 · 기동 중과 같은 줄에 겹친다
+// 창(2026-11-05 수정 2): 왼쪽 끝 = 이벤트 시작(ev_start — 트래픽 라이브 Q 와 같은 값)이 고른 범위 시작보다 앞이면 거기부터. Prometheus 계층은 변수 hist_w
+// 창의 서브쿼리라 그 앞부터 와 있다. 고른 범위 시작 앞은 띠를 옅게, CloudWatch 계층이 그 앞을 못 읽었으면(지난 범위) 회색 + 목록 끝에 안내
 const hi = htmlNode.hi;
 if (!hi) return;
 const cfg = codeData;
 const now = Date.now();
 const to = data.timeRange ? data.timeRange.to.valueOf() : now;
-const from = data.timeRange ? data.timeRange.from.valueOf() : now - 1800000;
+const panelFrom = data.timeRange ? data.timeRange.from.valueOf() : now - 1800000; // CloudWatch 계층이 읽은 구간 시작(지금 모드면 넓힌 창)
+const picked = Number(getTemplateSrv().replace('${__from}')); // 고른 범위 시작(대시보드 — 패널 timeFrom 과 상관없다)
+const rangeFrom = Number.isFinite(picked) && picked > 0 && picked < to ? picked : panelFrom;
 const live = now - to < 90000;
 const ok = (x) => x !== null && x !== undefined && !Number.isNaN(x);
 
@@ -27,6 +31,10 @@ for (const k of Object.keys(series)) series[k].sort((a, b) => a[0] - b[0]);
 const empty = !(series.alive && series.alive.length);
 hi.root.classList.toggle('is-empty', empty);
 hi.empty.textContent = empty ? cfg.empty : '';
+// 왼쪽 끝 — 이벤트 시작이 고른 범위 시작보다 앞이면(범위에 이벤트가 있을 때만) 이벤트 시작, 아니면 고른 범위 시작
+const evStart = series.ev_start && series.ev_start.length ? series.ev_start[0][1] : null;
+const from = !empty && evStart !== null && evStart > 0 && evStart < rangeFrom ? evStart : rangeFrom;
+const cwFrom = Math.max(from, panelFrom); // CloudWatch 계층이 실제로 읽은 구간 시작
 
 const lvOf = (c) => Math.floor(c / 100) + (c % 100 >= 50 ? 0.5 : 0);
 const lvClass = (lv) => 'hi-lv' + (lv === 0.5 ? '05' : String(lv));
@@ -113,10 +121,13 @@ function promEntries(key, layerKey) {
 }
 
 // CloudWatch 1분 재료 → 분 시각별 값
+// 범위 끝까지 끝난 분만(점 시각 = 분 시작, 값 = 그 분 전체) — 범위 끝이 13:20:10 이면 13:20 점은 쓰지 않는다(칸의 cw_done 과 같다)
 function minutes(keys) {
   const m = new Map();
+  const done = to - (cfg.cw_period || 60) * 1000;
   for (const k of keys) {
     for (const [t, v] of series[k] || []) {
+      if (t > done) continue;
       const key = Math.floor(t / 60000) * 60000;
       const row = m.get(key) || {};
       row[k] = (row[k] || 0) + v; // 같은 분 여러 계열(SEARCH)이면 더한다(합 · 하나뿐인 최대 계열)
@@ -200,7 +211,16 @@ rows.forEach((r, i) => {
     const s = Math.max(from, now - cfg.cw_lag * 1000);
     hi.el('rect', { x: x(s).toFixed(1), y: y, width: Math.max(0, x(to) - x(s)).toFixed(1), height: h, class: 'hi-lag' }, bands);
   }
+  if (r.cw && cwFrom > from + 1000) { // 지난 범위 — CloudWatch 는 고른 범위만 읽었다(그 앞은 회색)
+    hi.el('rect', { x: x(from).toFixed(1), y: y, width: Math.max(0, x(cwFrom) - x(from)).toFixed(1), height: h, class: 'hi-nocw' }, bands);
+  }
 });
+// 고른 범위 시작 앞(이벤트 시작 ~ 범위 시작)은 옅게 + 범위 시작 점선 — 지금 보는 범위가 보이게
+if (from < rangeFrom) {
+  const xs = x(rangeFrom);
+  hi.el('rect', { x: hi.left, y: hi.top, width: Math.max(0, xs - hi.left).toFixed(1), height: hi.axisY - hi.top, class: 'hi-before' }, bands);
+  hi.el('line', { x1: xs.toFixed(1), x2: xs.toFixed(1), y1: hi.top, y2: hi.axisY, class: 'hi-start' }, bands);
+}
 
 // 시간 눈금 — 6개 이하
 const choices = [1, 2, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1440].map((m) => m * 60000);
@@ -208,7 +228,9 @@ const tick = choices.find((c) => span / c <= 6) || choices[choices.length - 1];
 for (let t = Math.ceil((from + 9 * 3600000) / tick) * tick - 9 * 3600000; t <= to; t += tick) {
   const xt = x(t);
   hi.el('line', { x1: xt.toFixed(1), x2: xt.toFixed(1), y1: hi.top, y2: hi.axisY, class: 'hi-axis' }, grid);
-  const lab = hi.el('text', { x: xt.toFixed(1), y: hi.axisY + 12, class: 'hi-tick hi-axis', 'text-anchor': 'middle' }, grid);
+  const edge = xt > hi.W - 20; // 오른쪽 끝 눈금 글자가 잘리지 않게 끝을 맞춘다
+  const lab = hi.el('text', { x: (edge ? hi.W - 2 : xt).toFixed(1), y: hi.axisY + 12, class: 'hi-tick hi-axis', 'text-anchor': edge ? 'end' : 'middle' },
+    grid);
   lab.textContent = kst(t, false);
 }
 
@@ -243,15 +265,23 @@ line([['시각', ''], ['계층', ''], ['등급', ''], ['이유', ''], ['길이',
 if (!recs.length) {
   const d = document.createElement('div');
   d.className = 'hi-none';
-  d.textContent = empty ? '' : '범위 안 주의 · 위험 없음';
+  d.textContent = empty ? '' : from < rangeFrom ? '이벤트 시작부터 주의 · 위험 없음' : '범위 안 주의 · 위험 없음';
   list.appendChild(d);
 }
-for (const r of recs.slice(0, cfg.rows)) {
+const cwNote = !empty && cwFrom > from + 60000; // CloudWatch 계층이 이벤트 시작부터가 아니다(지난 범위)
+const maxRows = (hi.rows || cfg.rows) - (cwNote ? 1 : 0); // 패널 높이에 맞춘 줄 수(onInit) — 안내 한 줄 몫을 뺀다
+for (const r of recs.slice(0, maxRows)) {
   line([[kst(r.s, r.sec), ''], [r.layer, ''], [r.lv >= 3 ? '위험' : '주의', 'hi-g' + r.lv], [r.why, ''], [dur(r.len), '']]);
 }
-if (recs.length > cfg.rows) {
+if (recs.length > maxRows) {
   const d = document.createElement('div');
   d.className = 'hi-more';
-  d.textContent = '그 앞 ' + (recs.length - cfg.rows) + '건 더 — 범위를 좁혀 본다';
+  d.textContent = '그 앞 ' + (recs.length - maxRows) + '건 더 — 범위 끝을 앞으로 옮겨 본다';
+  list.appendChild(d);
+}
+if (cwNote) {
+  const d = document.createElement('div');
+  d.className = 'hi-more';
+  d.textContent = 'CloudWatch 계층(엣지 · ALB · RDS)은 ' + kst(cwFrom, false) + ' 부터(고른 범위) — 그 앞은 위 링크 \'이벤트 전체\'';
   list.appendChild(d);
 }

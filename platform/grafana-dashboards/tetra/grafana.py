@@ -942,12 +942,13 @@ def data_link(title, url):
 
 
 # ---------- 변수 ----------
-def query_var(name, label, query, regex="", hide=False, description=""):
+def query_var(name, label, query, regex="", hide=False, description="", refresh=1):
     """Prometheus 쿼리 변수 (데이터 소스 uid 고정). query_result(...) 의 줄마다 regex 의 이름 묶음 (?<value>…) · (?<text>…)
-    순서는 쿼리 결과 그대로(sort_desc 등으로 정한다 — 첫 값이 기본). 대시보드를 열 때 한 번 읽는다. hide = 위에 안 보인다"""
+    순서는 쿼리 결과 그대로(sort_desc 등으로 정한다 — 첫 값이 기본). hide = 위에 안 보인다
+    refresh 1 = 대시보드를 열 때(과 고른 변수가 바뀔 때) 한 번, 2 = 시간 범위가 바뀔 때마다 — 13.2.3 은 자동 새로고침마다도 다시 읽는다(2026-11-05 확인)"""
     return {"type": "query", "name": name, "label": label, "description": description, "datasource": dict(PROM),
             "query": {"query": query, "refId": f"{name}-Variable-Query"}, "definition": query, "regex": regex,
-            "sort": 0, "refresh": 1, "hide": 2 if hide else 0, "multi": False, "includeAll": False,
+            "sort": 0, "refresh": refresh, "hide": 2 if hide else 0, "multi": False, "includeAll": False,
             "current": {}, "options": [], "skipUrlSync": False}
 
 

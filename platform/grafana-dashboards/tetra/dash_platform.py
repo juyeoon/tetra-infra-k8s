@@ -143,7 +143,7 @@ EVENTS_RUNNING = ('count(sum by (label_tetra_io_event_id) (kube_pod_labels{label
 EVENTS_ENDED = ('count(count by (name) (last_over_time(argocd_app_info{project="events"}[24h])) '
                 'unless on(name) count by (name) (argocd_app_info{project="events"})) or vector(0)')  # 24시간 안에 사라진 이벤트 앱
 NODE_CPU = ('(1 - avg by (nodename) (rate(node_cpu_seconds_total{mode="idle"}[5m]) * on(instance) group_left(nodename) '
-            'node_uname_info))')  # 노드별 CPU 실사용(node-exporter, 모든 코어 대비) — ② 노드 막대 · 이벤트 인프라 노드 벌집
+            'node_uname_info))')  # 노드별 CPU 실사용(node-exporter, 모든 코어 대비) — ② 노드 막대 · 이벤트 인프라 자원 지도
 TSDB_BYTES = ("max(prometheus_tsdb_storage_blocks_bytes + prometheus_tsdb_wal_storage_size_bytes "
               "+ prometheus_tsdb_head_chunks_storage_size_bytes)")
 

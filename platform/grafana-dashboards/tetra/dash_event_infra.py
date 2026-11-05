@@ -3,20 +3,20 @@
 # 시간: 관제 = 최근 30분 · 10초 갱신, 이력 = 위 링크 '이벤트 전체' · '장애 구간'(숨은 변수가 Prometheus 로 계산한 ms). 변수 테넌트 → 이벤트(F1 과 같다)
 # 주소에 from · to 없이 열거나 이벤트를 바꾸면 트래픽 라이브 패널(htmlgraphics/event_range.js)이 범위를 '이벤트 전체'로 옮긴다
 # CloudFront · api-gate · RDS 는 공용 구간 — 이벤트별 숫자가 없어 '공용 · 전체'. CloudWatch 칸은 SQL 서버 식으로 판정(이벤트 밖은 '–')
-# 칸 값은 범위 끝 기준 최근 5분 안 가장 나쁜 값(CloudWatch 6분, 파랑은 지금) — 범위 전체는 ① 오른쪽 '주의 · 위험 이력'. 기준은 Console TrafficRules ·
+# 칸 값은 범위 끝 기준 최근 5분 안 가장 나쁜 값(CloudWatch 6분, 파랑은 지금) — 범위 전체는 ② '주의 · 위험 이력'. 기준은 Console TrafficRules ·
 # F1 상수(event_common). 기동 중 Pod(생성 3분 안 처음 Ready 전)는 판정에서 뺀다. Loki 가 필요한 것(k8s 이벤트 로그 · 주석)은 Loki 뒤에
 from dash_platform import ADDONS_OK, NODE_CPU, RUNNING, SYSTEM_READY
 from event_common import (ALIVE, API_GATE, API_PENDING, API_POD, API_READY, APP_NODES, APP_PODS, APP_POOL_REQ_DANGER, APP_POOL_REQ_STEPS,
                           AT_MAX, BUSY_FULL, CF, CLAIM_P95, CLEANUP, CW_MIN_REQ, EMPTY, ERR_DANGER, ERR_DANGER_PCT, ERR_WARN, ERR_WARN_PCT,
                           EV, EXCL, HPA_DESIRED, HPA_MAX, ISSUANCE_ALB, JOB, KEDA_ERRORS, NS, OOM_SEL, P95_DANGER, P95_EITHER, P95_WARN,
-                          POOL_FULL, POOL_HIT, RDS, RDS_CONN_DANGER, RDS_CONN_WARN, RDS_CPU_WARN, RDS_MAX_CONNECTIONS, REDIS_CPU_DANGER,
-                          REDIS_DOWN_1M, REDIS_MEM, REDIS_MEM_WARN, REDIS_POD, REDIS_UP, REQ, RESTARTS_SEL, SAT_IMPACT, SAT_LONG_THROTTLE,
+                          POD_THROTTLE, POOL_FULL, POOL_HIT, RDS, RDS_CONN_DANGER, RDS_CONN_WARN, RDS_CPU_WARN, RDS_MAX_CONNECTIONS, REDIS_CPU_DANGER,
+                          REDIS_DOWN_1M, REDIS_MEM, REDIS_MEM_WARN, REDIS_POD, REDIS_UP, REQ, RESTARTS_SEL, SAT_IMPACT, SAT_LONG_THROTTLE, SAT_POINTS,
                           SAT_LONG_TOMCAT, SCRAPE_GAP, SESSIONS, SPAN, STARTING, THROTTLE_DANGER, THROTTLE_RUN, TOMCAT_BUSY, TOMCAT_CUR,
                           TOMCAT_MAX, TOMCAT_THREADS, VARIABLES, api_name, busy_max, cf_5xx_count, claim_heatmap, error_ratio, first_seen,
                           in_event, last_seen, pct_or_dash, pods, present, quantile, redis_errors, req_peak, rps, short_pod, startup_dist,
                           startup_scaled, STARTING_RATE, STARTUP_WARN, tg_search)
 from grafana import (ANY_RED, BLUE, CW_USE1, EMPTY_TEXT, GRAY, GREEN, HEAT_BLUE, LEVELS, ORANGE, PURPLE, RED, TILE_EMPTY, TRANSPARENT, USAGE,
-                     YELLOW, bar_lcd, by_name, cw, cw_expr, dashboard, gray_empty, html_graphics, line, link, marked_cell, nan_free, of_max, polystat,
+                     YELLOW, bar_lcd, by_name, cw, cw_expr, dashboard, gray_empty, html_graphics, line, link, marked_cell, nan_free, of_max,
                      prom, query_var, ref_at, ref_line, row, series, sql, sql_refs, stack, status_tile, steps, strip, table,
                      text_labels, timeline, timeseries, value_map, worst)
 
@@ -44,7 +44,8 @@ WIN = 300  # 초
 REC = f"[{WIN}s:15s]"
 CW_WIN = 360  # 초 — CloudWatch 칸 창. 1분 지표가 1~3분 늦게 들어와 6분(F3 RECENT 와 같다)
 ALIVE_REC = f"max(max_over_time(up{{{JOB}}}[{WIN}s]))"  # 최근 5분 안에 이벤트 앱 수집이 있었다
-QUIET = "최근 5분 데이터 없음 · 이력 패널"  # 범위에는 이벤트가 있는데 범위 끝 5분에는 없다(끝난 이벤트의 '이벤트 전체' 등)
+QUIET = "최근 5분 데이터 없음 · 아래 이력"  # 범위에는 이벤트가 있는데 범위 끝 5분에는 없다(끝난 이벤트의 '이벤트 전체' 등)
+# — 범위 전체는 ② '주의 · 위험 이력'(칸 · 자원 지도 바로 아래 줄)
 
 
 def rk(x):
@@ -120,6 +121,22 @@ INFRA_VARIABLES = [v for v in VARIABLES if v["name"] != "api"] + [
     ms_var("inc_to", "장애 끝(ms)", f"{INC_TO} or on() {EV_TO}", "그 마지막 시각 + 5분 — 없으면 이벤트 끝"),
 ]
 
+# '주의 · 위험 이력' 창(2026-11-05 수정 2) — 고른 범위가 아니라 '이벤트 시작 ~ 범위 끝'. 이벤트 시작 = 트래픽 라이브 숨은 쿼리 Q(EV_RANGE[0])와
+# 같은 값(데이터 구간 시작 − 5분). 범위에 이 이벤트 앱이 있고 범위 시작이 이벤트 시작보다 뒤일 때만 넓히고, 아니면 범위 그대로
+HIST_SPAN = (f'max(label_replace((max(time() - ({first_seen(SEL)} - 300)) and on() {ALIVE}), "k", "e", "", "") '
+             f'or label_replace(vector($__range_s), "k", "r", "", ""))')  # 창(초) = max(범위 길이, 범위 끝 − 이벤트 시작)
+HIST_STEP = f"clamp_min(ceil(({HIST_SPAN}) / 15000) * 15, 15)"  # 점 간격(초) — 1,000점 안. 창 4시간 남짓까지 15초(앱 수집 간격)
+HIST_LIVE = f"vector((scalar({NEWEST}) - time()) < bool {LIVE_FOR})"  # 1 = 범위 끝이 지금(상대 범위 'now')
+# 변수 값 = 'W초:간격초'(Prometheus 계층 instant 서브쿼리 [$hist_w] — 범위 끝에서 창만큼), 글자 = 'W초'(지금 모드) 또는 '-'(지난 범위).
+# 글자는 이력 패널 timeFrom — 상대 범위(지금 모드)면 CloudWatch 계층도 같은 창으로 넓힌다. Grafana 는 절대 범위에서 패널 timeFrom 을 쓰지 않고,
+# '-'(잘못된 값)는 패널 범위를 그대로 둔다 — 그래서 지난 범위의 CloudWatch 계층은 고른 범위만(이력 패널이 그 앞을 회색으로 표시)
+HIST_VAR = text_labels("vector(1)", [("d", f"round({HIST_SPAN})"), ("s", HIST_STEP), ("n", HIST_LIVE)],
+                       [("w", ["d", "s"], [("(.*);(.*)", "${1}s:${2}s")]),
+                        ("r", ["d", "n"], [("(.*);(.*)", "-"), ("(.*);1", "${1}s")])], keep=("w", "r"))
+HIST_W = query_var("hist_w", "이력 창", f"query_result({HIST_VAR})", regex='/r="(?<text>[^"]*)".*w="(?<value>[^"]*)"/',
+                   hide=True, refresh=2, description="주의 · 위험 이력 창 — 이벤트 시작 ~ 범위 끝(범위에 이벤트가 있고 범위 시작이 그보다 "
+                   "뒤일 때), 아니면 범위. 값 = 'W초:간격초', 글자 = 지금 모드 패널 timeFrom")  # 이 대시보드에만(INFRA_VARIABLES 는 장애 대응도 쓴다)
+
 
 # ---------- ① 요청 흐름 · 계층 상태 (관제) ----------
 LIVE_KEYS = ["sessions", "rps", "p95", "err", "ready", "hpa_max", "hpa_desired", "pod_rps", "pod_ready", "pod_cpu", "redis_cpu",
@@ -131,7 +148,7 @@ REDIS_CPU = f'sum(rate(container_cpu_usage_seconds_total{{{NS},{REDIS_POD},conta
 POD_READY = f'sum by (pod) (kube_pod_status_ready{{{NS},condition="true"}} * on(namespace,pod) group_left() {pods("api")})'
 POD_CPU = (f'sum by (pod) (rate(container_cpu_usage_seconds_total{{{NS},{API_POD},container="api"}}[1m])) / sum by (pod) '
            f'(kube_pod_container_resource_requests{{{NS},{API_POD},container="api",resource="cpu"}})')
-BUSY = 0.8  # Pod 테두리 노랑 · 벌집 노랑 — CPU ÷ requests 80% 이상(시안 범례)
+BUSY = 0.8  # Pod 테두리 노랑 · 자원 지도 Pod 주의 — CPU ÷ requests 80% 이상(시안 범례)
 
 
 def live_flow():
@@ -174,7 +191,8 @@ def live_flow():
                           "onRender": ["htmlgraphics/event_range.js", "htmlgraphics/live_flow.render.js"]}, code)
 
 
-WORST = ("칸 단계 = 범위 끝 기준 최근 5분 안 가장 나쁜 값(CloudWatch 칸은 1분 지표가 늦게 들어와 6분) — 파랑(기동 중 · 진행 중)은 지금. "
+WORST = ("칸 단계 = 범위 끝 기준 최근 5분 안 가장 나쁜 값(CloudWatch 칸은 1분 지표가 늦게 들어와 6분, 범위 끝까지 끝난 분만 — 범위 끝이 분 "
+         "중간이면 그 분은 뺀다) — 파랑(기동 중 · 진행 중)은 지금. "
          "범위 전체에서 언제 무엇이 있었나는 '주의 · 위험 이력'")
 
 
@@ -203,7 +221,17 @@ def sql_tile(title, desc, inputs, cols, value, sub):
     return status_tile(title, f"{desc}. {WORST}", 3, targets + [sql(q)])
 
 
-CW_RECENT = f"UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM {{end}}) - {CW_WIN}"  # CloudWatch 재료의 최근 6분(sql_tile cols 식)
+CW_PERIOD = 60  # 초 — CloudWatch 1분 지표. 점 시각 = 그 분 시작, 값 = 그 분 전체(13:20 점 = 13:20:00 ~ 13:21:00)
+
+
+def cw_done(t, end):
+    """SQL 조건 — CloudWatch 점 t 의 분이 범위 끝(end)까지 끝났다. 범위 끝이 분 중간(13:20:10)이면 그 분(13:20) 점은 범위 끝 뒤 요청까지 담아 쓰지 않는다
+    (2026-11-05 수정 3 — 칸 · 자원 한계 · 이력이 같다. 지금 모드는 그 분 값이 1~3분 늦게 와서 원래 없다)"""
+    return f"UNIX_TIMESTAMP({t}) + {CW_PERIOD} <= {end}"
+
+
+CW_RECENT = (f"UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM {{end}}) - {CW_WIN} AND "
+             f"{cw_done('time', '(SELECT MAX(__value__) FROM {end})')}")  # CloudWatch 재료의 최근 6분, 끝난 분만(sql_tile cols 식)
 CW_RECENT_CV = CW_RECENT.replace("UNIX_TIMESTAMP(time)", "UNIX_TIMESTAMP(cv.time)")  # busy_max · cf_5xx_count 의 where(별칭 cv)
 
 
@@ -474,17 +502,21 @@ def history_panel():
     seoul = {"period": "60"}
     rds_dims = {"DBInstanceIdentifier": RDS}
     cf = {"DistributionId": CF["DistributionId"], "Region": "Global"}
+    def win(expr, legend):  # Prometheus 계층 = 범위 끝에서 이력 창만큼의 instant 서브쿼리(이벤트 시작 ~ 범위 끝, 15초 점 — 변수 hist_w)
+        return prom(f"({expr})[$hist_w]", legend, instant=True)
+
     inputs = {  # 이름 → 쿼리 (codeData.keys = refId → 이름)
-        "c_collect": prom(alive_only(point_code(COLLECT_POINTS)), "수집", interval="15s"),
-        "c_app": prom(alive_only(point_code([APP_STARTING] + [(c, n, cond) for c, n, cond, *_ in APP_REASONS])), "앱 Pod", interval="15s"),
-        "c_redis": prom(alive_only(point_code(REDIS_POINTS)), "Redis", interval="15s"),
-        "c_scale": prom(alive_only(point_code(SCALE_POINTS)), "확장", interval="15s"),
-        "c_platform": prom(point_code(PLATFORM_POINTS), "플랫폼", interval="15s"),  # 클러스터 공용 — 늘
-        "c_alb": prom(alive_only(point_code(ALB_POINTS)), "ALB", interval="15s"),
-        "v_thr": prom(THROTTLE_RUN, "스로틀", interval="15s"), "v_pool": prom(POOL_FULL, "풀 최대 Pod", interval="15s"),
-        "v_pods": prom(f"count(up{{{JOB}}})", "Pod", interval="15s"), "v_busy": prom(f"max({TOMCAT_BUSY})", "바쁜 스레드", interval="15s"),
-        "v_p95": prom(P95_EITHER, "p95", interval="15s"), "v_err": prom(ERR_NOW, "5xx", interval="15s"),
-        "alive": prom(f"max(up{{{JOB}}})", "앱 up", interval="15s"),
+        "c_collect": win(alive_only(point_code(COLLECT_POINTS)), "수집"),
+        "c_app": win(alive_only(point_code([APP_STARTING] + [(c, n, cond) for c, n, cond, *_ in APP_REASONS])), "앱 Pod"),
+        "c_redis": win(alive_only(point_code(REDIS_POINTS)), "Redis"),
+        "c_scale": win(alive_only(point_code(SCALE_POINTS)), "확장"),
+        "c_platform": win(point_code(PLATFORM_POINTS), "플랫폼"),  # 클러스터 공용 — 늘
+        "c_alb": win(alive_only(point_code(ALB_POINTS)), "ALB"),
+        "v_thr": win(THROTTLE_RUN, "스로틀"), "v_pool": win(POOL_FULL, "풀 최대 Pod"),
+        "v_pods": win(f"count(up{{{JOB}}})", "Pod"), "v_busy": win(f"max({TOMCAT_BUSY})", "바쁜 스레드"),
+        "v_p95": win(P95_EITHER, "p95"), "v_err": win(ERR_NOW, "5xx"),
+        "alive": win(f"max(up{{{JOB}}})", "앱 up"),
+        "ev_start": prom(EV_RANGE[0], instant=True),  # 이벤트 시작(ms) — 트래픽 라이브 Q 와 같은 식, 띠 · 목록의 왼쪽 끝
         "cf5": cw("AWS/CloudFront", "5xxErrorRate", cf, "Average", "CF 5xx", **use1),
         "cfreq": cw("AWS/CloudFront", "Requests", cf, "Sum", "CF 요청", **use1),
         "fexe": cw("AWS/CloudFront", "FunctionExecutionErrors", API_GATE, "Sum", "실행 오류", **use1),
@@ -508,40 +540,113 @@ def history_panel():
             "cw_min_req": CW_MIN_REQ, "err_warn_pct": ERR_WARN_PCT, "err_danger_pct": ERR_DANGER_PCT, "err_warn": ERR_WARN,
             "err_danger": ERR_DANGER, "p95_warn": P95_WARN, "p95_danger": P95_DANGER, "rds_cpu_warn": RDS_CPU_WARN,
             "rds_conn_warn": round(RDS_MAX_CONNECTIONS * RDS_CONN_WARN), "rds_conn_danger": round(RDS_MAX_CONNECTIONS * RDS_CONN_DANGER),
-            "throttle": THROTTLE_DANGER, "cw_lag": 180, "rows": 6}
-    return html_graphics("주의 · 위험 이력", "범위 안 계층마다 단계 띠(정상 초록 · 기동 중 · 진행 중 파랑 · 주의 노랑 · 위험 빨강, 왼쪽 칸과 같은 기준)와 "
-                         "기록 목록(주의 · 위험 구간 — 시작 시각 · 계층 · 등급 · 이유 · 길이, 최근이 위). Prometheus 계층(수집 · 앱 Pod · Redis · 확장 · "
-                         "플랫폼 · ALB 의 Ready)은 15초 점, CloudWatch 계층(엣지 · ALB · RDS)은 1분 — 분당 요청 "
-                         f"{CW_MIN_REQ}건 미만인 분은 비율 · p99 판정에서 빼고, 지금 모드에서 끝 3분은 아직 안 들어왔을 수 있어 회색. 이유 값 = 그 구간 최대"
-                         "(앱 Pod 순간 포화는 칸 부제에 원본 샘플 시각). 길이 = 이어진 점 수 × 간격. 패널 플러그인 HTML graphics — JS 는 이 저장소 "
-                         "tetra/htmlgraphics/", 10, targets,
-                         {"html": "htmlgraphics/history.html", "css": "htmlgraphics/history.css",
-                          "onInit": "htmlgraphics/history.init.js", "onRender": "htmlgraphics/history.render.js"}, code)
+            "throttle": THROTTLE_DANGER, "cw_lag": 180, "cw_period": CW_PERIOD, "rows": 6}  # cw_period — 끝나지 않은 분은 뺀다(cw_done)
+    p = html_graphics("주의 · 위험 이력", "이벤트 시작 ~ 범위 끝의 계층마다 단계 띠(정상 초록 · 기동 중 · 진행 중 파랑 · 주의 노랑 · 위험 빨강, 위 계층 "
+                      "상태 칸과 같은 기준)와 기록 목록(주의 · 위험 구간 — 시작 시각 · 계층 · 등급 · 이유 · 길이, 최근이 위). 고른 범위가 이벤트 중간부터여도 "
+                      "그 앞 기록이 남고(띠의 범위 시작 앞은 옅게), 범위 끝을 옮기면 기록이 쌓인다. 이벤트 시작 = 위 링크 '이벤트 전체'의 시작(데이터 구간 "
+                      "시작 − 5분), 범위에 이벤트가 없으면 고른 범위. Prometheus 계층(수집 · 앱 Pod · Redis · 확장 · 플랫폼 · ALB 의 Ready)은 15초 점, "
+                      f"CloudWatch 계층(엣지 · ALB · RDS)은 1분(범위 끝까지 끝난 분만) — 분당 요청 {CW_MIN_REQ}건 미만인 분은 비율 · p99 판정에서 빼고, 지금 모드에서 끝 3분은 "
+                      "아직 안 들어왔을 수 있어 회색. CloudWatch 계층은 지금 모드(상대 범위)만 이벤트 시작부터 읽고, 지난 범위(절대 범위 — Grafana 가 패널 "
+                      "시간 덮어쓰기를 하지 않는다)는 고른 범위만 — 그 앞은 회색, 기록은 위 링크 '이벤트 전체'로. 이유 값 = 그 구간 최대(앱 Pod 순간 포화는 칸 "
+                      "부제에 원본 샘플 시각). 길이 = 이어진 점 수 × 간격. 패널 플러그인 HTML graphics — JS 는 이 저장소 tetra/htmlgraphics/", 16, targets,
+                      {"html": "htmlgraphics/history.html", "css": "htmlgraphics/history.css",
+                       "onInit": "htmlgraphics/history.init.js", "onRender": "htmlgraphics/history.render.js"}, code)
+    p["timeFrom"] = "${hist_w:text}"  # 지금 모드 = 'W초'(CloudWatch 계층도 이벤트 시작부터), 지난 범위 = '-'(잘못된 값 → 패널 범위 그대로)
+    p["hideTimeOverride"] = True
+    return p
+
+
+# ---------- 자원 지도 (HTML graphics) — 이 이벤트 발급 Pod · app · redis · system 풀 노드(공용)를 육각형 하나씩, 한 덩어리 ----------
+# 2026-11-05 ② 의 벌집 4개(polystat — Pod CPU · 풀별 노드 CPU)를 바꿨다. 식은 그 벌집 그대로(Pod CPU ÷ requests · 노드 실사용 · 생긴 지 10분)이고,
+# 값만 범위 최대(Pod) · 끝 값(노드)에서 칸과 같은 E 규칙 — 범위 끝 기준 최근 5분 안 최악, 파랑(기동 중 Pod · 새 노드)은 지금 — 으로 바꿨다
+POD_CPU_DANGER = 0.95  # Pod CPU ÷ requests 위험(2026-11-05 제안) — requests = limits(1코어, Guaranteed)라 100% 가 끝. 1분 평균 95% = 1분 내내
+# 한도에 붙어 있다(CFS 스로틀이 늘 난다 — 앱 Pod 칸의 '30초 넘은 포화'와 같은 뜻). 주의는 라이브 Pod 테두리와 같은 BUSY 80%
+NODE_WARN, NODE_DANGER = (s["value"] for s in USAGE["steps"][1:])  # 노드 실사용 주의 70% · 위험 85%(플랫폼 ② 노드 막대와 같다)
+NODE_YOUNG = 600  # 초 — 생긴 지 10분 안 = 새 노드(파랑). 부팅 · 이미지 받기 CPU(80~90%, 이벤트 13)는 판정에서 뺀다
+MAP_POOLS = ["app", "redis", "system"]  # 가운데 Pod 다음 차례(같은 풀끼리 붙는다)
+NODE_MEMBER = ('max by (node, label_tetra_io_pool) (kube_node_labels{label_tetra_io_pool=~"' + "|".join(MAP_POOLS) + '"})')
+NODE_USED = f'max by (node) (label_replace({NODE_CPU}, "node", "$1", "nodename", "(.*)"))'  # 플랫폼 ② 노드 막대와 같은 식 — 라벨 node 만
+NODE_YOUNG_AT = f"((time() - max by (node) (kube_node_created)) < {NODE_YOUNG})"  # 서브쿼리 안이면 그 점 시각 기준
+NODE_CREATED = f"(max by (node) (kube_node_created) * on(node) group_left(label_tetra_io_pool) {NODE_MEMBER})"  # 값 = 생긴 시각(초)
+POD_READY_OK = f"(({POD_CPU}) and on(pod) ({POD_READY} == 1)) unless on(pod) {STARTING_RATE}"  # 예전 Pod 벌집 식 — 기동(처음 Ready + 1분) 뺀다
+POD_SEEN = f'max by (pod) (kube_pod_created{{{NS}}} * on(namespace,pod) group_left() {pods("api")})'  # 값 = 생성 시각(초) — 놓는 차례
+# Pod 별 순간 포화(2026-11-05 수정 1) — 앱 Pod 칸 점 조건(A1 · A3 · D)을 Pod 마다: THROTTLE_RUN · BUSY_FULL · POOL_HIT 의 max · count 를 by (pod) 로.
+# 순간 포화 = 주의(206 · 207 · 208), 같은 Pod 가 15초 점 SAT_POINTS 개 연속 = 위험(307 · 308 — 칸은 Pod 를 가리지 않고 잰다).
+# 영향(p95 · 5xx)은 Pod 별 값이 아니라 칸에만. Pod 상태 = CPU 기준과 이것 중 나쁜 쪽. 코드 · 이름은 APP_REASONS 와 같다
+P_THR = f"max by (pod) (({POD_THROTTLE}) unless on(pod) {STARTING_RATE})"  # Pod 별 CPU 스로틀(기동 + 1분 뺀다)
+P_BUSY = f"max by (pod) (({TOMCAT_BUSY} >= bool on(pod) {TOMCAT_MAX}) unless on(pod) {STARTING})"  # 1 = 바쁜 스레드 = 최대
+P_POOL = (f"max by (pod) ((({TOMCAT_CUR} >= on(pod) {TOMCAT_MAX}) unless on(pod) ({TOMCAT_CUR} offset 15s >= on(pod) {TOMCAT_MAX} offset 15s)) "
+          f"unless on(pod) {STARTING})")  # 풀이 최대에 닿은 순간(15초 전엔 아님)
+
+
+def p_lasting(flag):
+    """Pod 별 flag(1/0)가 15초 점 SAT_POINTS 개 연속 1 — event_common.lasting_points 의 Pod 별(on() 없이 pod 로 맞춘다)"""
+    w = f"[{15 * SAT_POINTS}s:15s]"
+    return f"((min_over_time(({flag}){w}) == 1) and (count_over_time(({flag}){w}) >= {SAT_POINTS}))"
+
+
+P_SAT = [(206, f"{P_THR} >= {THROTTLE_DANGER}"), (207, f"{P_BUSY} == 1"), (208, P_POOL),
+         (307, p_lasting(f"{P_THR} >= bool {THROTTLE_DANGER}")), (308, p_lasting(P_BUSY))]
+P_SAT_CODE = "max by (pod) (" + " or ".join(f'label_replace(({e}) * 0 + {c}, "c", "{c}", "", "")' for c, e in P_SAT) + ")"  # 점마다 가장 큰 코드
+P_SAT_AT = {"208": "pool", "207": "busy", "308": "busy", "206": "thr_t", "307": "thr_t"}  # 이유 시각 · 값을 읽을 pod_why 의 r
+
+
+def p_raw_first(cur):
+    """Pod 별 — cur 가 최대(config_max)인 가장 이른 원본 샘플 시각(최근 5분) — 칸의 raw_first 를 Pod 마다"""
+    return f"min by (pod) (min_over_time((timestamp({cur}) and on(pod) ({cur} >= on(pod) {TOMCAT_MAX}))[{WIN}s:15s]))"
+
+
+P_THR_AT = f"min_over_time((timestamp({P_THR} >= {THROTTLE_DANGER})){REC})"  # 스로틀이 처음 50% 를 넘은 15초 점(칸 206 과 같다)
+P_WHY = " or ".join(f'label_replace({e}, "r", "{r}", "", "")' for r, e in [
+    ("pool", p_raw_first(TOMCAT_CUR)), ("busy", p_raw_first(TOMCAT_BUSY)), ("thr_t", P_THR_AT),
+    ("thr", f"{rk(P_THR)} and on(pod) {P_THR_AT}")])  # 이유 시각(초) · 스로틀 최대(넘은 Pod 만)
+RESOURCE_MAP_QUERIES = {  # 이름 → instant 쿼리(범위 끝에서 한 번). 최근 5분 = REC([300s:15s]) — 칸과 같은 창
+    "alive": ALIVE,  # 범위 안에 이벤트 앱이 있었다(없으면 빈 상태 글자)
+    "alive_rec": ALIVE_REC,  # 최근 5분 안에 있었다(없으면 Pod 자리에 QUIET)
+    "pod_seen": short_pod(rk(POD_SEEN)),  # 최근 5분 안에 있던 api Pod
+    "pod_cpu": short_pod(f"max by (pod) ({rk(POD_READY_OK)})"),  # Pod CPU ÷ requests 최근 5분 최대
+    "pod_ready": short_pod(f"{POD_READY} or on(pod) ({POD_SEEN} * 0 - 1)"),  # 지금 Ready 1 · 아님 0 · Ready 조건 없음 -1(노드를 기다리는
+    # Pending — kube_pod_status_ready 가 아직 없다, 이벤트 20 13:07:30 Pod 5개) — 줄이 없으면 지금은 없는 Pod
+    "pod_starting": short_pod(f"max by (pod) ({STARTING})"),  # 지금 기동 중(생성 3분 안 처음 Ready 전 — 칸과 같은 D)
+    "pod_sat": short_pod(f"max by (pod) ({rk(P_SAT_CODE)})"),  # Pod 별 포화 코드 최근 5분 최대(206 ~ 208 주의 · 307 · 308 위험)
+    "pod_why": short_pod(P_WHY),  # 포화 이유 시각 · 스로틀 값(라벨 r)
+    "node_seen": f"max by (node, label_tetra_io_pool) ({rk(NODE_CREATED)})",  # 최근 5분 안에 있던 풀 노드(값 = 생긴 시각)
+    "node_now": NODE_CREATED,  # 지금 있는 풀 노드 — 생긴 지 10분 안이면 새(파랑, JS 가 범위 끝과 비교)
+    "node_cpu": f"max by (node) ({rk(f'({NODE_USED} unless on(node) {NODE_YOUNG_AT}) and on(node) {NODE_MEMBER}')})",  # 새 노드 구간 뺀 최근 5분 최대
+}
+
+
+def resource_map():
+    targets = [prom(e, instant=True) for e in RESOURCE_MAP_QUERIES.values()]
+    code = {"keys": dict(zip(sql_refs(*targets), RESOURCE_MAP_QUERIES)), "empty": EMPTY, "quiet": QUIET, "pools": MAP_POOLS,
+            "pod_warn": BUSY, "pod_danger": POD_CPU_DANGER, "node_warn": NODE_WARN, "node_danger": NODE_DANGER, "young": NODE_YOUNG,
+            "levels": {"0": "정상", "1": "기동 중 · 새", "2": "주의", "3": "위험"},  # 색은 resource_map.css(rm-s* · rm-c*)
+            "sat": {str(c): n for c, n, *_ in APP_REASONS if str(c) in P_SAT_AT}, "sat_at": P_SAT_AT,  # 포화 이유 이름 = 앱 Pod 칸
+            "max_r": 44}
+    return html_graphics("자원 지도", "이 이벤트 발급 Pod 와 app · redis · system 풀 노드(공용 — 클러스터의 모든 이벤트가 같이 쓴다)를 육각형 하나씩, "
+                         "가운데부터 바깥으로 Pod(실선 경계) → app → redis → system(점선 경계) 차례로 쌓는다. 색 = 범위 끝 기준 최근 5분 안 가장 나쁜 "
+                         f"값(위 계층 상태 칸과 같은 규칙): Pod = CPU 사용 ÷ requests(1분 rate, requests = limits 1코어 — 주의 ≥ {BUSY:.0%}, 라이브 Pod "
+                         f"테두리와 같다 · 위험 ≥ {POD_CPU_DANGER:.0%})와 Pod 별 순간 포화(앱 Pod 칸과 같은 점 조건 — CPU 스로틀 ≥ {THROTTLE_DANGER:.0%} · "
+                         "Tomcat 스레드 풀이 최대에 닿음 · 바쁜 스레드 = 최대는 주의, 같은 Pod 가 30초(15초 점 3개) 이어지면 위험, 영향 p95 · 5xx 는 칸에만) 중 "
+                         "나쁜 쪽 — 툴팁에 이유와 시각(풀 · 바쁜 스레드는 원본 샘플 시각), 노드 = CPU 실사용(node-exporter 5분 rate, 플랫폼 ② 노드 막대와 같은 식) 주의 ≥ "
+                         f"{NODE_WARN:.0%} · 위험 ≥ {NODE_DANGER:.0%}, 그 밖은 정상(회색). 파랑 = 지금 기동 중인 Pod(생성 3분 안 처음 Ready 전) · 생긴 지 "
+                         f"{NODE_YOUNG // 60}분 안 노드 — 기동(처음 Ready + 1분) · 새 노드 구간의 CPU 는 판정에서 뺀다. 최근 5분 안에 사라진 Pod · 노드는 "
+                         "흐리게. 육각형 글자 = 풀 · 짧은 이름(Pod 이름 끝 조각, 노드 IP 끝 두 자리 — 안 들어가면 풀만), 마우스를 올리면 이름 · 풀 · CPU · "
+                         "Ready / 기동 중(Pod) · 생긴 시각(노드). 왼쪽 아래 = 상태별 개수 · 풀 표시. 개수가 늘면 육각형이 작아진다(L 플랜 Pod 32 + 노드까지 "
+                         "한 패널). 패널 플러그인 HTML graphics — JS 는 이 저장소 tetra/htmlgraphics/", 10, targets,
+                         {"html": "htmlgraphics/resource_map.html", "css": "htmlgraphics/resource_map.css",
+                          "onInit": "htmlgraphics/resource_map.init.js", "onRender": "htmlgraphics/resource_map.render.js"}, code)
 
 
 def watch():
-    return row("① 요청 흐름 · 계층 상태", [
-        line(10, live_flow(), history_panel()), line(2, *tiles())])
+    return row("① 요청 흐름 · 자원 지도 · 계층 상태", [
+        line(10, live_flow(), resource_map()), line(2, *tiles())])
 
 
-# ---------- ② 자원 한계 · Pod · 노드 ----------
-POLY_NONE = -2  # 벌집 빈 상태 육각형('이벤트 없음' · '노드 없음') — 고른 줄과 같은 #1F2F52
-POLY_STEPS = [(POLY_NONE, "#1F2F52"), (-1, "#2B3A55"), (0, "#1F60C4"), (0.6, "#3D8FE0"),
-              (BUSY, "#F2B53C")]  # 없음 / 기동 · 새 / 60% 미만 / 60% 이상 / 80% 이상
+# ---------- ② 자원 한계 · 주의 · 위험 이력 ----------
 APP_POOL_REQ = (f'sum((kube_pod_container_resource_requests{{resource="cpu"}} {RUNNING}) * on(node) group_left() '
                 'kube_node_labels{label_tetra_io_pool="app"}) / sum(kube_node_status_allocatable{resource="cpu"} * on(node) '
                 'group_left() kube_node_labels{label_tetra_io_pool="app"})')
-
-
-def poly_map(starting):
-    """벌집 값 매핑 — -1 = starting(기동 · 새), POLY_NONE = 값 글자 없이 이름만('이벤트 없음'), 값 없음 = '–'"""
-    return [{"type": "value", "options": {"-1": {"text": starting, "index": 0}, str(POLY_NONE): {"text": " ", "index": 1}}},
-            {"type": "special", "options": {"match": "null+nan", "result": {"text": "–", "index": 2}}}]
-
-
-def poly_none(label, text, unless):
-    """벌집 빈 상태 — 범위에 없으면(unless 식이 비면) 육각형 하나(값 POLY_NONE, 이름 text)"""
-    return f'(label_replace(vector({POLY_NONE}), "{label}", "{text}", "", "") unless on() {unless})'
 
 
 def with_at(x):
@@ -565,7 +670,13 @@ def saturation():
     names = ["Ready Pod", "KEDA 목표", "CPU 스로틀", "Tomcat 스레드 풀", "DB 커넥션", "Redis CPU", "Redis 메모리",
              "RDS 연결 (공용)", LCU, "app 풀 CPU Requests"]
     tomcat_pool = f"max(({TOMCAT_CUR} / on(pod) {TOMCAT_MAX}) unless on(pod) {STARTING})"  # 풀 ÷ 최대 — 100% = 최대에 닿음(몰림 뒤에도 남는다)
-    targets = [prom(with_at(API_READY) + nan, names[0], instant=True), prom(with_at(HPA_DESIRED) + nan, names[1], instant=True),
+    # KEDA 최대(분모) = 범위 안 마지막 값 — 이벤트 정리 때 ScaledObject(HPA)가 Pod 보다 먼저 지워져 끝 5분에 Ready 만 남으면(이벤트 22 '이벤트 전체'
+    # 21:07:00 HPA 끝 · 21:07:15 Ready 6) 5분 창 값이 없어 분모가 빠졌다(Ready 6 → 600%, 2026-11-05 수정). 최대는 설정값이라 지난 값이 그대로 맞다.
+    # 범위 안에 KEDA 가 아예 없으면 두 줄 모두 비운다(Ready '–' · KEDA 목표 '이벤트 없음'), KEDA 목표만 끝 5분에 없으면 '–'
+    kmax = f"last_over_time(({HPA_MAX})[$__range:15s])"
+    keda_now = f"(vector(-1) and on() {kmax})"  # KEDA 는 범위에 있었는데 끝 5분에 없다 → '–'
+    targets = [prom(f"({with_at(API_READY)}) and on() {kmax}" + nan, names[0], instant=True),
+               prom(f"{with_at(HPA_DESIRED)} or on() {keda_now}" + nan, names[1], instant=True),
                prom(with_at(THROTTLE_RUN) + nan, names[2], instant=True), prom(with_at(tomcat_pool) + nan, names[3], instant=True),
                prom(with_at(f"max(hikaricp_connections_active{{{JOB}}})") + nan, names[4], instant=True),
                prom(with_at(REDIS_CPU) + nan, names[5], instant=True), prom(with_at(REDIS_MEM) + nan, names[6], instant=True)]
@@ -580,11 +691,11 @@ def saturation():
     conn, res, peak, end = refs[base:base + 4]
     end_t = f"(SELECT MAX(__value__) FROM {end})"
     rds_sql = (f"SELECT MAX(__value__) AS `{names[7]}` FROM {conn} "
-               f"WHERE UNIX_TIMESTAMP(time) > {end_t} - {CW_WIN}")  # 최근 6분 최대(CloudWatch 칸과 같다)
+               f"WHERE UNIX_TIMESTAMP(time) > {end_t} - {CW_WIN} AND {cw_done('time', end_t)}")  # 최근 6분 끝난 분 최대(CloudWatch 칸과 같다)
     # 예약 = 범위 안 마지막 ReservedLCUs × 60(분당 값 = 예약 ÷ 60, 15분 묶음으로 9~25분 늦다). 점이 없거나 마지막 값이 0 이면 예약 없음(NULL).
-    # Peak = 최근 15분 PeakLCUs 최대(분 값 그대로 LCU) — 예약은 있는데 Peak 가 없으면 -1('–')
-    r_last = f"(SELECT __value__ FROM {res} ORDER BY time DESC LIMIT 1)"
-    p_max = f"(SELECT MAX(__value__) FROM {peak} WHERE UNIX_TIMESTAMP(time) > {end_t} - {LCU_WIN})"
+    # Peak = 최근 15분 PeakLCUs 최대(분 값 그대로 LCU) — 예약은 있는데 Peak 가 없으면 -1('–'). 둘 다 범위 끝까지 끝난 분만(cw_done)
+    r_last = f"(SELECT __value__ FROM {res} WHERE {cw_done('time', end_t)} ORDER BY time DESC LIMIT 1)"
+    p_max = f"(SELECT MAX(__value__) FROM {peak} WHERE UNIX_TIMESTAMP(time) > {end_t} - {LCU_WIN} AND {cw_done('time', end_t)})"
     lcu_sql = (f"SELECT CASE WHEN COALESCE({r_last}, 0) <= 0 THEN NULL WHEN {p_max} IS NULL THEN -1 "
                f"ELSE {p_max} / ({r_last} * 60) END AS `{LCU}`")
     targets += cw_in + [sql(rds_sql), sql(lcu_sql), prom(with_at(APP_POOL_REQ) + nan, names[9], instant=True)]
@@ -600,7 +711,7 @@ def saturation():
                                                     "mappings": [{"fieldName": "max", "handlerKey": "max", "reducerId": "lastNotNull"},
                                                                  {"fieldName": "unit", "handlerKey": "unit", "reducerId": "lastNotNull"}]}}
 
-    keda_t = of_max_sql(rl(HPA_MAX), "/^(Ready Pod|KEDA 목표)$/", match="byRegexp")
+    keda_t = of_max_sql(kmax, "/^(Ready Pod|KEDA 목표)$/", match="byRegexp")
     hikari_t = of_max_sql(f"max(hikaricp_connections_max{{{JOB}}}) or vector(5)", names[4])
     at_max = {**steps(GREEN, (100, ORANGE)), "mode": "percentage"}  # 최대에 닿으면 주황(Console 주의 'Pod 최대')
     dash = ("mappings", [gray_empty("–")])
@@ -612,16 +723,19 @@ def saturation():
                   f"목표 = KEDA 최대 Pod 대비(값 / 최대, 닿으면 주황), CPU 스로틀은 {THROTTLE_DANGER:.0%} 가 끝(PoC R3 포화, 기동 중 Pod 는 Ready 뒤 1분까지 "
                   "뺀다), Tomcat 스레드 풀 = 풀 ÷ 최대 스레드(가장 높은 Pod — 100% = 최대에 닿음, 풀은 몰림 뒤에도 1~3분 남는다), DB 커넥션 = Hikari "
                   f"사용 중 ÷ Pod 당 풀(지표 값, 없으면 5), Redis CPU = 1코어 대비(단일 스레드), RDS 연결 = max_connections {RDS_MAX_CONNECTIONS} 대비(공용 · "
-                  "CloudWatch 1분, 최근 6분 최대), ALB LCU = 최근 15분 PeakLCUs 최대 ÷ 예약 LCU(ReservedLCUs × 60 — 발급 ALB 공용, 예약이 없으면 '예약 "
+                  "CloudWatch 1분, 최근 6분 끝난 분 최대), ALB LCU = 최근 15분 PeakLCUs 최대 ÷ 예약 LCU(ReservedLCUs × 60 — 발급 ALB 공용, 예약이 없으면 '예약 "
                   f"없음', 예약 값은 15분 묶음으로 늦게 들어온다), app 풀 CPU Requests = Running Pod 요청 ÷ 할당 가능(클러스터 전체 — {APP_POOL_REQ_DANGER:.0%} "
                   "넘으면 다음 Pod 는 새 노드를 기다린다). CloudWatch 줄은 시각을 붙이지 않는다. KEDA 줄은 이벤트(ScaledObject)가 있을 때만 — 밖에서는 "
-                  "'이벤트 없음'", 8, targets,
+                  "'–' · '이벤트 없음'. KEDA 최대(분모)는 범위 안 마지막 값 — 이벤트 정리 때 ScaledObject 가 Pod 보다 먼저 지워져 끝 5분에 Ready 만 "
+                  "남아도 'Ready n / 최대'(KEDA 목표는 끝 5분에 없으면 '–')", 8, targets,
                   transformations=[keda_t, hikari_t, {"id": "concatenate", "options": {"frameNameMode": "drop"}},  # 줄마다 값 하나 — 한 프레임으로
                                    {"id": "filterFieldsByName", "options": {"exclude": {"pattern": "/^Time/"}}},
                                    {"id": "organize", "options": {"indexByName": {n: i for i, n in enumerate(names)}}}],
                   calc="max", no_value=EMPTY, overrides=[
         by_name(names[0], ("thresholds", at_max), dash, shown(names[0])),
-        by_name(names[1], ("thresholds", at_max), ("mappings", [gray_empty("이벤트 없음")]), shown(names[1])),
+        by_name(names[1], ("thresholds", at_max), ("mappings", [
+            {"type": "value", "options": {"-1": {"text": "–", "color": EMPTY_TEXT, "index": 0}}},
+            {"type": "special", "options": {"match": "null+nan", "result": {"text": "이벤트 없음", "color": EMPTY_TEXT, "index": 1}}}]), shown(names[1])),
         by_name(names[2], ("max", THROTTLE_DANGER), ("thresholds", steps(GREEN, (0.35, YELLOW), (THROTTLE_DANGER, RED))), dash, shown(names[2])),
         by_name(names[3], ("thresholds", steps(GREEN, (1, YELLOW))), dash, shown(names[3])),  # 최대 도달 = 주의(순간 포화 — 지속은 앱 Pod 칸)
         by_name(names[4], ("thresholds", {**steps(GREEN, (70, YELLOW), (85, RED)), "mode": "percentage"}), dash, shown(names[4])),
@@ -634,31 +748,8 @@ def saturation():
             {"type": "value", "options": {"-1": {"text": "–", "color": EMPTY_TEXT, "index": 0}}},
             {"type": "special", "options": {"match": "null+nan", "result": {"text": "예약 없음", "color": EMPTY_TEXT, "index": 1}}}])),
         by_name(names[9], ("thresholds", APP_POOL_REQ_STEPS), ("mappings", [gray_empty("노드 없음")]), shown(names[9]))])
-    pod_ready = f"({POD_READY})"
-    pods_expr = short_pod(f"((({POD_CPU}) and on(pod) ({pod_ready} == 1)) unless on(pod) {STARTING_RATE}) or (({pod_ready} == 0) * 0 - 1)")
-    # 범위 최대에서 기동(처음 Ready + 1분 — JVM 시작 · 웜업이 1코어에 붙는다)을 뺀다
-    pods_poly = polystat("Pod CPU ÷ requests", "이 이벤트 api Pod 마다 CPU 사용 ÷ requests. 값 = 범위 안 최대(지난 범위도 마지막 값이 "
-                         "아니라 최대, 기동 — 처음 Ready + 1분 — 은 뺀다), Ready 가 아니면 '기동'. 색 = 60% 미만 · 60% 이상 · 80% 이상(노랑) · 기동 중. 하나만 튀면 "
-                         "부하 분산 문제. 아래 = 노드 풀(label_tetra_io_pool)별 노드 CPU", 16,
-                         [prom(f'{pods_expr} or on() {poly_none("p", "이벤트 없음", ALIVE)}', "{{p}}", interval="15s")], POLY_STEPS,
-                         mappings=poly_map("기동"), radius=32, columns=16, text_px=(9, 12), chars=7)  # 한 줄 16개 × 2줄 = L 32 Pod
-
-    def pool(name, w, cols):
-        used = f'max by (node) (label_replace({NODE_CPU}, "node", "$1", "nodename", "(.*)"))'  # 플랫폼 ② 노드 막대와 같은 식 — 라벨은 node 만(새 · 값이 한 계열)
-        young = "((time() - max by (node) (kube_node_created)) < 600)"  # 생긴 지 10분 안 — 사라지는 노드가 마지막에 '새'로 남지 않게
-        member = f'kube_node_labels{{label_tetra_io_pool="{name}"}}'
-        expr = (f'label_replace((({used}) or on(node) ({young} * 0 - 1)) * on(node) group_left() {member}, '
-                '"short", "$1", "node", "ip-[0-9]+-[0-9]+-([0-9]+-[0-9]+)[.].*")')  # IP 끝 두 자리(25-146). 새 노드 · 수집 전 = -1
-        none = poly_none("short", "노드 없음", f"max_over_time((count({member}))[$__range:1m] @ end())")
-        return polystat(f"{name} 풀 · 노드 CPU", f"{name} 풀 노드별 CPU 실사용 = 1 − idle(node-exporter, 5분 rate — 모든 코어 대비). 값 = "
-                        "범위 끝 값(지난 범위면 그 노드의 마지막 값) — Tetra / 플랫폼 ② 노드 막대와 같은 식 · 같은 기준. 범위 최대로 보면 노드가 "
-                        "뜰 때(부팅 · 이미지 받기) 몇 분 동안의 80~90% 가 잡혀 이벤트 부하와 달라 보인다. 이름 = 노드 IP 끝 두 자리. 생긴 지 "
-                        "10분 안인데 아직 수집 전이면 '새'. 예약률(Requests ÷ 할당 가능)은 왼쪽 자원 한계의 app 풀 CPU Requests",
-                        w, [prom(f"{expr} or on() {none}", "{{short}}", interval="15s")], POLY_STEPS, mappings=poly_map("새"),
-                        operator="lastNotNull", radius=30, columns=cols, text_px=(9, 12), chars=7)
-
-    return row("② 자원 한계 · Pod · 노드", [
-        line(7, lcd, stack(16, (4, pods_poly), (3, [pool("app", 8, 11), pool("redis", 4, 5), pool("system", 4, 5)])))])
+    # Pod · 노드별 CPU 는 ① 자원 지도(예전 이 줄의 벌집 4개), 범위 전체 판정은 오른쪽 이력(띠 왼쪽 · 기록 목록 오른쪽)
+    return row("② 자원 한계 · 주의 · 위험 이력", [line(7, lcd, history_panel())])
 
 
 # ---------- ③ 확장 ----------
@@ -888,5 +979,5 @@ def build():
                     tooltip="앱 5xx ≥ 2% 또는 발급 p95 ≥ 2초인 첫 시각 ~ 마지막 시각(앞뒤 5분), 없으면 이벤트 전체"),
                link("tetra-event-graph", "Tetra / 이벤트 그래프 상세", "var-tenant=${tenant}&var-event=${event}"),
                link("tetra-incident", "Tetra / 이벤트 장애 대응", "var-tenant=${tenant}&var-event=${event}")],
-        tags=["tetra", "event"], time_from=TIME_FROM, refresh="10s", variables=INFRA_VARIABLES,
+        tags=["tetra", "event"], time_from=TIME_FROM, refresh="10s", variables=INFRA_VARIABLES + [HIST_W],
         quick_ranges=[("최근 30분", "now-30m"), ("최근 1시간", "now-1h"), ("최근 3시간", "now-3h")])

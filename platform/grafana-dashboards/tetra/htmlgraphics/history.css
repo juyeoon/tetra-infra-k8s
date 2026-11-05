@@ -1,8 +1,12 @@
-/* Tetra / 이벤트 인프라 · 주의 · 위험 이력 — 위: 계층별 단계 띠 8줄(트래픽 라이브와 같은 남색 바탕), 아래: 기록 목록(최근이 위)
-   글자 11px · 띠 줄 18px(높이 10 패널에 띠 + 목록 6줄). 색 = 계층 상태 칸과 같다(초록 정상 · 파랑 기동 중 · 진행 중 · 노랑 주의 · 빨강 위험) */
+/* Tetra / 이벤트 인프라 · 주의 · 위험 이력 — 계층별 단계 띠 8줄(트래픽 라이브와 같은 남색 바탕) + 기록 목록(최근이 위)
+   넓고 낮은 패널(hi-wide — ② 16칸 × 높이 7)이면 띠 왼쪽 · 목록 오른쪽, 아니면 띠 위 · 목록 아래. 글자 11px · 띠 줄 14~22px(onInit 이 높이에 맞춘다)
+   색 = 계층 상태 칸과 같다(초록 정상 · 파랑 기동 중 · 진행 중 · 노랑 주의 · 빨강 위험) */
 .hi { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; font-family: Inter, "Noto Sans KR", sans-serif;
       font-size: 11px; color: #e6ecf5; }
+.hi.hi-wide { flex-direction: row; align-items: flex-start; }
 .hi-svg { display: block; width: 100%; flex: 0 0 auto; }
+.hi.hi-wide .hi-svg { width: auto; }
+.hi.hi-wide .hi-list { align-self: stretch; min-width: 0; margin-left: 10px; padding: 0 0 0 8px; border-left: 1px solid #1f2f52; }
 .hi-svg text { fill: #bcccdd; font-size: 11px; }
 .hi-svg .hi-tick { fill: #8e9bb3; font-size: 10px; }
 .hi-grid line { stroke: #2b3a55; stroke-width: 1; }
@@ -12,6 +16,9 @@
 .hi-lv2 { fill: #fade2a; }
 .hi-lv3 { fill: #f2495c; }
 .hi-lag { fill: #404d6b; opacity: 0.6; }
+.hi-nocw { fill: #2b3a55; opacity: 0.9; }
+.hi-before { fill: #12192e; opacity: 0.55; }
+.hi-start { stroke: #bcccdd; stroke-width: 1; stroke-dasharray: 3 3; }
 .hi-list { flex: 1 1 auto; overflow: hidden; padding: 2px 0 0 0; }
 .hi-row { display: grid; grid-template-columns: 62px 92px 34px 1fr 58px; gap: 6px; align-items: center; height: 19px; padding: 0 4px;
           border-bottom: 1px solid #1f2f52; white-space: nowrap; }
