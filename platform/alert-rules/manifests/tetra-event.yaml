@@ -77,22 +77,26 @@ spec:
             summary: '발급 · 번호표 p95 {{ $value | humanizeDuration }} — 주의 500ms'
             dashboard: '/d/tetra-incident?var-tenant={{ $labels.tenant_id }}&var-event={{ $labels.event_id }}'
         # Ready Pod = KEDA 최대 — Console podsAtMax. KSM 은 Pod 교체 때 같은 시리즈가 두 벌 남아(5분) 조인 전에 max by 로 접는다
+        # tenant_id 는 비교 뒤 바깥에서 붙인다 — on(namespace, event_id) 일대일 비교는 결과에 on 라벨만 남겨, 안에서 붙이면 빠진다(장애 대응 링크 var-tenant 가 빈 값)
+        # 접속 트리거(s1, 이벤트 차트 0.1.7)가 시작 전에 최대까지 올리면 시작 전에도 울린다 = 플랜보다 많이 와서 최대 Pod 로도 모자람
         - alert: TetraEventPodsAtMax
           expr: |
-            max by (namespace, tenant_id, event_id) (
-              label_replace(label_replace(
-                max by (namespace, deployment) (kube_deployment_status_replicas_ready{deployment=~"issuance-[0-9]+"}),
-                "event_id", "$1", "deployment", "issuance-([0-9]+)"), "tenant_id", "$1", "namespace", "tenant-(.+)")
-              >= on(namespace, event_id)
-              label_replace(
-                max by (namespace, horizontalpodautoscaler) (kube_horizontalpodautoscaler_spec_max_replicas{horizontalpodautoscaler=~"keda-hpa-issuance-[0-9]+"}) > 0,
-                "event_id", "$1", "horizontalpodautoscaler", "keda-hpa-issuance-([0-9]+)")
-            )
+            label_replace(
+              max by (namespace, event_id) (
+                label_replace(
+                  max by (namespace, deployment) (kube_deployment_status_replicas_ready{deployment=~"issuance-[0-9]+"}),
+                  "event_id", "$1", "deployment", "issuance-([0-9]+)")
+                >= on(namespace, event_id)
+                label_replace(
+                  max by (namespace, horizontalpodautoscaler) (kube_horizontalpodautoscaler_spec_max_replicas{horizontalpodautoscaler=~"keda-hpa-issuance-[0-9]+"}) > 0,
+                  "event_id", "$1", "horizontalpodautoscaler", "keda-hpa-issuance-([0-9]+)")
+              ),
+              "tenant_id", "$1", "namespace", "tenant-(.+)")
           for: 3m
           labels:
             severity: warning
           annotations:
-            summary: 'Ready Pod {{ $value }}개 = KEDA 최대 — 더 늘릴 수 없음'
+            summary: 'Ready Pod {{ $value }}개 = KEDA 최대 — 더 늘릴 수 없음(시작 전이면 접속자가 최대 Pod 로 받을 수 있는 수보다 많음)'
             dashboard: '/d/tetra-incident?var-tenant={{ $labels.tenant_id }}&var-event={{ $labels.event_id }}'
         # 발급 API Pod Pending 3분 — 새 노드 확장은 보통 52~95초(2026-11-01). 확장이 막힌 것을 여기서 본다(기본 Overcommit 규칙은 끔)
         - alert: TetraEventApiPending
@@ -187,6 +191,8 @@ spec:
             summary: 'DB 커넥션 대기 {{ $value }}건 1분 넘음'
             dashboard: '/d/tetra-incident?var-tenant={{ $labels.tenant_id }}&var-event={{ $labels.event_id }}'
         # KEDA 가 지표를 못 읽음 — event_common KEDA_ERRORS. 라벨이 exported_namespace · scaledObject 라 바꿔 붙인다
+        # 트리거 둘(s0 요청 수 · s1 접속 수, 이벤트 차트 0.1.7)을 합쳐 센다 — 어느 쪽인지는 keda_scaler_detail_errors_total 의 metric 라벨.
+        # 못 읽은 트리거만 판단에서 빠진다: HPA 는 줄이지 않고, 늘리기는 읽힌 트리거로 한다(Kubernetes HPA algorithm-details)
         - alert: TetraEventKedaScalerError
           expr: |
             sum by (namespace, tenant_id, event_id) (
@@ -200,5 +206,5 @@ spec:
           labels:
             severity: warning
           annotations:
-            summary: 'KEDA 가 지표를 읽지 못함(5분 {{ $value | humanize }}회) — 확장 판단 멈춤'
+            summary: 'KEDA 가 트리거 지표를 읽지 못함(5분 {{ $value | humanize }}회) — 그 트리거 판단만 빠짐(줄이지 않고, 늘리기는 다른 트리거로)'
             dashboard: '/d/tetra-incident?var-tenant={{ $labels.tenant_id }}&var-event={{ $labels.event_id }}'

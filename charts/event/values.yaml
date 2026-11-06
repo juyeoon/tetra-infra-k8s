@@ -47,6 +47,11 @@ api:
   # KEDA — 예상보다 몰릴 때 Pod 를 더 늘린다. 기준: 이벤트별 Pod 당 RPS (PoC 운영 처리량 1,980의 여유)
   scaling:
     targetRpsPerPod: "1500"
+    # 접속 트리거(s1, 0.1.7) — 아직 번호표를 받지 않은 접속자 ÷ 이 값 = 목표 Pod(올림). 플랜보다 많이 온 이벤트를 시작 전에 늘린다
+    # 1,700(2026-11-06): 이벤트 20~28 Pod 당 1,650~1,790명에서 5xx 0 · 번호표 p99 0.04~0.69초, 이벤트 30(L 10만 명, Pod 당 약 3,580명)도 5xx 0 · p99 0.69초.
+    #   플랜 최소가 깔고 있는 값(S 1,667 · M 1,875 · L 1,786)과 같아 플랜 인원만큼 오면 늘지 않는다(HPA 허용 오차 10% — Pod 당 1,870 을 넘어야 는다)
+    # 비우면("") 트리거를 그리지 않는다 — 끌 때는 envs/dev/plans.yaml 에 api: {scaling: {sessionsPerPod: ""}} (차트 게시 없이 — charts/README.md)
+    sessionsPerPod: "1700"
     prometheusAddress: http://kube-prometheus-stack-prometheus.monitoring.svc:9090
     scaleDownStabilizationSeconds: 600
     pollingInterval: 15

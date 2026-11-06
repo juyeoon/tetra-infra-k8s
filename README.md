@@ -134,13 +134,13 @@ platform/alert-rules/
 | --- | --- | --- | --- |
 | TetraEvent5xxRatio | ≥ 2% · 1분 | ≥ 1% · 2분 | 5xx ÷ 요청(health · actuator 제외) — 요청 1 rps 이상일 때만 |
 | TetraEventP95 | ≥ 2초 · 2분 | ≥ 500ms · 2분 | 발급 · 번호표 p95 중 큰 값 |
-| TetraEventPodsAtMax | | 3분 | Ready Pod = KEDA 최대 |
+| TetraEventPodsAtMax | | 3분 | Ready Pod = KEDA 최대 — 시작 전에 울리면 접속자가 최대 Pod 로 받을 수 있는 수보다 많다(접속 트리거, 이벤트 차트 0.1.7) |
 | TetraEventApiPending | | 3분 | 발급 API Pod Pending |
 | TetraEventRedisDown | 2분 | | redis_up · exporter up 0 — 이벤트 정리 중 제외(대시보드 Redis 끊김과 같은 식) |
 | TetraEventRedisMemory | | ≥ 80% · 5분 | |
 | TetraEventTomcatBusy · TetraEventHikariBusy | ≥ 90% · 2분 | ≥ 70% · 2분 | 가장 높은 Pod |
 | TetraEventHikariPending | | > 0 · 1분 | DB 커넥션 대기 |
-| TetraEventKedaScalerError | | 2분 | KEDA 가 지표를 못 읽음(5분 증가) |
+| TetraEventKedaScalerError | | 2분 | KEDA 가 트리거 지표를 못 읽음(5분 증가, 요청 수 · 접속 수 트리거 합) — 그 트리거 판단만 빠진다(줄이지 않고, 늘리기는 다른 트리거로) |
 | TetraSystemNodesLow | < 2대 · 5분 | | system 노드 Ready |
 | TetraPrometheusStorageNearLimit | | > 85% · 1시간 | 저장 ÷ retentionSize(넘으면 14일을 못 채운다) |
 | TetraArgoAppUnhealthy | | 10분 | ArgoCD 앱 Degraded · Missing |

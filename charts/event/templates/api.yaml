@@ -150,7 +150,7 @@ spec:
 {{- $p := include "event.plan" . | fromJson }}
 {{- $keda := include "event.useKeda" . }}
 ---
-# 예상보다 몰릴 때 늘린다 — 이벤트별 Pod 당 RPS 가 목표를 넘으면 (issuance B-5). min = 플랜의 사전 증설 수
+# 예상보다 몰릴 때 늘린다 — 이벤트별 Pod 당 RPS(s0) 나 번호표 전 접속자(s1, 0.1.7)가 목표를 넘으면 (issuance B-5). min = 플랜의 사전 증설 수
 # 항상 둔다. scaledUp=false(또는 XL 처럼 플랜 Pod 0)면 paused-replicas "0" → KEDA 가 0 으로 내리고 멈춘다.
 #   ScaledObject 를 지우는 방식은 KEDA 가 마지막 Pod 수를 그대로 두고, ArgoCD 는 replicas 를 비교하지 않아 0 으로 내려가지 않는다
 apiVersion: keda.sh/v1alpha1
@@ -185,9 +185,23 @@ spec:
               periodSeconds: 15
         scaleDown: # 천천히 — 이벤트 중 줄었다 늘었다 하지 않게
           stabilizationWindowSeconds: {{ .Values.api.scaling.scaleDownStabilizationSeconds }}
+  # 트리거 순서를 바꾸지 말 것 — 대시보드 · 경보가 s0(요청 수) · s1(접속 수)로 구분한다(KEDA 가 목록 순서로 HPA 지표 이름 s<순서>-prometheus 를 붙인다).
+  # HPA 는 트리거마다 목표 Pod 를 구해 큰 값을 쓴다(플랜 최소 · 최대 안에서). metricType 은 둘 다 기본 AverageValue → 목표 Pod = 올림(값 ÷ threshold)
   triggers:
     - type: prometheus
       metadata:
         serverAddress: {{ .Values.api.scaling.prometheusAddress }}
         query: sum(rate(http_server_requests_seconds_count{event_id="{{ include "event.id" . }}",uri!~"/actuator.*"}[1m]))
         threshold: {{ .Values.api.scaling.targetRpsPerPod | quote }}
+    {{- with .Values.api.scaling.sessionsPerPod }}
+    # s1 접속 수 — 아직 번호표를 받지 않은 접속자 = 접속 중 − 번호표 끝. 시작 전에는 접속 중과 같고, 시작 2~5초 뒤 0 이 된다
+    #   → scaleDown 안정화(600초) 뒤 플랜 최소로 돌아간다. 플랜 최소가 바닥이라 플랜 인원만큼 오면 늘지 않는다
+    #   NaN(Valkey 오류) 점은 >= 0 으로 버린다. or on() vector(0) 은 붙이지 않는다 — 시작 뒤 Valkey 오류로 번호표 끝만 비는 순간 접속 중 전체가 값이 되어 Pod 를 최대까지 헛되게 늘린다
+    #   ignoreNullValues 는 적지 않는다(기본 true, 요청 수 트리거와 같다) — Pod 가 아직 없을 때(ScaleUp 직후 1분쯤) 빈 결과를 0 으로 받는다.
+    #   false 면 이 구간이 KEDA 오류가 되어 TetraEventKedaScalerError 가 이벤트마다 울린다
+    - type: prometheus
+      metadata:
+        serverAddress: {{ $.Values.api.scaling.prometheusAddress }}
+        query: clamp_min(max(tetra_event_sessions_active{event_id="{{ include "event.id" $ }}"} >= 0) - max(tetra_event_ticket_last{event_id="{{ include "event.id" $ }}"} >= 0), 0)
+        threshold: {{ . | quote }}
+    {{- end }}
