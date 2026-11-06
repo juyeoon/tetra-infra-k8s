@@ -21,6 +21,7 @@ ABOUT = ("그래프 상세 — 인프라 운영팀이 이벤트 하나의 지표
 # ---------- 대상 (CloudWatch) — CloudFront · api-gate · RDS 는 event_common ----------
 WAF = "tetra-dev-edge"  # CloudFront 웹 ACL(us-east-1), 규칙은 모두 Count
 KEDA_TARGET = 1500  # Pod 당 req/s — 이벤트 차트 targetRpsPerPod 기본값(차트 값이 바뀌면 같이 고친다)
+KEDA_SESSIONS_TARGET = 1700  # Pod 당 번호표 전 접속자 — 이벤트 차트 sessionsPerPod 기본값(0.1.7, 차트 값이 바뀌면 같이 고친다)
 PEAK = "큰 값 = 시간 범위 안 최대(색도 최대 기준). 이름 줄 = 최대에 처음 닿은 시각(한국) · 지금 = 범위 안 마지막 값"
 
 
@@ -244,22 +245,39 @@ def app_pods():
 
 def scaling():
     timeline_ = timeseries("확장 타임라인", "KEDA 목표가 오른 시각 → Ready Pod 가 따라온 시각 = Pod 추가 시간. Pending 이 생긴 시각 → "
-                           "app 노드가 는 시각 = 노드 추가 시간. app 노드는 클러스터 전체(범위에 이 이벤트가 있을 때만)", 12, [
+                           "app 노드가 는 시각 = 노드 추가 시간. app 노드는 클러스터 전체(범위에 이 이벤트가 있을 때만)", 8, [
                                prom(HPA_DESIRED, "KEDA 목표"), prom(API_READY, "Ready Pod"),
                                prom(f"{API_PENDING} or on() {present()}", "Pending Pod"),
                                prom(in_event(APP_NODES), "app 노드")],
                            decimals=0, minmax=(0, None), step=True, no_value=EMPTY, overrides=[
                                ref_line("KEDA 목표"), series("Ready Pod", GREEN, fill=0), series("Pending Pod", ORANGE, fill=0),
                                series("app 노드", PURPLE, fill=0)])
-    trigger = timeseries(f"Pod당 KEDA 트리거 값 · 기준 {KEDA_TARGET:,} req/s", "트리거 값 = KEDA 가 HPA 에 준 지표의 Pod 당 평균(초당 요청, health 제외 — "
-                         f"ScaledObject 쿼리). 점선 = 기준 Pod 당 {KEDA_TARGET:,}(이벤트 차트 기본값) — 넘으면 Pod 를 늘린다. 스케일러 "
-                         "오류 = KEDA 가 지표를 못 읽은 횟수(오른쪽 축)", 6, [
-                             prom(f'max(kube_horizontalpodautoscaler_status_target_metric{{{HPA},metric_target_type="average"}})',
-                                  "트리거 값"),
-                             prom(in_event(f"sum(increase({KEDA_ERRORS}[$__interval]))"), "스케일러 오류", interval="1m")],
-                         unit="reqps", minmax=(0, None), no_value=EMPTY, overrides=[
-                             series("트리거 값", BLUE, thresholds=steps(BLUE, (KEDA_TARGET, RED)), threshold_lines=True),
-                             series("스케일러 오류", ORANGE, right=True, fill=0, unit="none", count=True)])
+    # KEDA 트리거는 ScaledObject 순서대로 HPA 지표 s0-prometheus(요청 수) · s1-prometheus(접속 수, 이벤트 차트 0.1.7) — 단위가 달라 칸을 나눈다
+    def trigger_value(metric):
+        return f'max(kube_horizontalpodautoscaler_status_target_metric{{{HPA},metric_name="{metric}",metric_target_type="average"}})'
+
+    def trigger_errors(metric):  # KEDA_ERRORS 를 이 트리거(라벨 metric)로 좁힌다
+        return in_event(f'sum(increase({KEDA_ERRORS[:-1]},metric="{metric}"}}[$__interval]))')
+
+    errors_note = "스케일러 오류 = 이 트리거 지표를 KEDA 가 못 읽은 횟수(오른쪽 축 — 못 읽은 트리거는 판단에서 빠진다)"
+    trigger_req = timeseries(f"Pod당 KEDA 요청 수 · 기준 {KEDA_TARGET:,} req/s", "요청 수 트리거(s0) = KEDA 가 HPA 에 준 지표의 Pod 당 평균(초당 "
+                             f"요청, health 제외, rate 1m — ScaledObject 쿼리). 점선 = 기준 Pod 당 {KEDA_TARGET:,}(이벤트 차트 기본값) — 1.1배를 "
+                             f"넘으면 Pod 를 늘린다. {errors_note}", 5, [
+                                 prom(trigger_value("s0-prometheus"), "요청 수 트리거"),
+                                 prom(trigger_errors("s0-prometheus"), "스케일러 오류", interval="1m")],
+                             unit="reqps", minmax=(0, None), no_value=EMPTY, overrides=[
+                                 series("요청 수 트리거", BLUE, thresholds=steps(BLUE, (KEDA_TARGET, RED)), threshold_lines=True),
+                                 series("스케일러 오류", ORANGE, right=True, fill=0, unit="none", count=True)])
+    trigger_sessions = timeseries(f"Pod당 KEDA 접속 수 · 기준 {KEDA_SESSIONS_TARGET:,}", "접속 수 트리거(s1, 이벤트 차트 0.1.7 부터) = 아직 번호표를 "
+                                  "받지 않은 접속자(접속 중 − 번호표 끝)의 Pod 당 평균 — 시작 전에는 접속 중 ÷ Pod, 시작 2~5초 뒤 0. 점선 = 기준 Pod 당 "
+                                  f"{KEDA_SESSIONS_TARGET:,}(이벤트 차트 기본값) — 1.1배를 넘으면 시작 전에 Pod 를 늘린다(플랜 최소가 바닥, 시작 10분 뒤 "
+                                  f"돌아온다). 0.1.7 전 이벤트는 이 트리거가 없어 비어 있다. {errors_note}", 5, [
+                                      prom(trigger_value("s1-prometheus"), "접속 수 트리거"),
+                                      prom(trigger_errors("s1-prometheus"), "스케일러 오류", interval="1m")],
+                                  minmax=(0, None), no_value=EMPTY, overrides=[
+                                      series("접속 수 트리거", BLUE, unit="none", count=True,
+                                             thresholds=steps(BLUE, (KEDA_SESSIONS_TARGET, RED)), threshold_lines=True),
+                                      series("스케일러 오류", ORANGE, right=True, fill=0, unit="none", count=True)])
     dist = startup_dist("Pod 기동 시간 분포", 6)
     waited = (f"((max by (pod) (last_over_time(kube_pod_status_scheduled_time{{{NS}}}[$__range])) - max by (pod) "
               f"(last_over_time(kube_pod_created{{{NS}}}[$__range]))) and on(pod) last_over_time({pods('api')}[$__range]))")
@@ -270,7 +288,7 @@ def scaling():
                                 "NodeClaim 생성", instant=True)],
                        empty=EMPTY)
     return row("⑥ 확장", [
-        line(8, timeline_, trigger, stack(6, (6, dist), (2, node_strip)))])
+        line(8, timeline_, trigger_req, trigger_sessions, stack(6, (6, dist), (2, node_strip)))])
 
 
 def redis():

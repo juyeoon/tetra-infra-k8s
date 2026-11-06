@@ -63,6 +63,46 @@ tests:
       - eval_time: 6m
         alertname: TetraEventRedisDown
         exp_alerts: []
+  # Ready Pod 가 KEDA 최대(32)에 3분 붙어 있으면 울린다 — 결과에 tenant_id · event_id 가 남아 링크 var-tenant 가 채워진다.
+  # KSM 두 벌(Pod 교체)이어도 한 건, 최대에 안 닿은 다른 테넌트 이벤트(t2 · 2)는 울리지 않는다
+  - interval: 30s
+    input_series:
+      - series: 'kube_deployment_status_replicas_ready{namespace="tenant-t1",deployment="issuance-1",instance="ksm-a"}'
+        values: '28x2 32x14'
+      - series: 'kube_deployment_status_replicas_ready{namespace="tenant-t1",deployment="issuance-1",instance="ksm-b"}'
+        values: '28x2 32x14'
+      - series: 'kube_horizontalpodautoscaler_spec_max_replicas{namespace="tenant-t1",horizontalpodautoscaler="keda-hpa-issuance-1",instance="ksm-a"}'
+        values: '32x16'
+      - series: 'kube_deployment_status_replicas_ready{namespace="tenant-t2",deployment="issuance-2",instance="ksm-a"}'
+        values: '28x16'
+      - series: 'kube_horizontalpodautoscaler_spec_max_replicas{namespace="tenant-t2",horizontalpodautoscaler="keda-hpa-issuance-2",instance="ksm-a"}'
+        values: '32x16'
+    alert_rule_test:
+      - eval_time: 2m30s
+        alertname: TetraEventPodsAtMax
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: TetraEventPodsAtMax
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: tenant-t1, tenant_id: t1, event_id: "1"}
+            exp_annotations:
+              summary: 'Ready Pod 32개 = KEDA 최대 — 더 늘릴 수 없음(시작 전이면 접속자가 최대 Pod 로 받을 수 있는 수보다 많음)'
+              dashboard: '/d/tetra-incident?var-tenant=t1&var-event=1'
+  # KEDA 접속 트리거(s1)만 지표를 못 읽어도 울린다 — 트리거 둘을 합쳐 센다
+  - interval: 1m
+    input_series:
+      - series: 'keda_scaler_detail_errors_total{namespace="keda",exported_namespace="tenant-t1",scaledObject="issuance-1",metric="s0-prometheus",triggerIndex="0"}'
+        values: '0x10'
+      - series: 'keda_scaler_detail_errors_total{namespace="keda",exported_namespace="tenant-t1",scaledObject="issuance-1",metric="s1-prometheus",triggerIndex="1"}'
+        values: '0+1x10'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: TetraEventKedaScalerError
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: tenant-t1, tenant_id: t1, event_id: "1"}
+            exp_annotations:
+              summary: 'KEDA 가 트리거 지표를 읽지 못함(5분 5회) — 그 트리거 판단만 빠짐(줄이지 않고, 늘리기는 다른 트리거로)'
+              dashboard: '/d/tetra-incident?var-tenant=t1&var-event=1'
   # system 노드 Ready 2 → 1 이 5분 이어지면 울린다
   - interval: 30s
     input_series:

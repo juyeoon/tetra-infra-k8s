@@ -23,6 +23,12 @@
             "interval": { "type": "string", "minLength": 1, "pattern": "^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$", "description": "ServiceMonitor 수집 간격 — CRD 의 Duration 형식(1s · 15s · 1m30s)" },
             "scrapeTimeout": { "type": "string", "pattern": "^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$", "description": "비우면 interval 과 같다. interval 보다 길면 operator 가 거절(스키마로는 비교하지 못한다)" }
           }
+        },
+        "scaling": {
+          "type": "object",
+          "properties": {
+            "sessionsPerPod": { "type": "string", "pattern": "^([1-9][0-9]*)?$", "description": "접속 트리거(s1) Pod 당 접속자 — 양의 정수 문자열(KEDA threshold), 비우면 트리거 없음" }
+          }
         }
       }
     },
