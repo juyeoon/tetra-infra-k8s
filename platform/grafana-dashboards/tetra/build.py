@@ -5,7 +5,7 @@
 #     다시 만든 결과 = 커밋 · 두 번 만들어도 같다 · 패널 id 중복 · gridPos(폭 24 안, 같은 줄 묶음 안에서 겹침)
 #     · 데이터 소스 허용 목록(grafana.DATASOURCE_UIDS) · 기본 패널 또는 허용한 패널 플러그인(grafana.PLUGIN_PANELS — 버전이
 #       kube-prometheus-stack values.yaml 의 preinstall 과 같다) · 패널마다 설명, 제목은 투명 패널 · strip 만 비울 수 있다
-#     · HTML graphics 의 JS · HTML 은 tetra/ 아래 파일({"$file": 경로})을 넣는다 — 금지어(네트워크 · eval · innerHTML · 외부 주소) 없음
+#     · HTML graphics 의 JS · HTML 은 tetra/ 아래 파일({"$file": 경로}, CSS 는 앞에 상태색 변수 "$head")을 넣는다 — 금지어(네트워크 · eval · innerHTML · 외부 주소) 없음
 #     · Canvas 가 읽는 필드 이름이 쿼리(또는 SQL 식의 AS 이름)에 있다 · /d/<uid> 링크가 dashboards.yaml 에 있다 · 대시보드 uid = dashboards.yaml
 #     · 변수: 데이터 소스 허용 목록 안(데이터 소스 변수는 두지 않는다) · 쿼리 · 링크의 $변수 가 대시보드에 있다($__ 내장 제외)
 # 표준 라이브러리만, 시각 · 난수 없음
@@ -40,11 +40,12 @@ def read_file(path):
 
 
 def inline_files(o):
-    """{"$file": tetra/ 기준 경로 또는 경로 목록} → 그 파일 글자(목록이면 차례로 이어서) (HTML graphics 의 HTML · CSS · JS)"""
+    """{"$file": tetra/ 기준 경로 또는 경로 목록[, "$head": 앞에 붙일 글자]} → 그 파일 글자(목록이면 차례로 이어서)
+    (HTML graphics 의 HTML · CSS · JS — CSS 앞 "$head" = grafana.palette_css 상태색 변수)"""
     if isinstance(o, dict):
-        if set(o) == {"$file"}:
+        if "$file" in o and set(o) <= {"$file", "$head"}:
             paths = o["$file"] if isinstance(o["$file"], list) else [o["$file"]]
-            return "".join(read_file(p) for p in paths)
+            return o.get("$head", "") + "".join(read_file(p) for p in paths)
         return {k: inline_files(v) for k, v in o.items()}
     if isinstance(o, list):
         return [inline_files(v) for v in o]

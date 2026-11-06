@@ -1,0 +1,21 @@
+/* Tetra / 이벤트 인프라 · 계층 상태 카드 8개(2026-11-05 디자인 B · 수정 2) — 카드 바탕 = 상태색 투명도(정상 0.06 · 나머지 0.12) 위 패널 바탕,
+   테두리 1.6px 상태색(정상 0.6 · 나머지 0.9), 둥근 10px. 윗줄 계층 이름(--t-name 13px) · 상태 칩(알약 --t-small 11px 700, 바탕 상태색 0.18) /
+   핵심 숫자(--t-big 18px 700) / 아랫줄 나머지(--t-sub 12px, 넘치면 말줄임). 위아래 여백 8px(상태 줄 h3 — 카드 약 88px).
+   판정 없음(범위에 데이터 없음) = 빈 칸 바탕(패널 바탕 그대로) · 중립색 테두리 · 빈 상태 글자 #bcccdd */
+.sc { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; width: 100%; height: 100%; box-sizing: border-box;
+      font-family: Inter, "Noto Sans KR", sans-serif; }
+.sc-card { --k: var(--neutral-rgb); --bg-a: 0.12; --bd-a: 0.9; display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0;
+           box-sizing: border-box; padding: 8px 12px; border: 1.6px solid rgba(var(--k), var(--bd-a)); border-radius: 10px; overflow: hidden;
+           background: linear-gradient(rgba(var(--k), var(--bg-a)), rgba(var(--k), var(--bg-a))), var(--panel-bg, #12192e); cursor: default; }
+.sc-ok { --k: var(--ok-rgb); --bg-a: 0.06; --bd-a: 0.6; }
+.sc-warn { --k: var(--warn-rgb); }
+.sc-danger { --k: var(--danger-rgb); }
+.sc-info { --k: var(--info-rgb); }
+.sc-none { --k: var(--neutral-rgb); --bd-a: 0.6; background: var(--panel-bg, #12192e); }
+.sc-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; line-height: 18px; }
+.sc-name { overflow: hidden; color: #c9d5e4; font-size: var(--t-name, 13px); font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.sc-chip { flex: 0 0 auto; padding: 0 7px; border-radius: 8px; background: rgba(var(--k), 0.18); color: rgb(var(--k)); font-size: var(--t-small, 11px);
+           font-weight: 700; line-height: 17px; white-space: nowrap; }
+.sc-key { overflow: hidden; color: #e6edf6; font-size: var(--t-big, 18px); font-weight: 700; line-height: 22px; white-space: nowrap; text-overflow: ellipsis; }
+.sc-rest { overflow: hidden; color: #9aabc2; font-size: var(--t-sub, 12px); line-height: 16px; white-space: nowrap; text-overflow: ellipsis; }
+.sc-none .sc-rest { color: #bcccdd; }

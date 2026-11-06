@@ -1,10 +1,11 @@
 <div class="rm">
-  <svg class="rm-svg" role="img" aria-label="자원 지도">
+  <svg class="rm-svg" role="img" aria-label="자원 지도 — 이 이벤트 Pod · 노드(공용)">
     <g class="rm-hexes"></g>
     <g class="rm-edges"></g>
   </svg>
-  <div class="rm-head"><div class="rm-time"></div><div class="rm-quiet"></div></div>
-  <div class="rm-legend"></div>
+  <div class="rm-head"><span class="rm-time"></span><span class="rm-count"></span><div class="rm-quiet"></div></div>
+  <button class="rm-chip" type="button" aria-describedby="rm-legend">범례</button>
+  <div class="rm-legend" id="rm-legend" role="tooltip"></div>
   <div class="rm-tip"></div>
   <div class="rm-empty"><span></span></div>
 </div>

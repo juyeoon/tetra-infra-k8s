@@ -320,15 +320,15 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "dark-green",
+                "color": "#269686",
                 "value": null
               },
               {
-                "color": "#C4802A",
+                "color": "#C97011",
                 "value": 0.5
               },
               {
-                "color": "dark-red",
+                "color": "#E3607A",
                 "value": 2.0
               }
             ]
@@ -415,15 +415,15 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "dark-green",
+                "color": "#269686",
                 "value": null
               },
               {
-                "color": "#C4802A",
+                "color": "#C97011",
                 "value": 0.01
               },
               {
-                "color": "dark-red",
+                "color": "#E3607A",
                 "value": 0.02
               }
             ]
@@ -510,15 +510,15 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "dark-green",
+                "color": "#269686",
                 "value": null
               },
               {
-                "color": "#C4802A",
+                "color": "#C97011",
                 "value": 0.01
               },
               {
-                "color": "dark-red",
+                "color": "#E3607A",
                 "value": 0.02
               }
             ]
@@ -597,7 +597,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join((vector(1)) * on() group_left(lv) count_values (\"lv\", ((last_over_time(((max(vector(0) or (label_replace(vector(2), \"c\", \"1\", \"\", \"\") and on() (((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s])) < 0.7 * max_over_time((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s]))[$__range:15s] @ end())) and on() ((deriv((clamp_min(max(tetra_event_ticket_last{event_id=\"$event\"}) - max(tetra_event_cursor{event_id=\"$event\"}), 0))[2m:15s]) >= 0) and on() ((clamp_min(max(tetra_event_ticket_last{event_id=\"$event\"}) - max(tetra_event_cursor{event_id=\"$event\"}), 0)) > 0)))) or (label_replace(vector(3), \"c\", \"2\", \"\", \"\") and on() (((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s])) < 0.5 * max_over_time((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s]))[$__range:15s] @ end())) and on() ((deriv((clamp_min(max(tetra_event_ticket_last{event_id=\"$event\"}) - max(tetra_event_cursor{event_id=\"$event\"}), 0))[2m:15s]) >= 0) and on() ((clamp_min(max(tetra_event_ticket_last{event_id=\"$event\"}) - max(tetra_event_cursor{event_id=\"$event\"}), 0)) > 0)))) or (label_replace(vector(3), \"c\", \"3\", \"\", \"\") and on() ((max(changes(tetra_event_cursor{event_id=\"$event\"}[1m])) == 0) and on() ((clamp_min(max(tetra_event_ticket_last{event_id=\"$event\"}) - max(tetra_event_cursor{event_id=\"$event\"}), 0)) > 0) and on() (max(tetra_event_stock_remaining{event_id=\"$event\"}) > 0))))) and on() (deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s])))[$__range:15s])) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) or on() (vector(-1) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))), \"color_src\", \";\", \"lv\"), \"color\", \"dark-green\", \"color_src\", \"0\"), \"color\", \"dark-blue\", \"color_src\", \"0.5\"), \"color\", \"dark-blue\", \"color_src\", \"1\"), \"color\", \"#C4802A\", \"color_src\", \"2\"), \"color\", \"dark-red\", \"color_src\", \"3\"), \"color\", \"panel-bg\", \"color_src\", \"-1\"), \"lv\", \"\", \"\", \"\"), \"color_src\", \"\", \"\", \"\")",
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join((vector(1)) * on() group_left(lv) count_values (\"lv\", ((last_over_time(((max(vector(0) or (label_replace(vector(2), \"c\", \"1\", \"\", \"\") and on() (((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s])) < 0.7 * max_over_time((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s]))[$__range:15s] @ end())) and on() ((deriv((clamp_min(max(tetra_event_ticket_last{event_id=\"$event\"}) - max(tetra_event_cursor{event_id=\"$event\"}), 0))[2m:15s]) >= 0) and on() ((clamp_min(max(tetra_event_ticket_last{event_id=\"$event\"}) - max(tetra_event_cursor{event_id=\"$event\"}), 0)) > 0)))) or (label_replace(vector(3), \"c\", \"2\", \"\", \"\") and on() (((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s])) < 0.5 * max_over_time((deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s]))[$__range:15s] @ end())) and on() ((deriv((clamp_min(max(tetra_event_ticket_last{event_id=\"$event\"}) - max(tetra_event_cursor{event_id=\"$event\"}), 0))[2m:15s]) >= 0) and on() ((clamp_min(max(tetra_event_ticket_last{event_id=\"$event\"}) - max(tetra_event_cursor{event_id=\"$event\"}), 0)) > 0)))) or (label_replace(vector(3), \"c\", \"3\", \"\", \"\") and on() ((max(changes(tetra_event_cursor{event_id=\"$event\"}[1m])) == 0) and on() ((clamp_min(max(tetra_event_ticket_last{event_id=\"$event\"}) - max(tetra_event_cursor{event_id=\"$event\"}), 0)) > 0) and on() (max(tetra_event_stock_remaining{event_id=\"$event\"}) > 0))))) and on() (deriv(((max(tetra_event_cursor{event_id=\"$event\"}) <= max(tetra_event_ticket_last{event_id=\"$event\"})) or (max(tetra_event_ticket_last{event_id=\"$event\"}) < max(tetra_event_cursor{event_id=\"$event\"})))[1m:15s])))[$__range:15s])) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) or on() (vector(-1) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))), \"color_src\", \";\", \"lv\"), \"color\", \"#269686\", \"color_src\", \"0\"), \"color\", \"#6B7DF0\", \"color_src\", \"0.5\"), \"color\", \"#6B7DF0\", \"color_src\", \"1\"), \"color\", \"#C97011\", \"color_src\", \"2\"), \"color\", \"#E3607A\", \"color_src\", \"3\"), \"color\", \"panel-bg\", \"color_src\", \"-1\"), \"lv\", \"\", \"\", \"\"), \"color_src\", \"\", \"\", \"\")",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -724,7 +724,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join((vector(1)) * on() group_left(lv) count_values (\"lv\", ((max(vector(0) or (label_replace(vector(2), \"c\", \"1\", \"\", \"\") and on() (last_over_time((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))[$__range:15s]) == 1)) or (label_replace(vector(3), \"c\", \"2\", \"\", \"\") and on() ((((max_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))))[$__range:15s])) - ((max_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"})) == 0))[$__range:15s]) or on() (min_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))))[$__range:15s]) - 15)))) / 60 * (last_over_time((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))[$__range:15s]))) >= 5)))) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) or on() (vector(-1) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))), \"color_src\", \";\", \"lv\"), \"color\", \"dark-green\", \"color_src\", \"0\"), \"color\", \"dark-blue\", \"color_src\", \"0.5\"), \"color\", \"dark-blue\", \"color_src\", \"1\"), \"color\", \"#C4802A\", \"color_src\", \"2\"), \"color\", \"dark-red\", \"color_src\", \"3\"), \"color\", \"panel-bg\", \"color_src\", \"-1\"), \"lv\", \"\", \"\", \"\"), \"color_src\", \"\", \"\", \"\")",
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join((vector(1)) * on() group_left(lv) count_values (\"lv\", ((max(vector(0) or (label_replace(vector(2), \"c\", \"1\", \"\", \"\") and on() (last_over_time((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))[$__range:15s]) == 1)) or (label_replace(vector(3), \"c\", \"2\", \"\", \"\") and on() ((((max_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))))[$__range:15s])) - ((max_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"})) == 0))[$__range:15s]) or on() (min_over_time((timestamp((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))))[$__range:15s]) - 15)))) / 60 * (last_over_time((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) >= bool max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"tenant-$tenant\",horizontalpodautoscaler=\"keda-hpa-issuance-$event\"}))[$__range:15s]))) >= 5)))) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) or on() (vector(-1) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))), \"color_src\", \";\", \"lv\"), \"color\", \"#269686\", \"color_src\", \"0\"), \"color\", \"#6B7DF0\", \"color_src\", \"0.5\"), \"color\", \"#6B7DF0\", \"color_src\", \"1\"), \"color\", \"#C97011\", \"color_src\", \"2\"), \"color\", \"#E3607A\", \"color_src\", \"3\"), \"color\", \"panel-bg\", \"color_src\", \"-1\"), \"lv\", \"\", \"\", \"\"), \"color_src\", \"\", \"\", \"\")",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -871,7 +871,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(last_over_time((count((tomcat_threads_current_threads{job=\"issuance-$event\"} >= on(pod) tomcat_threads_config_max_threads{job=\"issuance-$event\"}) unless on(pod) ((((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 180) unless on(namespace,pod) (max_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[180s]) == 1)) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) or on() (0 * max(up{job=\"issuance-$event\"})))[$__range:15s])) or on() vector(-1)",
+          "expr": "(max(label_replace(max_over_time((count((max by (pod) ((((((max_over_time(tomcat_threads_busy_threads{job=\"issuance-$event\"}[15s]) and on(pod) (count_over_time(tomcat_threads_busy_threads{job=\"issuance-$event\"}[1m]) > 8)) or (tomcat_threads_busy_threads{job=\"issuance-$event\"} unless on(pod) (count_over_time(tomcat_threads_busy_threads{job=\"issuance-$event\"}[1m]) > 8)))) >= bool on(pod) tomcat_threads_config_max_threads{job=\"issuance-$event\"}) unless on(pod) ((((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 180) unless on(namespace,pod) (max_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[180s]) == 1)) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))) == 1) or on(pod) (((tomcat_threads_current_threads{job=\"issuance-$event\"} >= on(pod) tomcat_threads_config_max_threads{job=\"issuance-$event\"}) and on(pod) (tomcat_threads_current_threads{job=\"issuance-$event\"} offset 15s < on(pod) tomcat_threads_config_max_threads{job=\"issuance-$event\"} offset 15s)) unless on(pod) ((((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 180) unless on(namespace,pod) (max_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[180s]) == 1)) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))) or on() (0 * max(up{job=\"issuance-$event\"})))[300s:15s]), \"w\", \"rec\", \"\", \"\") or label_replace(count(max by (pod) ((((((((max_over_time(tomcat_threads_busy_threads{job=\"issuance-$event\"}[15s]) and on(pod) (count_over_time(tomcat_threads_busy_threads{job=\"issuance-$event\"}[1m]) > 8)) or (tomcat_threads_busy_threads{job=\"issuance-$event\"} unless on(pod) (count_over_time(tomcat_threads_busy_threads{job=\"issuance-$event\"}[1m]) > 8)))) >= bool on(pod) tomcat_threads_config_max_threads{job=\"issuance-$event\"}) unless on(pod) ((((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 180) unless on(namespace,pod) (max_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[180s]) == 1)) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))) and on(pod) (count_over_time(tomcat_threads_busy_threads{job=\"issuance-$event\"}[1m]) > 8))) == 1), \"w\", \"now\", \"\", \"\"))) or on() vector(-1)",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -1385,7 +1385,7 @@
             "uid": "__expr__"
           },
           "type": "sql",
-          "expression": "SELECT CASE WHEN alive = 0 THEN NULL ELSE mx END AS Value, CASE WHEN alive = 0 THEN '–' WHEN mx = 0 THEN '없음' WHEN sc0 = mx THEN '앱 Pod 포화' WHEN sc1 = mx THEN '확장 막힘' WHEN sc2 = mx THEN 'ALB · 앞단' WHEN sc3 = mx THEN 'Redis' WHEN sc4 = mx THEN 'DB (공용)' WHEN sc5 = mx THEN '앱 오류 · 재시작' END AS top, CASE WHEN alive = 0 THEN '이 구간에 이벤트 없음 · 위⁠ ⁠''⁠이⁠벤⁠트⁠ ⁠전⁠체⁠''⁠로⁠ ⁠이⁠동' WHEN mx = 0 THEN '6계층 모두 정상' WHEN sc0 = mx THEN CONCAT('기준 4개 중 ', CAST(n0 AS CHAR), '개 넘음') WHEN sc1 = mx THEN CONCAT('기준 4개 중 ', CAST(n1 AS CHAR), '개 넘음') WHEN sc2 = mx THEN CONCAT('기준 4개 중 ', CAST(n2 AS CHAR), '개 넘음') WHEN sc3 = mx THEN CONCAT('기준 4개 중 ', CAST(n3 AS CHAR), '개 넘음') WHEN sc4 = mx THEN CONCAT('기준 2개 중 ', CAST(n4 AS CHAR), '개 넘음') WHEN sc5 = mx THEN CONCAT('기준 4개 중 ', CAST(n5 AS CHAR), '개 넘음') END AS sub FROM (SELECT alive, sc0, n0, sc1, n1, sc2, n2, sc3, n3, sc4, n4, sc5, n5, CASE WHEN sc0 = 2 OR sc1 = 2 OR sc2 = 2 OR sc3 = 2 OR sc4 = 2 OR sc5 = 2 THEN 2 WHEN sc0 = 1 OR sc1 = 1 OR sc2 = 1 OR sc3 = 1 OR sc4 = 1 OR sc5 = 1 THEN 1 ELSE 0 END AS mx FROM (SELECT alive, CASE WHEN n0 >= 2 THEN 2 ELSE n0 END AS sc0, n0, CASE WHEN n1 >= 2 THEN 2 ELSE n1 END AS sc1, n1, CASE WHEN n2 >= 2 THEN 2 ELSE n2 END AS sc2, n2, CASE WHEN n3 >= 2 THEN 2 ELSE n3 END AS sc3, n3, CASE WHEN n4 >= 2 THEN 2 ELSE n4 END AS sc4, n4, CASE WHEN n5 >= 2 THEN 2 ELSE n5 END AS sc5, n5 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, x1_1, x1_2, x1_3, x1_4, x2_1, x2_2, x2_3, x2_4, x3_1, x3_2, x3_3, x3_4, x3_5, x4_1, x4_2, x4_3, x5_1, x5_2, x5_3, x5_4, e0_1, e0_2, e0_3, e0_4, e1_1, e1_2, e1_3, e1_4, e2_1, e2_2, e2_3, e2_4, e3_1, e3_2, e3_3, e3_4, e3_5, e4_1, e4_2, e4_3, e5_1, e5_2, e5_3, e5_4, e0_1 + e0_2 + e0_3 + e0_4 AS n0, CASE WHEN x0_1 IS NULL AND x0_2 IS NULL AND x0_3 IS NULL AND x0_4 IS NULL THEN 1 ELSE 0 END AS none0, e1_1 + e1_2 + e1_3 + e1_4 AS n1, CASE WHEN x1_1 IS NULL AND x1_2 IS NULL AND x1_3 IS NULL AND x1_4 IS NULL THEN 1 ELSE 0 END AS none1, e2_1 + e2_2 + e2_3 + e2_4 AS n2, CASE WHEN x2_1 IS NULL AND x2_2 IS NULL AND x2_3 IS NULL AND x2_4 IS NULL THEN 1 ELSE 0 END AS none2, e3_1 + e3_2 + e3_3 + e3_4 + e3_5 AS n3, CASE WHEN x3_1 IS NULL AND x3_2 IS NULL AND x3_3 IS NULL AND x3_4 IS NULL AND x3_5 IS NULL THEN 1 ELSE 0 END AS none3, e4_1 + e4_2 + e4_3 AS n4, CASE WHEN x4_1 IS NULL AND x4_2 IS NULL AND x4_3 IS NULL THEN 1 ELSE 0 END AS none4, e5_1 + e5_2 + e5_3 + e5_4 AS n5, CASE WHEN x5_1 IS NULL AND x5_2 IS NULL AND x5_3 IS NULL AND x5_4 IS NULL THEN 1 ELSE 0 END AS none5 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, x1_1, x1_2, x1_3, x1_4, x2_1, x2_2, x2_3, x2_4, x3_1, x3_2, x3_3, x3_4, x3_5, x4_1, x4_2, x4_3, x5_1, x5_2, x5_3, x5_4, CASE WHEN x0_1 >= 0.5 THEN 1 ELSE 0 END AS e0_1, CASE WHEN x0_2 >= 1 THEN 1 ELSE 0 END AS e0_2, CASE WHEN x0_3 >= (SELECT MAX(NULLIF(__value__, -1)) FROM F) THEN 1 ELSE 0 END AS e0_3, CASE WHEN x0_4 > 0 THEN 1 ELSE 0 END AS e0_4, CASE WHEN (SELECT MAX(NULLIF(__value__, -1)) FROM J) = 1 THEN 1 ELSE 0 END AS e1_1, CASE WHEN x1_2 >= 1 THEN 1 ELSE 0 END AS e1_2, CASE WHEN x1_3 >= 0.7 THEN 1 ELSE 0 END AS e1_3, CASE WHEN (SELECT MAX(NULLIF(__value__, -1)) FROM N) >= 1 THEN 1 ELSE 0 END AS e1_4, CASE WHEN x2_1 >= 1 THEN 1 ELSE 0 END AS e2_1, CASE WHEN x2_2 >= 1 THEN 1 ELSE 0 END AS e2_2, CASE WHEN x2_3 >= 1 THEN 1 ELSE 0 END AS e2_3, CASE WHEN x2_4 >= 1 THEN 1 ELSE 0 END AS e2_4, CASE WHEN x3_1 >= 0.9 THEN 1 ELSE 0 END AS e3_1, CASE WHEN x3_2 >= 0.8 THEN 1 ELSE 0 END AS e3_2, CASE WHEN x3_3 >= 1 THEN 1 ELSE 0 END AS e3_3, CASE WHEN x3_4 >= 1 THEN 1 ELSE 0 END AS e3_4, 0 AS e3_5, CASE WHEN x4_1 >= 80 THEN 1 ELSE 0 END AS e4_1, CASE WHEN x4_2 >= 441 THEN 1 ELSE 0 END AS e4_2, 0 AS e4_3, CASE WHEN x5_1 >= 0.01 THEN 1 ELSE 0 END AS e5_1, CASE WHEN x5_2 >= 1 THEN 1 ELSE 0 END AS e5_2, CASE WHEN x5_3 >= 1 THEN 1 ELSE 0 END AS e5_3, CASE WHEN x5_4 >= 1 THEN 1 ELSE 0 END AS e5_4 FROM (SELECT (SELECT COUNT(*) FROM A) AS alive, (SELECT MAX(NULLIF(__value__, -1)) FROM B) AS x0_1, (SELECT MAX(NULLIF(__value__, -1)) FROM C) AS x0_2, (SELECT MAX(NULLIF(__value__, -1)) FROM E) AS x0_3, (SELECT MAX(NULLIF(__value__, -1)) FROM H) AS x0_4, (SELECT MAX(NULLIF(__value__, -1)) FROM I) AS x1_1, (SELECT MAX(NULLIF(__value__, -1)) FROM K) AS x1_2, (SELECT MAX(NULLIF(__value__, -1)) FROM L) AS x1_3, (SELECT MAX(NULLIF(__value__, -1)) FROM M) AS x1_4, COALESCE((SELECT MAX(__value__) FROM P WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM O) - 360), 0) AS x2_1, COALESCE((SELECT MAX(__value__) FROM Q WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM O) - 360), 0) AS x2_2, (SELECT __value__ FROM S WHERE __value__ IS NOT NULL ORDER BY time DESC LIMIT 1) AS x2_3, COALESCE((SELECT MAX(cv.__value__) FROM T cv JOIN U cr ON cr.time = cv.time WHERE cr.__value__ >= 120 AND UNIX_TIMESTAMP(cv.time) > (SELECT MAX(__value__) FROM O) - 360), 0) AS x2_4, (SELECT MAX(NULLIF(__value__, -1)) FROM V) AS x3_1, (SELECT MAX(NULLIF(__value__, -1)) FROM W) AS x3_2, (SELECT MAX(NULLIF(__value__, -1)) FROM X) AS x3_3, (SELECT MAX(NULLIF(__value__, -1)) FROM Y) AS x3_4, (SELECT MAX(NULLIF(__value__, -1)) FROM Z) AS x3_5, (SELECT MAX(__value__) FROM AA WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM O) - 360) AS x4_1, (SELECT MAX(__value__) FROM AB WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM O) - 360) AS x4_2, (SELECT MAX(__value__) FROM AC WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM O) - 360) AS x4_3, (SELECT MAX(NULLIF(__value__, -1)) FROM AD) AS x5_1, (SELECT MAX(NULLIF(__value__, -1)) FROM AE) AS x5_2, (SELECT MAX(NULLIF(__value__, -1)) FROM AF) AS x5_3, (SELECT MAX(NULLIF(__value__, -1)) FROM AG) AS x5_4) v) e) s) t) u",
+          "expression": "SELECT CASE WHEN alive = 0 THEN NULL ELSE mx END AS Value, CASE WHEN alive = 0 THEN '–' WHEN mx = 0 THEN '없음' WHEN sc0 = mx THEN '앱 Pod 포화' WHEN sc1 = mx THEN '확장 막힘' WHEN sc2 = mx THEN 'ALB · 앞단' WHEN sc3 = mx THEN 'Valkey' WHEN sc4 = mx THEN 'DB (공용)' WHEN sc5 = mx THEN '앱 오류 · 재시작' END AS top, CASE WHEN alive = 0 THEN '이 구간에 이벤트 없음 · 위⁠ ⁠''⁠이⁠벤⁠트⁠ ⁠전⁠체⁠''⁠로⁠ ⁠이⁠동' WHEN mx = 0 THEN '6계층 모두 정상' WHEN sc0 = mx THEN CONCAT('기준 4개 중 ', CAST(n0 AS CHAR), '개 넘음') WHEN sc1 = mx THEN CONCAT('기준 4개 중 ', CAST(n1 AS CHAR), '개 넘음') WHEN sc2 = mx THEN CONCAT('기준 4개 중 ', CAST(n2 AS CHAR), '개 넘음') WHEN sc3 = mx THEN CONCAT('기준 4개 중 ', CAST(n3 AS CHAR), '개 넘음') WHEN sc4 = mx THEN CONCAT('기준 2개 중 ', CAST(n4 AS CHAR), '개 넘음') WHEN sc5 = mx THEN CONCAT('기준 4개 중 ', CAST(n5 AS CHAR), '개 넘음') END AS sub FROM (SELECT alive, sc0, n0, sc1, n1, sc2, n2, sc3, n3, sc4, n4, sc5, n5, CASE WHEN sc0 = 2 OR sc1 = 2 OR sc2 = 2 OR sc3 = 2 OR sc4 = 2 OR sc5 = 2 THEN 2 WHEN sc0 = 1 OR sc1 = 1 OR sc2 = 1 OR sc3 = 1 OR sc4 = 1 OR sc5 = 1 THEN 1 ELSE 0 END AS mx FROM (SELECT alive, CASE WHEN n0 >= 2 THEN 2 ELSE n0 END AS sc0, n0, CASE WHEN n1 >= 2 THEN 2 ELSE n1 END AS sc1, n1, CASE WHEN n2 >= 2 THEN 2 ELSE n2 END AS sc2, n2, CASE WHEN n3 >= 2 THEN 2 ELSE n3 END AS sc3, n3, CASE WHEN n4 >= 2 THEN 2 ELSE n4 END AS sc4, n4, CASE WHEN n5 >= 2 THEN 2 ELSE n5 END AS sc5, n5 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, x1_1, x1_2, x1_3, x1_4, x2_1, x2_2, x2_3, x2_4, x3_1, x3_2, x3_3, x3_4, x3_5, x4_1, x4_2, x4_3, x5_1, x5_2, x5_3, x5_4, e0_1, e0_2, e0_3, e0_4, e1_1, e1_2, e1_3, e1_4, e2_1, e2_2, e2_3, e2_4, e3_1, e3_2, e3_3, e3_4, e3_5, e4_1, e4_2, e4_3, e5_1, e5_2, e5_3, e5_4, e0_1 + e0_2 + e0_3 + e0_4 AS n0, CASE WHEN x0_1 IS NULL AND x0_2 IS NULL AND x0_3 IS NULL AND x0_4 IS NULL THEN 1 ELSE 0 END AS none0, e1_1 + e1_2 + e1_3 + e1_4 AS n1, CASE WHEN x1_1 IS NULL AND x1_2 IS NULL AND x1_3 IS NULL AND x1_4 IS NULL THEN 1 ELSE 0 END AS none1, e2_1 + e2_2 + e2_3 + e2_4 AS n2, CASE WHEN x2_1 IS NULL AND x2_2 IS NULL AND x2_3 IS NULL AND x2_4 IS NULL THEN 1 ELSE 0 END AS none2, e3_1 + e3_2 + e3_3 + e3_4 + e3_5 AS n3, CASE WHEN x3_1 IS NULL AND x3_2 IS NULL AND x3_3 IS NULL AND x3_4 IS NULL AND x3_5 IS NULL THEN 1 ELSE 0 END AS none3, e4_1 + e4_2 + e4_3 AS n4, CASE WHEN x4_1 IS NULL AND x4_2 IS NULL AND x4_3 IS NULL THEN 1 ELSE 0 END AS none4, e5_1 + e5_2 + e5_3 + e5_4 AS n5, CASE WHEN x5_1 IS NULL AND x5_2 IS NULL AND x5_3 IS NULL AND x5_4 IS NULL THEN 1 ELSE 0 END AS none5 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, x1_1, x1_2, x1_3, x1_4, x2_1, x2_2, x2_3, x2_4, x3_1, x3_2, x3_3, x3_4, x3_5, x4_1, x4_2, x4_3, x5_1, x5_2, x5_3, x5_4, CASE WHEN x0_1 >= 0.5 THEN 1 ELSE 0 END AS e0_1, CASE WHEN x0_2 >= 1 THEN 1 ELSE 0 END AS e0_2, CASE WHEN x0_3 >= (SELECT MAX(NULLIF(__value__, -1)) FROM F) THEN 1 ELSE 0 END AS e0_3, CASE WHEN x0_4 > 0 THEN 1 ELSE 0 END AS e0_4, CASE WHEN (SELECT MAX(NULLIF(__value__, -1)) FROM J) = 1 THEN 1 ELSE 0 END AS e1_1, CASE WHEN x1_2 >= 1 THEN 1 ELSE 0 END AS e1_2, CASE WHEN x1_3 >= 0.7 THEN 1 ELSE 0 END AS e1_3, CASE WHEN (SELECT MAX(NULLIF(__value__, -1)) FROM N) >= 1 THEN 1 ELSE 0 END AS e1_4, CASE WHEN x2_1 >= 1 THEN 1 ELSE 0 END AS e2_1, CASE WHEN x2_2 >= 1 THEN 1 ELSE 0 END AS e2_2, CASE WHEN x2_3 >= 1 THEN 1 ELSE 0 END AS e2_3, CASE WHEN x2_4 >= 1 THEN 1 ELSE 0 END AS e2_4, CASE WHEN x3_1 >= 0.9 THEN 1 ELSE 0 END AS e3_1, CASE WHEN x3_2 >= 0.8 THEN 1 ELSE 0 END AS e3_2, CASE WHEN x3_3 >= 1 THEN 1 ELSE 0 END AS e3_3, CASE WHEN x3_4 >= 1 THEN 1 ELSE 0 END AS e3_4, 0 AS e3_5, CASE WHEN x4_1 >= 80 THEN 1 ELSE 0 END AS e4_1, CASE WHEN x4_2 >= 441 THEN 1 ELSE 0 END AS e4_2, 0 AS e4_3, CASE WHEN x5_1 >= 0.01 THEN 1 ELSE 0 END AS e5_1, CASE WHEN x5_2 >= 1 THEN 1 ELSE 0 END AS e5_2, CASE WHEN x5_3 >= 1 THEN 1 ELSE 0 END AS e5_3, CASE WHEN x5_4 >= 1 THEN 1 ELSE 0 END AS e5_4 FROM (SELECT (SELECT COUNT(*) FROM A) AS alive, (SELECT MAX(NULLIF(__value__, -1)) FROM B) AS x0_1, (SELECT MAX(NULLIF(__value__, -1)) FROM C) AS x0_2, (SELECT MAX(NULLIF(__value__, -1)) FROM E) AS x0_3, (SELECT MAX(NULLIF(__value__, -1)) FROM H) AS x0_4, (SELECT MAX(NULLIF(__value__, -1)) FROM I) AS x1_1, (SELECT MAX(NULLIF(__value__, -1)) FROM K) AS x1_2, (SELECT MAX(NULLIF(__value__, -1)) FROM L) AS x1_3, (SELECT MAX(NULLIF(__value__, -1)) FROM M) AS x1_4, COALESCE((SELECT MAX(__value__) FROM P WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM O) - 360 AND UNIX_TIMESTAMP(time) + 60 <= (SELECT MAX(__value__) FROM O)), 0) AS x2_1, COALESCE((SELECT MAX(__value__) FROM Q WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM O) - 360 AND UNIX_TIMESTAMP(time) + 60 <= (SELECT MAX(__value__) FROM O)), 0) AS x2_2, (SELECT __value__ FROM S WHERE __value__ IS NOT NULL AND UNIX_TIMESTAMP(time) + 60 <= (SELECT MAX(__value__) FROM O) ORDER BY time DESC LIMIT 1) AS x2_3, COALESCE((SELECT MAX(cv.__value__) FROM T cv JOIN U cr ON cr.time = cv.time WHERE cr.__value__ >= 120 AND UNIX_TIMESTAMP(cv.time) > (SELECT MAX(__value__) FROM O) - 360 AND UNIX_TIMESTAMP(cv.time) + 60 <= (SELECT MAX(__value__) FROM O)), 0) AS x2_4, (SELECT MAX(NULLIF(__value__, -1)) FROM V) AS x3_1, (SELECT MAX(NULLIF(__value__, -1)) FROM W) AS x3_2, (SELECT MAX(NULLIF(__value__, -1)) FROM X) AS x3_3, (SELECT MAX(NULLIF(__value__, -1)) FROM Y) AS x3_4, (SELECT MAX(NULLIF(__value__, -1)) FROM Z) AS x3_5, (SELECT MAX(__value__) FROM AA WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM O) - 360 AND UNIX_TIMESTAMP(time) + 60 <= (SELECT MAX(__value__) FROM O)) AS x4_1, (SELECT MAX(__value__) FROM AB WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM O) - 360 AND UNIX_TIMESTAMP(time) + 60 <= (SELECT MAX(__value__) FROM O)) AS x4_2, (SELECT MAX(__value__) FROM AC WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM O) - 360 AND UNIX_TIMESTAMP(time) + 60 <= (SELECT MAX(__value__) FROM O)) AS x4_3, (SELECT MAX(NULLIF(__value__, -1)) FROM AD) AS x5_1, (SELECT MAX(NULLIF(__value__, -1)) FROM AE) AS x5_2, (SELECT MAX(NULLIF(__value__, -1)) FROM AF) AS x5_3, (SELECT MAX(NULLIF(__value__, -1)) FROM AG) AS x5_4) v) e) s) t) u",
           "refId": "AH"
         }
       ],
@@ -1396,7 +1396,7 @@
           "noValue": "–",
           "color": {
             "mode": "fixed",
-            "fixedColor": "#8e8e8e"
+            "fixedColor": "#61708A"
           },
           "mappings": [
             {
@@ -1404,22 +1404,22 @@
               "options": {
                 "0": {
                   "text": "정상",
-                  "color": "green",
+                  "color": "#2DB3A0",
                   "index": 0
                 },
                 "1": {
                   "text": "의심",
-                  "color": "yellow",
+                  "color": "#F0A04B",
                   "index": 1
                 },
                 "2": {
                   "text": "원인",
-                  "color": "red",
+                  "color": "#E3607A",
                   "index": 2
                 },
                 "-1": {
                   "text": "수집 없음",
-                  "color": "#8e8e8e",
+                  "color": "#61708A",
                   "index": 3
                 },
                 "9": {
@@ -1429,7 +1429,7 @@
                 },
                 "-2": {
                   "text": "판정 없음",
-                  "color": "#8e8e8e",
+                  "color": "#61708A",
                   "index": 5
                 }
               }
@@ -1440,7 +1440,7 @@
                 "match": "null+nan",
                 "result": {
                   "text": "–",
-                  "color": "#8e8e8e",
+                  "color": "#61708A",
                   "index": 6
                 }
               }
@@ -1510,7 +1510,7 @@
                 },
                 "color": {
                   "field": "Value",
-                  "fixed": "#8e8e8e"
+                  "fixed": "#61708A"
                 },
                 "size": 24,
                 "align": "left",
@@ -1585,7 +1585,7 @@
           "border": {
             "color": {
               "field": "Value",
-              "fixed": "#8e8e8e"
+              "fixed": "#61708A"
             },
             "width": 2,
             "radius": 4
@@ -1633,7 +1633,7 @@
       "type": "stat",
       "id": 9,
       "title": "수집 상태",
-      "description": "발급 앱 up = 수집되는 api Pod 수(up 합) / 그 시점 Ready Pod — 같아야 정상, Ready 인데 수집 안 되는 Pod 가 1분 넘게 이어지면 노랑(F2 수집 칸과 같다). 뜨고 내려갈 때 수집 대상이 먼저 빠지는 1분 안의 어긋남은 건너뛰고 그 앞 점을 보인다 — 숫자와 색이 같은 시점. redis_up = 1 이어야 정상, 지금 0(redis_up 또는 redis-exporter up)이면 노랑, 0 인 채 1분 이어지면 빨강(Console 'Redis 연결 끊김'). 이벤트 정리 중(issuance Deployment 삭제 표시 · 0 으로 줄임)은 빼서 종료 잡음은 울리지 않는다(F2 와 같다). 수집이 끊기면 아래 그래프가 비어 장애처럼 보인다(이벤트 12 는 redis-exporter 가 없어 '수집 없음'). 범위에 고른 이벤트가 없으면 발급 앱 up 0 · redis_up '–'(회색)",
+      "description": "발급 앱 up = 수집되는 api Pod 수(up 합) / 그 시점 Ready Pod — 같아야 정상, Ready 인데 수집 안 되는 Pod 가 1분 넘게 이어지면 노랑(F2 수집 칸과 같다). 뜨고 내려갈 때 수집 대상이 먼저 빠지는 1분 안의 어긋남은 건너뛰고 그 앞 점을 보인다 — 숫자와 색이 같은 시점. Valkey up(지표 redis_up) = 1 이어야 정상, 지금 0(redis_up 또는 exporter up — redis-exporter)이면 노랑, 0 인 채 1분 이어지면 빨강(Console 'Redis 연결 끊김'). 이벤트 정리 중(issuance Deployment 삭제 표시 · 0 으로 줄임)은 빼서 종료 잡음은 울리지 않는다(F2 와 같다). 수집이 끊기면 아래 그래프가 비어 장애처럼 보인다(이벤트 12 는 exporter(redis-exporter)가 없어 '수집 없음'). 범위에 고른 이벤트가 없으면 발급 앱 up 0 · Valkey up '–'(회색)",
       "gridPos": {
         "h": 5,
         "w": 8,
@@ -1665,7 +1665,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "label_replace(label_replace(label_replace(label_join((((min(redis_up{event_id=\"$event\"})) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) * 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0)) * on() group_left(x) count_values (\"x\", last_over_time(((min(up{job=~\".*redis.*\",event_id=\"$event\"})) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0))[$__range:15s] @ end())), \"name_src\", \";\", \"x\"), \"name\", \"redis_up · exporter up ${1}\", \"name_src\", \"(.*)\"), \"x\", \"\", \"\", \"\"), \"name_src\", \"\", \"\", \"\") or on() label_replace(((((min(redis_up{event_id=\"$event\"})) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) * 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0)) >= 0), \"name\", \"redis_up\", \"\", \"\") or on() (label_replace(vector(NaN), \"name\", \"redis_up · 수집 없음\", \"\", \"\") unless on() count_over_time(((((min(redis_up{event_id=\"$event\"})) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) * 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0)) >= 0)[$__range:15s] @ end()) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) or on() (label_replace(vector(NaN), \"name\", \"redis_up\", \"\", \"\") unless on() count_over_time(((((min(redis_up{event_id=\"$event\"})) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) * 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0)) >= 0)[$__range:15s] @ end()))",
+          "expr": "label_replace(label_replace(label_replace(label_join((((min(redis_up{event_id=\"$event\"})) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) * 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0)) * on() group_left(x) count_values (\"x\", last_over_time(((min(up{job=~\".*redis.*\",event_id=\"$event\"})) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0))[$__range:15s] @ end())), \"name_src\", \";\", \"x\"), \"name\", \"Valkey up · exporter up ${1}\", \"name_src\", \"(.*)\"), \"x\", \"\", \"\", \"\"), \"name_src\", \"\", \"\", \"\") or on() label_replace(((((min(redis_up{event_id=\"$event\"})) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) * 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0)) >= 0), \"name\", \"Valkey up\", \"\", \"\") or on() (label_replace(vector(NaN), \"name\", \"Valkey up · 수집 없음\", \"\", \"\") unless on() count_over_time(((((min(redis_up{event_id=\"$event\"})) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) * 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0)) >= 0)[$__range:15s] @ end()) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) or on() (label_replace(vector(NaN), \"name\", \"Valkey up\", \"\", \"\") unless on() count_over_time(((((min(redis_up{event_id=\"$event\"})) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) * 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0)) >= 0)[$__range:15s] @ end()))",
           "legendFormat": "{{name}}",
           "instant": false,
           "range": true,
@@ -1692,7 +1692,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join((vector(1)) * on() group_left(lv) count_values (\"lv\", ((max(vector(0) or (label_replace(vector(2), \"c\", \"1\", \"\", \"\") and on() (last_over_time(((((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0))) > bool 0) and on() (((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) >= 0) and on() ((((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0))) == 0) or on() ((min_over_time(((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0)))[1m:15s]) > 0) and on() (count_over_time(((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0)))[1m:15s]) >= 4)))))[$__range:15s]) == 1)))) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) or on() (vector(-1) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))), \"color_src\", \";\", \"lv\"), \"color\", \"dark-green\", \"color_src\", \"0\"), \"color\", \"dark-blue\", \"color_src\", \"0.5\"), \"color\", \"dark-blue\", \"color_src\", \"1\"), \"color\", \"#C4802A\", \"color_src\", \"2\"), \"color\", \"dark-red\", \"color_src\", \"3\"), \"color\", \"panel-bg\", \"color_src\", \"-1\"), \"lv\", \"\", \"\", \"\"), \"color_src\", \"\", \"\", \"\")",
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join((vector(1)) * on() group_left(lv) count_values (\"lv\", ((max(vector(0) or (label_replace(vector(2), \"c\", \"1\", \"\", \"\") and on() (last_over_time(((((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0))) > bool 0) and on() (((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) >= 0) and on() ((((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0))) == 0) or on() ((min_over_time(((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0)))[1m:15s]) > 0) and on() (count_over_time(((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)) or on() vector(0)))[1m:15s]) >= 4)))))[$__range:15s]) == 1)))) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) or on() (vector(-1) unless on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())))), \"color_src\", \";\", \"lv\"), \"color\", \"#269686\", \"color_src\", \"0\"), \"color\", \"#6B7DF0\", \"color_src\", \"0.5\"), \"color\", \"#6B7DF0\", \"color_src\", \"1\"), \"color\", \"#C97011\", \"color_src\", \"2\"), \"color\", \"#E3607A\", \"color_src\", \"3\"), \"color\", \"panel-bg\", \"color_src\", \"-1\"), \"lv\", \"\", \"\", \"\"), \"color_src\", \"\", \"\", \"\")",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -1705,7 +1705,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join((vector(1)) * on() group_left(lv) count_values (\"lv\", max(vector(0) or (label_replace(vector(2), \"c\", \"1\", \"\", \"\") and on() (last_over_time((((min(redis_up{event_id=\"$event\"})) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) * 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0))[$__range:15s]) == 0)) or (label_replace(vector(3), \"c\", \"2\", \"\", \"\") and on() (last_over_time(((count_over_time(((((min(redis_up{event_id=\"$event\"})) == 0) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) == 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0))[1m:15s])) >= bool 4)[$__range:15s]) == 1)))), \"color_src\", \";\", \"lv\"), \"color\", \"dark-green\", \"color_src\", \"0\"), \"color\", \"dark-blue\", \"color_src\", \"0.5\"), \"color\", \"dark-blue\", \"color_src\", \"1\"), \"color\", \"#C4802A\", \"color_src\", \"2\"), \"color\", \"dark-red\", \"color_src\", \"3\"), \"lv\", \"\", \"\", \"\"), \"color_src\", \"\", \"\", \"\")",
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join((vector(1)) * on() group_left(lv) count_values (\"lv\", max(vector(0) or (label_replace(vector(2), \"c\", \"1\", \"\", \"\") and on() (last_over_time((((min(redis_up{event_id=\"$event\"})) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) * 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0))[$__range:15s]) == 0)) or (label_replace(vector(3), \"c\", \"2\", \"\", \"\") and on() (last_over_time(((count_over_time(((((min(redis_up{event_id=\"$event\"})) == 0) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) == 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0))[1m:15s])) >= bool 4)[$__range:15s]) == 1)))), \"color_src\", \";\", \"lv\"), \"color\", \"#269686\", \"color_src\", \"0\"), \"color\", \"#6B7DF0\", \"color_src\", \"0.5\"), \"color\", \"#6B7DF0\", \"color_src\", \"1\"), \"color\", \"#C97011\", \"color_src\", \"2\"), \"color\", \"#E3607A\", \"color_src\", \"3\"), \"lv\", \"\", \"\", \"\"), \"color_src\", \"\", \"\", \"\")",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -1819,7 +1819,7 @@
             ],
             "applyTo": {
               "id": "byRegexp",
-              "options": "/^redis_up.*/"
+              "options": "/^Valkey up.*/"
             }
           }
         }
@@ -1843,7 +1843,7 @@
       "type": "canvas",
       "id": 11,
       "title": "",
-      "description": "앱 Pod 포화 — 판정 = 아래 기준을 넘은 항목 1개 의심 · 2개 이상 원인, 넘은 값은 판정 색. CPU 스로틀(가장 높은 Pod, 1m) ≥ 50%(PoC R3) · Tomcat 스레드 풀이 최대(config_max)인 Pod ≥ 1(값 = 그런 Pod / 전체 — 풀은 몰림 2~3초 뒤에도 1~3분 남아 '지금' 값에 보인다) · Ready Pod ≥ KEDA 최대(Console 'Pod 최대', 닿아 있던 분) · Hikari 대기(가장 높은 Pod) > 0 — F2 앱 Pod 칸과 같은 기준. 기동 중 Pod(생성 3분 안 처음 Ready 전, 스로틀은 Ready 뒤 1분까지)는 뺀다. 값은 범위 안 마지막 값(관제 — 지금). 범위에 고른 이벤트가 없으면 '판정 없음'(회색 — 횟수 · 개수 0, 지연 · 비율 '요청 없음 –', 공용 '–'), 이벤트는 있는데 항목이 모두 비면 '수집 없음'",
+      "description": "앱 Pod 포화 — 판정 = 아래 기준을 넘은 항목 1개 의심 · 2개 이상 원인, 넘은 값은 판정 색. CPU 스로틀(가장 높은 Pod, 1m) ≥ 50%(PoC R3) · Tomcat 순간 포화 Pod ≥ 1(최근 5분 — 바쁜 스레드 = 최대 설정인 수집 점, 1초 수집이면 1~2초 몰림까지 · 풀이 최대 아래였다가 최대에 닿음. 풀을 처음부터 최대로 채워 두는 앱은 풀만으로는 걸리지 않는다. 값 = 그런 Pod / 전체) · Ready Pod ≥ KEDA 최대(Console 'Pod 최대', 닿아 있던 분) · Hikari 대기(가장 높은 Pod) > 0 — F2 앱 Pod 칸과 같은 기준. 기동 중 Pod(생성 3분 안 처음 Ready 전, 스로틀은 Ready 뒤 1분까지)는 뺀다. 값은 범위 안 마지막 값(관제 — 지금). 범위에 고른 이벤트가 없으면 '판정 없음'(회색 — 횟수 · 개수 0, 지연 · 비율 '요청 없음 –', 공용 '–'), 이벤트는 있는데 항목이 모두 비면 '수집 없음'",
       "gridPos": {
         "h": 5,
         "w": 4,
@@ -1889,7 +1889,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(last_over_time((count((tomcat_threads_current_threads{job=\"issuance-$event\"} >= on(pod) tomcat_threads_config_max_threads{job=\"issuance-$event\"}) unless on(pod) ((((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 180) unless on(namespace,pod) (max_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[180s]) == 1)) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"})) or on() (0 * max(up{job=\"issuance-$event\"})))[$__range:15s])) or on() vector(-1)",
+          "expr": "(max(label_replace(max_over_time((count((max by (pod) ((((((max_over_time(tomcat_threads_busy_threads{job=\"issuance-$event\"}[15s]) and on(pod) (count_over_time(tomcat_threads_busy_threads{job=\"issuance-$event\"}[1m]) > 8)) or (tomcat_threads_busy_threads{job=\"issuance-$event\"} unless on(pod) (count_over_time(tomcat_threads_busy_threads{job=\"issuance-$event\"}[1m]) > 8)))) >= bool on(pod) tomcat_threads_config_max_threads{job=\"issuance-$event\"}) unless on(pod) ((((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 180) unless on(namespace,pod) (max_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[180s]) == 1)) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))) == 1) or on(pod) (((tomcat_threads_current_threads{job=\"issuance-$event\"} >= on(pod) tomcat_threads_config_max_threads{job=\"issuance-$event\"}) and on(pod) (tomcat_threads_current_threads{job=\"issuance-$event\"} offset 15s < on(pod) tomcat_threads_config_max_threads{job=\"issuance-$event\"} offset 15s)) unless on(pod) ((((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 180) unless on(namespace,pod) (max_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[180s]) == 1)) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))) or on() (0 * max(up{job=\"issuance-$event\"})))[300s:15s]), \"w\", \"rec\", \"\", \"\") or label_replace(count(max by (pod) ((((((((max_over_time(tomcat_threads_busy_threads{job=\"issuance-$event\"}[15s]) and on(pod) (count_over_time(tomcat_threads_busy_threads{job=\"issuance-$event\"}[1m]) > 8)) or (tomcat_threads_busy_threads{job=\"issuance-$event\"} unless on(pod) (count_over_time(tomcat_threads_busy_threads{job=\"issuance-$event\"}[1m]) > 8)))) >= bool on(pod) tomcat_threads_config_max_threads{job=\"issuance-$event\"}) unless on(pod) ((((time() - kube_pod_created{namespace=\"tenant-$tenant\"}) < 180) unless on(namespace,pod) (max_over_time(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"}[180s]) == 1)) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))) and on(pod) (count_over_time(tomcat_threads_busy_threads{job=\"issuance-$event\"}[1m]) > 8))) == 1), \"w\", \"now\", \"\", \"\"))) or on() vector(-1)",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -1984,7 +1984,7 @@
           "noValue": "–",
           "color": {
             "mode": "fixed",
-            "fixedColor": "#8e8e8e"
+            "fixedColor": "#61708A"
           }
         },
         "overrides": [
@@ -2002,22 +2002,22 @@
                     "options": {
                       "0": {
                         "text": "정상",
-                        "color": "dark-green",
+                        "color": "#269686",
                         "index": 0
                       },
                       "1": {
                         "text": "의심",
-                        "color": "#C4802A",
+                        "color": "#C97011",
                         "index": 1
                       },
                       "2": {
                         "text": "원인",
-                        "color": "dark-red",
+                        "color": "#E3607A",
                         "index": 2
                       },
                       "-1": {
                         "text": "수집 없음",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 3
                       },
                       "9": {
@@ -2027,7 +2027,7 @@
                       },
                       "-2": {
                         "text": "판정 없음",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 5
                       }
                     }
@@ -2038,7 +2038,7 @@
                       "match": "null+nan",
                       "result": {
                         "text": "–",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 6
                       }
                     }
@@ -2061,22 +2061,22 @@
                     "options": {
                       "0": {
                         "text": "정상",
-                        "color": "green",
+                        "color": "#2DB3A0",
                         "index": 0
                       },
                       "1": {
                         "text": "의심",
-                        "color": "yellow",
+                        "color": "#F0A04B",
                         "index": 1
                       },
                       "2": {
                         "text": "원인",
-                        "color": "red",
+                        "color": "#E3607A",
                         "index": 2
                       },
                       "-1": {
                         "text": "수집 없음",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 3
                       },
                       "9": {
@@ -2086,7 +2086,7 @@
                       },
                       "-2": {
                         "text": "판정 없음",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 5
                       }
                     }
@@ -2097,7 +2097,7 @@
                       "match": "null+nan",
                       "result": {
                         "text": "–",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 6
                       }
                     }
@@ -2151,7 +2151,7 @@
               "background": {
                 "color": {
                   "field": "lv",
-                  "fixed": "#8e8e8e"
+                  "fixed": "#61708A"
                 }
               },
               "border": {
@@ -2246,7 +2246,7 @@
                 },
                 "color": {
                   "field": "m1",
-                  "fixed": "#8e8e8e"
+                  "fixed": "#61708A"
                 },
                 "size": 12,
                 "align": "right",
@@ -2280,7 +2280,7 @@
               "config": {
                 "text": {
                   "mode": "fixed",
-                  "fixed": "Tomcat 풀 최대"
+                  "fixed": "Tomcat 순간 포화"
                 },
                 "color": {
                   "fixed": "#bcccdd"
@@ -2322,7 +2322,7 @@
                 },
                 "color": {
                   "field": "m2",
-                  "fixed": "#8e8e8e"
+                  "fixed": "#61708A"
                 },
                 "size": 12,
                 "align": "right",
@@ -2398,7 +2398,7 @@
                 },
                 "color": {
                   "field": "m3",
-                  "fixed": "#8e8e8e"
+                  "fixed": "#61708A"
                 },
                 "size": 12,
                 "align": "right",
@@ -2474,7 +2474,7 @@
                 },
                 "color": {
                   "field": "m4",
-                  "fixed": "#8e8e8e"
+                  "fixed": "#61708A"
                 },
                 "size": 12,
                 "align": "right",
@@ -2648,7 +2648,7 @@
           "noValue": "–",
           "color": {
             "mode": "fixed",
-            "fixedColor": "#8e8e8e"
+            "fixedColor": "#61708A"
           }
         },
         "overrides": [
@@ -2666,22 +2666,22 @@
                     "options": {
                       "0": {
                         "text": "정상",
-                        "color": "dark-green",
+                        "color": "#269686",
                         "index": 0
                       },
                       "1": {
                         "text": "의심",
-                        "color": "#C4802A",
+                        "color": "#C97011",
                         "index": 1
                       },
                       "2": {
                         "text": "원인",
-                        "color": "dark-red",
+                        "color": "#E3607A",
                         "index": 2
                       },
                       "-1": {
                         "text": "수집 없음",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 3
                       },
                       "9": {
@@ -2691,7 +2691,7 @@
                       },
                       "-2": {
                         "text": "판정 없음",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 5
                       }
                     }
@@ -2702,7 +2702,7 @@
                       "match": "null+nan",
                       "result": {
                         "text": "–",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 6
                       }
                     }
@@ -2725,22 +2725,22 @@
                     "options": {
                       "0": {
                         "text": "정상",
-                        "color": "green",
+                        "color": "#2DB3A0",
                         "index": 0
                       },
                       "1": {
                         "text": "의심",
-                        "color": "yellow",
+                        "color": "#F0A04B",
                         "index": 1
                       },
                       "2": {
                         "text": "원인",
-                        "color": "red",
+                        "color": "#E3607A",
                         "index": 2
                       },
                       "-1": {
                         "text": "수집 없음",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 3
                       },
                       "9": {
@@ -2750,7 +2750,7 @@
                       },
                       "-2": {
                         "text": "판정 없음",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 5
                       }
                     }
@@ -2761,7 +2761,7 @@
                       "match": "null+nan",
                       "result": {
                         "text": "–",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 6
                       }
                     }
@@ -2815,7 +2815,7 @@
               "background": {
                 "color": {
                   "field": "lv",
-                  "fixed": "#8e8e8e"
+                  "fixed": "#61708A"
                 }
               },
               "border": {
@@ -2910,7 +2910,7 @@
                 },
                 "color": {
                   "field": "m1",
-                  "fixed": "#8e8e8e"
+                  "fixed": "#61708A"
                 },
                 "size": 12,
                 "align": "right",
@@ -2986,7 +2986,7 @@
                 },
                 "color": {
                   "field": "m2",
-                  "fixed": "#8e8e8e"
+                  "fixed": "#61708A"
                 },
                 "size": 12,
                 "align": "right",
@@ -3062,7 +3062,7 @@
                 },
                 "color": {
                   "field": "m3",
-                  "fixed": "#8e8e8e"
+                  "fixed": "#61708A"
                 },
                 "size": 12,
                 "align": "right",
@@ -3138,7 +3138,7 @@
                 },
                 "color": {
                   "field": "m4",
-                  "fixed": "#8e8e8e"
+                  "fixed": "#61708A"
                 },
                 "size": 12,
                 "align": "right",
@@ -3365,7 +3365,7 @@
             "uid": "__expr__"
           },
           "type": "sql",
-          "expression": "SELECT CASE WHEN alive = 0 THEN -2 WHEN none0 = 1 THEN -1 ELSE CASE WHEN n0 >= 2 THEN 2 ELSE n0 END END AS lv, CASE WHEN alive = 0 THEN FORMAT(0, 0) ELSE COALESCE(FORMAT(x0_1, 0), '–') END AS v1, CASE WHEN alive = 0 THEN 9 WHEN x0_1 IS NULL THEN NULL ELSE CASE WHEN e0_1 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m1, CASE WHEN alive = 0 THEN FORMAT(0, 0) ELSE COALESCE(FORMAT(x0_2, 0), '–') END AS v2, CASE WHEN alive = 0 THEN 9 WHEN x0_2 IS NULL THEN NULL ELSE CASE WHEN e0_2 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m2, CASE WHEN alive = 0 THEN '0 / 0' ELSE COALESCE(CONCAT(FORMAT(x0_3, 0), ' / ', FORMAT(x0_3 + COALESCE((SELECT __value__ FROM E WHERE __value__ IS NOT NULL ORDER BY time DESC LIMIT 1), 0), 0)), '–') END AS v3, CASE WHEN alive = 0 THEN 9 WHEN x0_3 IS NULL THEN NULL ELSE CASE WHEN e0_3 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m3, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(CONCAT(COALESCE(CONCAT(FORMAT((SELECT MAX(cv.__value__) FROM G cv JOIN H cr ON cr.time = cv.time WHERE cr.__value__ >= 120 AND UNIX_TIMESTAMP(cv.time) > (SELECT MAX(__value__) FROM B) - 360), 1), '%'), '–'), ' · ', CAST(COALESCE((SELECT ROUND(SUM(cv.__value__ * cr.__value__ / 100)) FROM G cv JOIN H cr ON cr.time = cv.time WHERE UNIX_TIMESTAMP(cv.time) > (SELECT MAX(__value__) FROM B) - 360), 0) AS SIGNED), '건'), '–') END AS v4, CASE WHEN alive = 0 THEN 9 WHEN x0_4 IS NULL THEN NULL ELSE CASE WHEN e0_4 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m4 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, e0_1, e0_2, e0_3, e0_4, e0_1 + e0_2 + e0_3 + e0_4 AS n0, CASE WHEN x0_1 IS NULL AND x0_2 IS NULL AND x0_3 IS NULL AND x0_4 IS NULL THEN 1 ELSE 0 END AS none0 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, CASE WHEN x0_1 >= 1 THEN 1 ELSE 0 END AS e0_1, CASE WHEN x0_2 >= 1 THEN 1 ELSE 0 END AS e0_2, CASE WHEN x0_3 >= 1 THEN 1 ELSE 0 END AS e0_3, CASE WHEN x0_4 >= 1 THEN 1 ELSE 0 END AS e0_4 FROM (SELECT (SELECT COUNT(*) FROM A) AS alive, COALESCE((SELECT MAX(__value__) FROM C WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM B) - 360), 0) AS x0_1, COALESCE((SELECT MAX(__value__) FROM D WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM B) - 360), 0) AS x0_2, (SELECT __value__ FROM F WHERE __value__ IS NOT NULL ORDER BY time DESC LIMIT 1) AS x0_3, COALESCE((SELECT MAX(cv.__value__) FROM G cv JOIN H cr ON cr.time = cv.time WHERE cr.__value__ >= 120 AND UNIX_TIMESTAMP(cv.time) > (SELECT MAX(__value__) FROM B) - 360), 0) AS x0_4) v) e) s",
+          "expression": "SELECT CASE WHEN alive = 0 THEN -2 WHEN none0 = 1 THEN -1 ELSE CASE WHEN n0 >= 2 THEN 2 ELSE n0 END END AS lv, CASE WHEN alive = 0 THEN FORMAT(0, 0) ELSE COALESCE(FORMAT(x0_1, 0), '–') END AS v1, CASE WHEN alive = 0 THEN 9 WHEN x0_1 IS NULL THEN NULL ELSE CASE WHEN e0_1 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m1, CASE WHEN alive = 0 THEN FORMAT(0, 0) ELSE COALESCE(FORMAT(x0_2, 0), '–') END AS v2, CASE WHEN alive = 0 THEN 9 WHEN x0_2 IS NULL THEN NULL ELSE CASE WHEN e0_2 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m2, CASE WHEN alive = 0 THEN '0 / 0' ELSE COALESCE(CONCAT(FORMAT(x0_3, 0), ' / ', FORMAT(x0_3 + COALESCE((SELECT __value__ FROM E WHERE __value__ IS NOT NULL AND UNIX_TIMESTAMP(time) + 60 <= (SELECT MAX(__value__) FROM B) ORDER BY time DESC LIMIT 1), 0), 0)), '–') END AS v3, CASE WHEN alive = 0 THEN 9 WHEN x0_3 IS NULL THEN NULL ELSE CASE WHEN e0_3 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m3, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(CONCAT(COALESCE(CONCAT(FORMAT((SELECT MAX(cv.__value__) FROM G cv JOIN H cr ON cr.time = cv.time WHERE cr.__value__ >= 120 AND UNIX_TIMESTAMP(cv.time) > (SELECT MAX(__value__) FROM B) - 360 AND UNIX_TIMESTAMP(cv.time) + 60 <= (SELECT MAX(__value__) FROM B)), 1), '%'), '–'), ' · ', CAST(COALESCE((SELECT ROUND(SUM(cv.__value__ * cr.__value__ / 100)) FROM G cv JOIN H cr ON cr.time = cv.time WHERE UNIX_TIMESTAMP(cv.time) > (SELECT MAX(__value__) FROM B) - 360 AND UNIX_TIMESTAMP(cv.time) + 60 <= (SELECT MAX(__value__) FROM B)), 0) AS SIGNED), '건'), '–') END AS v4, CASE WHEN alive = 0 THEN 9 WHEN x0_4 IS NULL THEN NULL ELSE CASE WHEN e0_4 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m4 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, e0_1, e0_2, e0_3, e0_4, e0_1 + e0_2 + e0_3 + e0_4 AS n0, CASE WHEN x0_1 IS NULL AND x0_2 IS NULL AND x0_3 IS NULL AND x0_4 IS NULL THEN 1 ELSE 0 END AS none0 FROM (SELECT alive, x0_1, x0_2, x0_3, x0_4, CASE WHEN x0_1 >= 1 THEN 1 ELSE 0 END AS e0_1, CASE WHEN x0_2 >= 1 THEN 1 ELSE 0 END AS e0_2, CASE WHEN x0_3 >= 1 THEN 1 ELSE 0 END AS e0_3, CASE WHEN x0_4 >= 1 THEN 1 ELSE 0 END AS e0_4 FROM (SELECT (SELECT COUNT(*) FROM A) AS alive, COALESCE((SELECT MAX(__value__) FROM C WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM B) - 360 AND UNIX_TIMESTAMP(time) + 60 <= (SELECT MAX(__value__) FROM B)), 0) AS x0_1, COALESCE((SELECT MAX(__value__) FROM D WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM B) - 360 AND UNIX_TIMESTAMP(time) + 60 <= (SELECT MAX(__value__) FROM B)), 0) AS x0_2, (SELECT __value__ FROM F WHERE __value__ IS NOT NULL AND UNIX_TIMESTAMP(time) + 60 <= (SELECT MAX(__value__) FROM B) ORDER BY time DESC LIMIT 1) AS x0_3, COALESCE((SELECT MAX(cv.__value__) FROM G cv JOIN H cr ON cr.time = cv.time WHERE cr.__value__ >= 120 AND UNIX_TIMESTAMP(cv.time) > (SELECT MAX(__value__) FROM B) - 360 AND UNIX_TIMESTAMP(cv.time) + 60 <= (SELECT MAX(__value__) FROM B)), 0) AS x0_4) v) e) s",
           "refId": "I"
         }
       ],
@@ -3376,7 +3376,7 @@
           "noValue": "–",
           "color": {
             "mode": "fixed",
-            "fixedColor": "#8e8e8e"
+            "fixedColor": "#61708A"
           }
         },
         "overrides": [
@@ -3394,22 +3394,22 @@
                     "options": {
                       "0": {
                         "text": "정상",
-                        "color": "dark-green",
+                        "color": "#269686",
                         "index": 0
                       },
                       "1": {
                         "text": "의심",
-                        "color": "#C4802A",
+                        "color": "#C97011",
                         "index": 1
                       },
                       "2": {
                         "text": "원인",
-                        "color": "dark-red",
+                        "color": "#E3607A",
                         "index": 2
                       },
                       "-1": {
                         "text": "수집 없음",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 3
                       },
                       "9": {
@@ -3419,7 +3419,7 @@
                       },
                       "-2": {
                         "text": "판정 없음",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 5
                       }
                     }
@@ -3430,7 +3430,7 @@
                       "match": "null+nan",
                       "result": {
                         "text": "–",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 6
                       }
                     }
@@ -3453,22 +3453,22 @@
                     "options": {
                       "0": {
                         "text": "정상",
-                        "color": "green",
+                        "color": "#2DB3A0",
                         "index": 0
                       },
                       "1": {
                         "text": "의심",
-                        "color": "yellow",
+                        "color": "#F0A04B",
                         "index": 1
                       },
                       "2": {
                         "text": "원인",
-                        "color": "red",
+                        "color": "#E3607A",
                         "index": 2
                       },
                       "-1": {
                         "text": "수집 없음",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 3
                       },
                       "9": {
@@ -3478,7 +3478,7 @@
                       },
                       "-2": {
                         "text": "판정 없음",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 5
                       }
                     }
@@ -3489,7 +3489,7 @@
                       "match": "null+nan",
                       "result": {
                         "text": "–",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 6
                       }
                     }
@@ -3543,7 +3543,7 @@
               "background": {
                 "color": {
                   "field": "lv",
-                  "fixed": "#8e8e8e"
+                  "fixed": "#61708A"
                 }
               },
               "border": {
@@ -3638,7 +3638,7 @@
                 },
                 "color": {
                   "field": "m1",
-                  "fixed": "#8e8e8e"
+                  "fixed": "#61708A"
                 },
                 "size": 12,
                 "align": "right",
@@ -3714,7 +3714,7 @@
                 },
                 "color": {
                   "field": "m2",
-                  "fixed": "#8e8e8e"
+                  "fixed": "#61708A"
                 },
                 "size": 12,
                 "align": "right",
@@ -3790,7 +3790,7 @@
                 },
                 "color": {
                   "field": "m3",
-                  "fixed": "#8e8e8e"
+                  "fixed": "#61708A"
                 },
                 "size": 12,
                 "align": "right",
@@ -3866,7 +3866,7 @@
                 },
                 "color": {
                   "field": "m4",
-                  "fixed": "#8e8e8e"
+                  "fixed": "#61708A"
                 },
                 "size": 12,
                 "align": "right",
@@ -3913,7 +3913,7 @@
       "type": "canvas",
       "id": 14,
       "title": "",
-      "description": "Redis — 판정 = 아래 기준을 넘은 항목 1개 의심 · 2개 이상 원인, 넘은 값은 판정 색. CPU(1코어 = 단일 스레드 상한) ≥ 90% · 메모리 ÷ maxmemory ≥ 80%(Console) · OOM 명령 · 거부된 연결 범위 합 ≥ 1 — F2 Redis 칸과 같다. 평균 지연은 숫자만(exporter 에 백분위수가 없고 기준이 정해지지 않았다). redis-exporter 가 없던 이벤트(12)는 CPU 만. 값은 범위 안 마지막 값(관제 — 지금). 범위에 고른 이벤트가 없으면 '판정 없음'(회색 — 횟수 · 개수 0, 지연 · 비율 '요청 없음 –', 공용 '–'), 이벤트는 있는데 항목이 모두 비면 '수집 없음'",
+      "description": "Valkey — 판정 = 아래 기준을 넘은 항목 1개 의심 · 2개 이상 원인, 넘은 값은 판정 색. CPU(1코어 = 단일 스레드 상한) ≥ 90% · 메모리 ÷ maxmemory ≥ 80%(Console) · OOM 명령 · 거부된 연결 범위 합 ≥ 1 — F2 Valkey 칸과 같다. 평균 지연은 숫자만(exporter 에 백분위수가 없고 기준이 정해지지 않았다). exporter(redis-exporter)가 없던 이벤트(12)는 CPU 만. 값은 범위 안 마지막 값(관제 — 지금). 범위에 고른 이벤트가 없으면 '판정 없음'(회색 — 횟수 · 개수 0, 지연 · 비율 '요청 없음 –', 공용 '–'), 이벤트는 있는데 항목이 모두 비면 '수집 없음'",
       "gridPos": {
         "h": 5,
         "w": 4,
@@ -4026,7 +4026,7 @@
           "noValue": "–",
           "color": {
             "mode": "fixed",
-            "fixedColor": "#8e8e8e"
+            "fixedColor": "#61708A"
           }
         },
         "overrides": [
@@ -4044,22 +4044,22 @@
                     "options": {
                       "0": {
                         "text": "정상",
-                        "color": "dark-green",
+                        "color": "#269686",
                         "index": 0
                       },
                       "1": {
                         "text": "의심",
-                        "color": "#C4802A",
+                        "color": "#C97011",
                         "index": 1
                       },
                       "2": {
                         "text": "원인",
-                        "color": "dark-red",
+                        "color": "#E3607A",
                         "index": 2
                       },
                       "-1": {
                         "text": "수집 없음",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 3
                       },
                       "9": {
@@ -4069,7 +4069,7 @@
                       },
                       "-2": {
                         "text": "판정 없음",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 5
                       }
                     }
@@ -4080,7 +4080,7 @@
                       "match": "null+nan",
                       "result": {
                         "text": "–",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 6
                       }
                     }
@@ -4103,22 +4103,22 @@
                     "options": {
                       "0": {
                         "text": "정상",
-                        "color": "green",
+                        "color": "#2DB3A0",
                         "index": 0
                       },
                       "1": {
                         "text": "의심",
-                        "color": "yellow",
+                        "color": "#F0A04B",
                         "index": 1
                       },
                       "2": {
                         "text": "원인",
-                        "color": "red",
+                        "color": "#E3607A",
                         "index": 2
                       },
                       "-1": {
                         "text": "수집 없음",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 3
                       },
                       "9": {
@@ -4128,7 +4128,7 @@
                       },
                       "-2": {
                         "text": "판정 없음",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 5
                       }
                     }
@@ -4139,7 +4139,7 @@
                       "match": "null+nan",
                       "result": {
                         "text": "–",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 6
                       }
                     }
@@ -4193,7 +4193,7 @@
               "background": {
                 "color": {
                   "field": "lv",
-                  "fixed": "#8e8e8e"
+                  "fixed": "#61708A"
                 }
               },
               "border": {
@@ -4209,7 +4209,7 @@
               "config": {
                 "text": {
                   "mode": "fixed",
-                  "fixed": "Redis"
+                  "fixed": "Valkey"
                 },
                 "color": {
                   "fixed": "#ffffff"
@@ -4288,7 +4288,7 @@
                 },
                 "color": {
                   "field": "m1",
-                  "fixed": "#8e8e8e"
+                  "fixed": "#61708A"
                 },
                 "size": 12,
                 "align": "right",
@@ -4364,7 +4364,7 @@
                 },
                 "color": {
                   "field": "m2",
-                  "fixed": "#8e8e8e"
+                  "fixed": "#61708A"
                 },
                 "size": 12,
                 "align": "right",
@@ -4440,7 +4440,7 @@
                 },
                 "color": {
                   "field": "m3",
-                  "fixed": "#8e8e8e"
+                  "fixed": "#61708A"
                 },
                 "size": 12,
                 "align": "right",
@@ -4516,7 +4516,7 @@
                 },
                 "color": {
                   "field": "m4",
-                  "fixed": "#8e8e8e"
+                  "fixed": "#61708A"
                 },
                 "size": 12,
                 "align": "right",
@@ -4592,7 +4592,7 @@
                 },
                 "color": {
                   "field": "m5",
-                  "fixed": "#8e8e8e"
+                  "fixed": "#61708A"
                 },
                 "size": 12,
                 "align": "right",
@@ -4757,7 +4757,7 @@
             "uid": "__expr__"
           },
           "type": "sql",
-          "expression": "SELECT CASE WHEN alive = 0 THEN -2 WHEN none0 = 1 THEN -1 ELSE CASE WHEN n0 >= 2 THEN 2 ELSE n0 END END AS lv, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(CONCAT(FORMAT(x0_1, 0), '%'), '–') END AS v1, CASE WHEN alive = 0 THEN 9 WHEN x0_1 IS NULL THEN NULL ELSE CASE WHEN e0_1 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m1, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(CONCAT(FORMAT(x0_2, 0), ' / 630'), '–') END AS v2, CASE WHEN alive = 0 THEN 9 WHEN x0_2 IS NULL THEN NULL ELSE CASE WHEN e0_2 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m2, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(CONCAT(FORMAT(x0_3 * 1000, 1), 'ms'), '–') END AS v3, CASE WHEN alive = 0 THEN 9 WHEN x0_3 IS NULL THEN NULL ELSE 9 END AS m3 FROM (SELECT alive, x0_1, x0_2, x0_3, e0_1, e0_2, e0_3, e0_1 + e0_2 + e0_3 AS n0, CASE WHEN x0_1 IS NULL AND x0_2 IS NULL AND x0_3 IS NULL THEN 1 ELSE 0 END AS none0 FROM (SELECT alive, x0_1, x0_2, x0_3, CASE WHEN x0_1 >= 80 THEN 1 ELSE 0 END AS e0_1, CASE WHEN x0_2 >= 441 THEN 1 ELSE 0 END AS e0_2, 0 AS e0_3 FROM (SELECT (SELECT COUNT(*) FROM A) AS alive, (SELECT MAX(__value__) FROM C WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM B) - 360) AS x0_1, (SELECT MAX(__value__) FROM D WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM B) - 360) AS x0_2, (SELECT MAX(__value__) FROM E WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM B) - 360) AS x0_3) v) e) s",
+          "expression": "SELECT CASE WHEN alive = 0 THEN -2 WHEN none0 = 1 THEN -1 ELSE CASE WHEN n0 >= 2 THEN 2 ELSE n0 END END AS lv, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(CONCAT(FORMAT(x0_1, 0), '%'), '–') END AS v1, CASE WHEN alive = 0 THEN 9 WHEN x0_1 IS NULL THEN NULL ELSE CASE WHEN e0_1 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m1, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(CONCAT(FORMAT(x0_2, 0), ' / 630'), '–') END AS v2, CASE WHEN alive = 0 THEN 9 WHEN x0_2 IS NULL THEN NULL ELSE CASE WHEN e0_2 = 1 THEN CASE WHEN n0 >= 2 THEN 2 ELSE n0 END ELSE 0 END END AS m2, CASE WHEN alive = 0 THEN '–' ELSE COALESCE(CONCAT(FORMAT(x0_3 * 1000, 1), 'ms'), '–') END AS v3, CASE WHEN alive = 0 THEN 9 WHEN x0_3 IS NULL THEN NULL ELSE 9 END AS m3 FROM (SELECT alive, x0_1, x0_2, x0_3, e0_1, e0_2, e0_3, e0_1 + e0_2 + e0_3 AS n0, CASE WHEN x0_1 IS NULL AND x0_2 IS NULL AND x0_3 IS NULL THEN 1 ELSE 0 END AS none0 FROM (SELECT alive, x0_1, x0_2, x0_3, CASE WHEN x0_1 >= 80 THEN 1 ELSE 0 END AS e0_1, CASE WHEN x0_2 >= 441 THEN 1 ELSE 0 END AS e0_2, 0 AS e0_3 FROM (SELECT (SELECT COUNT(*) FROM A) AS alive, (SELECT MAX(__value__) FROM C WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM B) - 360 AND UNIX_TIMESTAMP(time) + 60 <= (SELECT MAX(__value__) FROM B)) AS x0_1, (SELECT MAX(__value__) FROM D WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM B) - 360 AND UNIX_TIMESTAMP(time) + 60 <= (SELECT MAX(__value__) FROM B)) AS x0_2, (SELECT MAX(__value__) FROM E WHERE UNIX_TIMESTAMP(time) > (SELECT MAX(__value__) FROM B) - 360 AND UNIX_TIMESTAMP(time) + 60 <= (SELECT MAX(__value__) FROM B)) AS x0_3) v) e) s",
           "refId": "F"
         }
       ],
@@ -4768,7 +4768,7 @@
           "noValue": "–",
           "color": {
             "mode": "fixed",
-            "fixedColor": "#8e8e8e"
+            "fixedColor": "#61708A"
           }
         },
         "overrides": [
@@ -4786,22 +4786,22 @@
                     "options": {
                       "0": {
                         "text": "정상",
-                        "color": "dark-green",
+                        "color": "#269686",
                         "index": 0
                       },
                       "1": {
                         "text": "의심",
-                        "color": "#C4802A",
+                        "color": "#C97011",
                         "index": 1
                       },
                       "2": {
                         "text": "원인",
-                        "color": "dark-red",
+                        "color": "#E3607A",
                         "index": 2
                       },
                       "-1": {
                         "text": "수집 없음",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 3
                       },
                       "9": {
@@ -4811,7 +4811,7 @@
                       },
                       "-2": {
                         "text": "판정 없음",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 5
                       }
                     }
@@ -4822,7 +4822,7 @@
                       "match": "null+nan",
                       "result": {
                         "text": "–",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 6
                       }
                     }
@@ -4845,22 +4845,22 @@
                     "options": {
                       "0": {
                         "text": "정상",
-                        "color": "green",
+                        "color": "#2DB3A0",
                         "index": 0
                       },
                       "1": {
                         "text": "의심",
-                        "color": "yellow",
+                        "color": "#F0A04B",
                         "index": 1
                       },
                       "2": {
                         "text": "원인",
-                        "color": "red",
+                        "color": "#E3607A",
                         "index": 2
                       },
                       "-1": {
                         "text": "수집 없음",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 3
                       },
                       "9": {
@@ -4870,7 +4870,7 @@
                       },
                       "-2": {
                         "text": "판정 없음",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 5
                       }
                     }
@@ -4881,7 +4881,7 @@
                       "match": "null+nan",
                       "result": {
                         "text": "–",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 6
                       }
                     }
@@ -4935,7 +4935,7 @@
               "background": {
                 "color": {
                   "field": "lv",
-                  "fixed": "#8e8e8e"
+                  "fixed": "#61708A"
                 }
               },
               "border": {
@@ -5030,7 +5030,7 @@
                 },
                 "color": {
                   "field": "m1",
-                  "fixed": "#8e8e8e"
+                  "fixed": "#61708A"
                 },
                 "size": 12,
                 "align": "right",
@@ -5106,7 +5106,7 @@
                 },
                 "color": {
                   "field": "m2",
-                  "fixed": "#8e8e8e"
+                  "fixed": "#61708A"
                 },
                 "size": 12,
                 "align": "right",
@@ -5182,7 +5182,7 @@
                 },
                 "color": {
                   "field": "m3",
-                  "fixed": "#8e8e8e"
+                  "fixed": "#61708A"
                 },
                 "size": 12,
                 "align": "right",
@@ -5229,7 +5229,7 @@
       "type": "canvas",
       "id": 16,
       "title": "",
-      "description": "앱 오류 · 재시작 — 판정 = 아래 기준을 넘은 항목 1개 의심 · 2개 이상 원인, 넘은 값은 판정 색. 앱 5xx ÷ 요청(지금, 1m) ≥ 1%(Console 주의) · api · redis 컨테이너 재시작 범위 합 ≥ 1 · OOMKilled 컨테이너 ≥ 1 · Readiness 실패한 api Pod(kubelet probe, 범위 안) ≥ 1 — 기동 중(생성 3분 안 처음 Ready 전 + Ready 뒤 1분) 실패는 뺀다(웜업 중에는 readiness 가 DOWN 이라 늘 몇 번 실패한다). 값은 범위 안 마지막 값(관제 — 지금). 범위에 고른 이벤트가 없으면 '판정 없음'(회색 — 횟수 · 개수 0, 지연 · 비율 '요청 없음 –', 공용 '–'), 이벤트는 있는데 항목이 모두 비면 '수집 없음'",
+      "description": "앱 오류 · 재시작 — 판정 = 아래 기준을 넘은 항목 1개 의심 · 2개 이상 원인, 넘은 값은 판정 색. 앱 5xx ÷ 요청(지금, 1m) ≥ 1%(Console 주의) · api · Valkey 컨테이너 재시작 범위 합 ≥ 1 · OOMKilled 컨테이너 ≥ 1 · Readiness 실패한 api Pod(kubelet probe, 범위 안) ≥ 1 — 기동 중(생성 3분 안 처음 Ready 전 + Ready 뒤 1분) 실패는 뺀다(웜업 중에는 readiness 가 DOWN 이라 늘 몇 번 실패한다). 값은 범위 안 마지막 값(관제 — 지금). 범위에 고른 이벤트가 없으면 '판정 없음'(회색 — 횟수 · 개수 0, 지연 · 비율 '요청 없음 –', 공용 '–'), 이벤트는 있는데 항목이 모두 비면 '수집 없음'",
       "gridPos": {
         "h": 5,
         "w": 4,
@@ -5328,7 +5328,7 @@
           "noValue": "–",
           "color": {
             "mode": "fixed",
-            "fixedColor": "#8e8e8e"
+            "fixedColor": "#61708A"
           }
         },
         "overrides": [
@@ -5346,22 +5346,22 @@
                     "options": {
                       "0": {
                         "text": "정상",
-                        "color": "dark-green",
+                        "color": "#269686",
                         "index": 0
                       },
                       "1": {
                         "text": "의심",
-                        "color": "#C4802A",
+                        "color": "#C97011",
                         "index": 1
                       },
                       "2": {
                         "text": "원인",
-                        "color": "dark-red",
+                        "color": "#E3607A",
                         "index": 2
                       },
                       "-1": {
                         "text": "수집 없음",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 3
                       },
                       "9": {
@@ -5371,7 +5371,7 @@
                       },
                       "-2": {
                         "text": "판정 없음",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 5
                       }
                     }
@@ -5382,7 +5382,7 @@
                       "match": "null+nan",
                       "result": {
                         "text": "–",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 6
                       }
                     }
@@ -5405,22 +5405,22 @@
                     "options": {
                       "0": {
                         "text": "정상",
-                        "color": "green",
+                        "color": "#2DB3A0",
                         "index": 0
                       },
                       "1": {
                         "text": "의심",
-                        "color": "yellow",
+                        "color": "#F0A04B",
                         "index": 1
                       },
                       "2": {
                         "text": "원인",
-                        "color": "red",
+                        "color": "#E3607A",
                         "index": 2
                       },
                       "-1": {
                         "text": "수집 없음",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 3
                       },
                       "9": {
@@ -5430,7 +5430,7 @@
                       },
                       "-2": {
                         "text": "판정 없음",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 5
                       }
                     }
@@ -5441,7 +5441,7 @@
                       "match": "null+nan",
                       "result": {
                         "text": "–",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 6
                       }
                     }
@@ -5495,7 +5495,7 @@
               "background": {
                 "color": {
                   "field": "lv",
-                  "fixed": "#8e8e8e"
+                  "fixed": "#61708A"
                 }
               },
               "border": {
@@ -5590,7 +5590,7 @@
                 },
                 "color": {
                   "field": "m1",
-                  "fixed": "#8e8e8e"
+                  "fixed": "#61708A"
                 },
                 "size": 12,
                 "align": "right",
@@ -5666,7 +5666,7 @@
                 },
                 "color": {
                   "field": "m2",
-                  "fixed": "#8e8e8e"
+                  "fixed": "#61708A"
                 },
                 "size": 12,
                 "align": "right",
@@ -5742,7 +5742,7 @@
                 },
                 "color": {
                   "field": "m3",
-                  "fixed": "#8e8e8e"
+                  "fixed": "#61708A"
                 },
                 "size": 12,
                 "align": "right",
@@ -5818,7 +5818,7 @@
                 },
                 "color": {
                   "field": "m4",
-                  "fixed": "#8e8e8e"
+                  "fixed": "#61708A"
                 },
                 "size": 12,
                 "align": "right",
@@ -5959,11 +5959,11 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "#2DB3A0",
                 "value": null
               },
               {
-                "color": "red",
+                "color": "#E3607A",
                 "value": 0.5
               }
             ]
@@ -5997,7 +5997,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "red"
+                  "fixedColor": "#E3607A"
                 }
               },
               {
@@ -6016,7 +6016,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "red"
+                  "fixedColor": "#E3607A"
                 }
               },
               {
@@ -6045,7 +6045,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "yellow"
+                  "fixedColor": "#F0A04B"
                 }
               },
               {
@@ -6064,7 +6064,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "yellow"
+                  "fixedColor": "#F0A04B"
                 }
               },
               {
@@ -6224,7 +6224,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "green"
+                  "fixedColor": "#2DB3A0"
                 }
               },
               {
@@ -6243,7 +6243,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "red"
+                  "fixedColor": "#E3607A"
                 }
               },
               {
@@ -6387,15 +6387,15 @@
                   "mode": "absolute",
                   "steps": [
                     {
-                      "color": "green",
+                      "color": "#2DB3A0",
                       "value": null
                     },
                     {
-                      "color": "yellow",
+                      "color": "#F0A04B",
                       "value": 0.7
                     },
                     {
-                      "color": "red",
+                      "color": "#E3607A",
                       "value": 0.85
                     }
                   ]
@@ -6552,7 +6552,7 @@
                       },
                       "종료": {
                         "text": "종료",
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 1
                       },
                       "정리": {
@@ -6727,7 +6727,7 @@
             "uid": "__expr__"
           },
           "type": "sql",
-          "expression": "SELECT x.t AS Time, c0.v AS `대상 5xx/분`, c1.v AS `ELB 5xx/분`, CASE WHEN x.m BETWEEN (SELECT MIN(m) FROM (SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m FROM C WHERE __value__ <> -1) lo) AND (SELECT MAX(m) FROM (SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m FROM C WHERE __value__ <> -1) hi) AND c0.v IS NULL AND c1.v IS NULL AND x.m * 60 <= (SELECT MAX(__value__) FROM D) - 180 THEN 0 END AS `5xx 없음` FROM (SELECT m, MIN(t) AS t FROM (SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m, time AS t FROM C WHERE __value__ <> -1 UNION ALL SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m, time AS t FROM A WHERE __value__ IS NOT NULL UNION ALL SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m, time AS t FROM B WHERE __value__ IS NOT NULL) u GROUP BY m) x LEFT JOIN (SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m, SUM(__value__) AS v FROM A WHERE __value__ IS NOT NULL GROUP BY m) c0 ON c0.m = x.m LEFT JOIN (SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m, SUM(__value__) AS v FROM B WHERE __value__ IS NOT NULL GROUP BY m) c1 ON c1.m = x.m ORDER BY Time",
+          "expression": "SELECT x.t AS Time, c0.v AS `대상 5xx/분`, c1.v AS `ELB 5xx/분`, CASE WHEN x.m BETWEEN (SELECT MIN(m) FROM (SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m FROM C WHERE __value__ <> -1) lo) AND (SELECT MAX(m) FROM (SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m FROM C WHERE __value__ <> -1) hi) AND c0.v IS NULL AND c1.v IS NULL AND x.m * 60 <= (SELECT MAX(__value__) FROM D) - 180 THEN 0 END AS `5xx 없음` FROM (SELECT m, MIN(t) AS t FROM (SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m, time AS t FROM C WHERE __value__ <> -1 UNION ALL SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m, time AS t FROM A WHERE __value__ IS NOT NULL UNION ALL SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m, time AS t FROM B WHERE __value__ IS NOT NULL) u GROUP BY m) x LEFT JOIN (SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m, SUM(__value__) AS v FROM A WHERE __value__ IS NOT NULL GROUP BY m) c0 ON c0.m = x.m LEFT JOIN (SELECT FLOOR(UNIX_TIMESTAMP(time) / 60) AS m, SUM(__value__) AS v FROM B WHERE __value__ IS NOT NULL GROUP BY m) c1 ON c1.m = x.m WHERE (x.m + 1) * 60 <= (SELECT MAX(__value__) FROM D) ORDER BY Time",
           "refId": "E"
         }
       ],
@@ -6784,7 +6784,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "red"
+                  "fixedColor": "#E3607A"
                 }
               },
               {
@@ -6803,7 +6803,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#8e8e8e"
+                  "fixedColor": "#61708A"
                 }
               },
               {
@@ -6948,7 +6948,7 @@
             "uid": "__expr__"
           },
           "type": "sql",
-          "expression": "SELECT CASE WHEN (SELECT COUNT(*) FROM C) = 0 THEN -1 ELSE (SELECT __value__ FROM A WHERE __value__ IS NOT NULL ORDER BY time DESC LIMIT 1) END AS `정상 대상`, CASE WHEN (SELECT COUNT(*) FROM C) = 0 THEN -1 ELSE (SELECT __value__ FROM B WHERE __value__ IS NOT NULL ORDER BY time DESC LIMIT 1) END AS `unhealthy 대상`",
+          "expression": "SELECT CASE WHEN (SELECT COUNT(*) FROM C) = 0 THEN -1 ELSE (SELECT __value__ FROM A WHERE __value__ IS NOT NULL AND UNIX_TIMESTAMP(time) + 60 <= ${__to:date:seconds} ORDER BY time DESC LIMIT 1) END AS `정상 대상`, CASE WHEN (SELECT COUNT(*) FROM C) = 0 THEN -1 ELSE (SELECT __value__ FROM B WHERE __value__ IS NOT NULL AND UNIX_TIMESTAMP(time) + 60 <= ${__to:date:seconds} ORDER BY time DESC LIMIT 1) END AS `unhealthy 대상`",
           "refId": "D"
         }
       ],
@@ -6964,11 +6964,11 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "dark-red",
+                "color": "#E3607A",
                 "value": null
               },
               {
-                "color": "dark-green",
+                "color": "#269686",
                 "value": 1
               }
             ]
@@ -7010,11 +7010,11 @@
                   "mode": "absolute",
                   "steps": [
                     {
-                      "color": "dark-green",
+                      "color": "#269686",
                       "value": null
                     },
                     {
-                      "color": "dark-red",
+                      "color": "#E3607A",
                       "value": 1
                     }
                   ]
@@ -7047,7 +7047,7 @@
     },
     {
       "type": "row",
-      "title": "Redis",
+      "title": "Valkey",
       "id": 26,
       "collapsed": true,
       "gridPos": {
@@ -7060,8 +7060,8 @@
         {
           "type": "timeseries",
           "id": 27,
-          "title": "Redis CPU · 메모리",
-          "description": "CPU = Redis 컨테이너 CPU(1코어 = 100%, 단일 스레드 상한 — 점선 90%), 메모리 = used_memory ÷ maxmemory(noeviction — 차면 쓰기 오류, 점선 80% Console). redis-exporter 가 없던 이벤트(12)는 CPU 만",
+          "title": "Valkey CPU · 메모리",
+          "description": "CPU = Valkey 컨테이너 CPU(1코어 = 100%, 단일 스레드 상한 — 점선 90%), 메모리 = used_memory ÷ maxmemory(noeviction — 차면 쓰기 오류, 점선 80% Console). exporter(redis-exporter)가 없던 이벤트(12)는 CPU 만",
           "gridPos": {
             "h": 8,
             "w": 12,
@@ -7134,7 +7134,7 @@
                     "id": "color",
                     "value": {
                       "mode": "fixed",
-                      "fixedColor": "red"
+                      "fixedColor": "#E3607A"
                     }
                   },
                   {
@@ -7147,11 +7147,11 @@
                       "mode": "absolute",
                       "steps": [
                         {
-                          "color": "green",
+                          "color": "#2DB3A0",
                           "value": null
                         },
                         {
-                          "color": "red",
+                          "color": "#E3607A",
                           "value": 0.9
                         }
                       ]
@@ -7188,11 +7188,11 @@
                       "mode": "absolute",
                       "steps": [
                         {
-                          "color": "green",
+                          "color": "#2DB3A0",
                           "value": null
                         },
                         {
-                          "color": "yellow",
+                          "color": "#F0A04B",
                           "value": 0.8
                         }
                       ]
@@ -7224,7 +7224,7 @@
         {
           "type": "timeseries",
           "id": 28,
-          "title": "Redis 명령 · 평균 지연",
+          "title": "Valkey 명령 · 평균 지연",
           "description": "처리한 명령/s(왼쪽)와 명령당 평균 처리 시간(오른쪽 축, duration ÷ count — exporter 는 백분위수가 없다)",
           "gridPos": {
             "h": 6,
@@ -7298,7 +7298,7 @@
                     "id": "color",
                     "value": {
                       "mode": "fixed",
-                      "fixedColor": "#5794F2"
+                      "fixedColor": "#8291F2"
                     }
                   },
                   {
@@ -7407,11 +7407,11 @@
                 "mode": "absolute",
                 "steps": [
                   {
-                    "color": "green",
+                    "color": "#2DB3A0",
                     "value": null
                   },
                   {
-                    "color": "red",
+                    "color": "#E3607A",
                     "value": 1
                   }
                 ]
@@ -7481,7 +7481,7 @@
           "type": "timeseries",
           "id": 31,
           "title": "RDS CPU · 연결 (공용) · 기준 80%",
-          "description": "tetra-dev-mysql CPU 사용률(왼쪽 축 %, 점선 = Console 주의 80%)과 연결 수(오른쪽 축, max_connections 630) — 발급 INSERT 가 몰리는 시각에 같이 본다. 공용 DB(모든 테넌트). CloudWatch 서울 1분",
+          "description": "tetra-dev-mysql CPU 사용률(왼쪽 축 %, 점선 = Console 주의 80%)과 연결 수(오른쪽 축, max_connections 630) — 발급 INSERT 가 몰리는 시각에 같이 본다. 공용 DB(모든 테넌트). CloudWatch 서울 1분(범위 끝까지 끝난 분만)",
           "gridPos": {
             "h": 8,
             "w": 12,
@@ -7489,8 +7489,8 @@
             "y": 45
           },
           "datasource": {
-            "type": "cloudwatch",
-            "uid": "cloudwatch-seoul"
+            "type": "datasource",
+            "uid": "-- Mixed --"
           },
           "targets": [
             {
@@ -7514,6 +7514,7 @@
               "metricQueryType": 0,
               "metricEditorMode": 0,
               "sqlExpression": "",
+              "hide": true,
               "refId": "A"
             },
             {
@@ -7537,7 +7538,17 @@
               "metricQueryType": 0,
               "metricEditorMode": 0,
               "sqlExpression": "",
+              "hide": true,
               "refId": "B"
+            },
+            {
+              "datasource": {
+                "type": "__expr__",
+                "uid": "__expr__"
+              },
+              "type": "sql",
+              "expression": "SELECT s.time AS Time, c0.__value__ AS `CPU`, c1.__value__ AS `연결` FROM (SELECT time FROM A WHERE UNIX_TIMESTAMP(time) + 60 <= ${__to:date:seconds} UNION SELECT time FROM B WHERE UNIX_TIMESTAMP(time) + 60 <= ${__to:date:seconds}) s LEFT JOIN A c0 ON c0.time = s.time LEFT JOIN B c1 ON c1.time = s.time ORDER BY Time",
+              "refId": "C"
             }
           ],
           "fieldConfig": {
@@ -7571,7 +7582,7 @@
                     "id": "color",
                     "value": {
                       "mode": "fixed",
-                      "fixedColor": "#5794F2"
+                      "fixedColor": "#2DB3A0"
                     }
                   },
                   {
@@ -7588,11 +7599,11 @@
                       "mode": "absolute",
                       "steps": [
                         {
-                          "color": "green",
+                          "color": "#2DB3A0",
                           "value": null
                         },
                         {
-                          "color": "yellow",
+                          "color": "#F0A04B",
                           "value": 80
                         }
                       ]
@@ -7705,7 +7716,7 @@
           "type": "timeseries",
           "id": 32,
           "title": "RDS 쓰기 지연 (공용)",
-          "description": "쓰기 한 번의 평균 디스크 지연(CloudWatch WriteLatency, 1분) — 발급 INSERT 경로. 기준은 아직 없다(숫자만). 공용 DB",
+          "description": "쓰기 한 번의 평균 디스크 지연(CloudWatch WriteLatency, 1분) — 발급 INSERT 경로. 기준은 아직 없다(숫자만). 공용 DB, 범위 끝까지 끝난 분만",
           "gridPos": {
             "h": 8,
             "w": 12,
@@ -7713,8 +7724,8 @@
             "y": 45
           },
           "datasource": {
-            "type": "cloudwatch",
-            "uid": "cloudwatch-seoul"
+            "type": "datasource",
+            "uid": "-- Mixed --"
           },
           "targets": [
             {
@@ -7738,7 +7749,17 @@
               "metricQueryType": 0,
               "metricEditorMode": 0,
               "sqlExpression": "",
+              "hide": true,
               "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "__expr__",
+                "uid": "__expr__"
+              },
+              "type": "sql",
+              "expression": "SELECT s.time AS Time, c0.__value__ AS `쓰기 지연` FROM (SELECT time FROM A WHERE UNIX_TIMESTAMP(time) + 60 <= ${__to:date:seconds}) s LEFT JOIN A c0 ON c0.time = s.time ORDER BY Time",
+              "refId": "B"
             }
           ],
           "fieldConfig": {
@@ -7862,7 +7883,7 @@
           "type": "timeseries",
           "id": 34,
           "title": "API별 5xx · 4xx",
-          "description": "API(uri)별 5xx · 4xx 응답/s(health · actuator 제외). 5xx = 앱 오류, 4xx = 401 · 403(세션 · 토큰) · 409(시작 전 · 종료 · 이미 발급) 같은 정상 거절이 대부분 — 갑자기 늘면 세션 저장소(Redis)를 본다. 한 건도 없으면(범위에 이벤트가 없어도) 회색 0 선",
+          "description": "API(uri)별 5xx · 4xx 응답/s(health · actuator 제외). 5xx = 앱 오류, 4xx = 401 · 403(세션 · 토큰) · 409(시작 전 · 종료 · 이미 발급) 같은 정상 거절이 대부분 — 갑자기 늘면 세션 저장소(Valkey)를 본다. 한 건도 없으면(범위에 이벤트가 없어도) 회색 0 선",
           "gridPos": {
             "h": 8,
             "w": 12,
@@ -7948,7 +7969,7 @@
                     "id": "color",
                     "value": {
                       "mode": "fixed",
-                      "fixedColor": "#8e8e8e"
+                      "fixedColor": "#61708A"
                     }
                   },
                   {
@@ -7976,7 +7997,7 @@
           "type": "timeseries",
           "id": 35,
           "title": "재시작 · OOMKilled · Readiness 실패",
-          "description": "1분마다 — api · redis 컨테이너 재시작 수, 마지막 종료 이유가 OOMKilled 인 컨테이너 수, Readiness probe 가 실패한 횟수(kubelet, api Pod). Readiness 가 실패하면 ALB 대상에서 빠져 ELB 5xx 가 날 수 있다. Readiness 실패는 기동 중(생성 3분 안 처음 Ready 전 + Ready 뒤 1분 — 웜업 중에는 readiness 가 DOWN 이라 늘 몇 번 실패한다) Pod 를 뺀다",
+          "description": "1분마다 — api · Valkey 컨테이너 재시작 수, 마지막 종료 이유가 OOMKilled 인 컨테이너 수, Readiness probe 가 실패한 횟수(kubelet, api Pod). Readiness 가 실패하면 ALB 대상에서 빠져 ELB 5xx 가 날 수 있다. Readiness 실패는 기동 중(생성 3분 안 처음 Ready 전 + Ready 뒤 1분 — 웜업 중에는 readiness 가 DOWN 이라 늘 몇 번 실패한다) Pod 를 뺀다",
           "gridPos": {
             "h": 8,
             "w": 12,
@@ -8065,7 +8086,7 @@
                     "id": "color",
                     "value": {
                       "mode": "fixed",
-                      "fixedColor": "red"
+                      "fixedColor": "#F0A04B"
                     }
                   }
                 ]
@@ -8080,7 +8101,7 @@
                     "id": "color",
                     "value": {
                       "mode": "fixed",
-                      "fixedColor": "orange"
+                      "fixedColor": "#E3607A"
                     }
                   }
                 ]
@@ -8095,7 +8116,7 @@
                     "id": "color",
                     "value": {
                       "mode": "fixed",
-                      "fixedColor": "yellow"
+                      "fixedColor": "#8291F2"
                     }
                   }
                 ]

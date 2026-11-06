@@ -142,7 +142,7 @@ data:
           "type": "canvas",
           "id": 2,
           "title": "",
-          "description": "system 노드 Ready / 전체 — Ready 2대 이상이어야 초록(노드 그룹 최소 2 · 최대 3). 아래는 app 노드 · redis 노드 수 — 이벤트 때만 Karpenter 가 띄운다(평소 0 이 정상, 둘 다 0 이면 '이벤트 없음')",
+          "description": "system 노드 Ready / 전체 — Ready 2대 이상이어야 초록(노드 그룹 최소 2 · 최대 3). 아래는 app 노드 · valkey 노드 수(풀 redis) — 이벤트 때만 Karpenter 가 띄운다(평소 0 이 정상, 둘 다 0 이면 '이벤트 없음')",
           "gridPos": {
             "h": 3,
             "w": 4,
@@ -160,7 +160,7 @@ data:
                 "uid": "prometheus"
               },
               "editorMode": "code",
-              "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(label_join(((count(kube_node_labels{label_tetra_io_pool=\"system\"} * on(node) group_left() (kube_node_status_condition{condition=\"Ready\",status=\"true\"} == 1)) or vector(0))) * on() group_left(r) count_values (\"r\", (count(kube_node_labels{label_tetra_io_pool=\"system\"} * on(node) group_left() (kube_node_status_condition{condition=\"Ready\",status=\"true\"} == 1)) or vector(0))) * on() group_left(t) count_values (\"t\", (count(kube_node_labels{label_tetra_io_pool=\"system\"}) or vector(0))) * on() group_left(a) count_values (\"a\", (count(kube_node_labels{label_tetra_io_pool=\"app\"}) or vector(0))) * on() group_left(d) count_values (\"d\", (count(kube_node_labels{label_tetra_io_pool=\"redis\"}) or vector(0))), \"big_src\", \";\", \"r\", \"t\"), \"big\", \"${1} / ${2}\", \"big_src\", \"(.*);(.*)\"), \"sub_src\", \";\", \"a\", \"d\"), \"sub\", \"app 노드 ${1} · redis 노드 ${2}\", \"sub_src\", \"(.*);(.*)\"), \"sub\", \"app 노드 0 · redis 노드 0 · 이벤트 없음\", \"sub_src\", \"0;0\"), \"r\", \"\", \"\", \"\"), \"t\", \"\", \"\", \"\"), \"a\", \"\", \"\", \"\"), \"d\", \"\", \"\", \"\"), \"big_src\", \"\", \"\", \"\"), \"sub_src\", \"\", \"\", \"\")",
+              "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(label_join(((count(kube_node_labels{label_tetra_io_pool=\"system\"} * on(node) group_left() (kube_node_status_condition{condition=\"Ready\",status=\"true\"} == 1)) or vector(0))) * on() group_left(r) count_values (\"r\", (count(kube_node_labels{label_tetra_io_pool=\"system\"} * on(node) group_left() (kube_node_status_condition{condition=\"Ready\",status=\"true\"} == 1)) or vector(0))) * on() group_left(t) count_values (\"t\", (count(kube_node_labels{label_tetra_io_pool=\"system\"}) or vector(0))) * on() group_left(a) count_values (\"a\", (count(kube_node_labels{label_tetra_io_pool=\"app\"}) or vector(0))) * on() group_left(d) count_values (\"d\", (count(kube_node_labels{label_tetra_io_pool=\"redis\"}) or vector(0))), \"big_src\", \";\", \"r\", \"t\"), \"big\", \"${1} / ${2}\", \"big_src\", \"(.*);(.*)\"), \"sub_src\", \";\", \"a\", \"d\"), \"sub\", \"app 노드 ${1} · valkey 노드 ${2}\", \"sub_src\", \"(.*);(.*)\"), \"sub\", \"app 노드 0 · valkey 노드 0 · 이벤트 없음\", \"sub_src\", \"0;0\"), \"r\", \"\", \"\", \"\"), \"t\", \"\", \"\", \"\"), \"a\", \"\", \"\", \"\"), \"d\", \"\", \"\", \"\"), \"big_src\", \"\", \"\", \"\"), \"sub_src\", \"\", \"\", \"\")",
               "legendFormat": "",
               "instant": true,
               "range": false,
@@ -180,11 +180,11 @@ data:
                 "mode": "absolute",
                 "steps": [
                   {
-                    "color": "dark-red",
+                    "color": "#E3607A",
                     "value": null
                   },
                   {
-                    "color": "dark-green",
+                    "color": "#269686",
                     "value": 2
                   }
                 ]
@@ -322,7 +322,7 @@ data:
               "background": {
                 "color": {
                   "field": "Value",
-                  "fixed": "dark-red"
+                  "fixed": "#E3607A"
                 }
               },
               "border": {
@@ -376,11 +376,11 @@ data:
                 "mode": "absolute",
                 "steps": [
                   {
-                    "color": "dark-red",
+                    "color": "#E3607A",
                     "value": null
                   },
                   {
-                    "color": "dark-green",
+                    "color": "#269686",
                     "value": 6
                   }
                 ]
@@ -391,37 +391,37 @@ data:
                   "options": {
                     "6": {
                       "text": "6 / 6 정상",
-                      "color": "dark-green",
+                      "color": "#269686",
                       "index": 0
                     },
                     "0": {
                       "text": "0 / 6",
-                      "color": "dark-red",
+                      "color": "#E3607A",
                       "index": 1
                     },
                     "1": {
                       "text": "1 / 6",
-                      "color": "dark-red",
+                      "color": "#E3607A",
                       "index": 2
                     },
                     "2": {
                       "text": "2 / 6",
-                      "color": "dark-red",
+                      "color": "#E3607A",
                       "index": 3
                     },
                     "3": {
                       "text": "3 / 6",
-                      "color": "dark-red",
+                      "color": "#E3607A",
                       "index": 4
                     },
                     "4": {
                       "text": "4 / 6",
-                      "color": "dark-red",
+                      "color": "#E3607A",
                       "index": 5
                     },
                     "5": {
                       "text": "5 / 6",
-                      "color": "dark-red",
+                      "color": "#E3607A",
                       "index": 6
                     }
                   }
@@ -559,7 +559,7 @@ data:
               "background": {
                 "color": {
                   "field": "Value",
-                  "fixed": "dark-red"
+                  "fixed": "#E3607A"
                 }
               },
               "border": {
@@ -613,7 +613,7 @@ data:
                 "mode": "absolute",
                 "steps": [
                   {
-                    "color": "dark-blue",
+                    "color": "#6B7DF0",
                     "value": null
                   }
                 ]
@@ -751,7 +751,7 @@ data:
               "background": {
                 "color": {
                   "field": "Value",
-                  "fixed": "dark-blue"
+                  "fixed": "#6B7DF0"
                 }
               },
               "border": {
@@ -810,11 +810,11 @@ data:
                 "mode": "absolute",
                 "steps": [
                   {
-                    "color": "dark-green",
+                    "color": "#269686",
                     "value": null
                   },
                   {
-                    "color": "dark-red",
+                    "color": "#E3607A",
                     "value": 1
                   }
                 ]
@@ -951,7 +951,7 @@ data:
               "background": {
                 "color": {
                   "field": "Value",
-                  "fixed": "dark-green"
+                  "fixed": "#269686"
                 }
               },
               "border": {
@@ -1012,11 +1012,11 @@ data:
                 "mode": "absolute",
                 "steps": [
                   {
-                    "color": "dark-green",
+                    "color": "#269686",
                     "value": null
                   },
                   {
-                    "color": "dark-red",
+                    "color": "#E3607A",
                     "value": 1
                   }
                 ]
@@ -1153,7 +1153,7 @@ data:
               "background": {
                 "color": {
                   "field": "Value",
-                  "fixed": "dark-green"
+                  "fixed": "#269686"
                 }
               },
               "border": {
@@ -1209,11 +1209,11 @@ data:
                 "mode": "absolute",
                 "steps": [
                   {
-                    "color": "dark-green",
+                    "color": "#269686",
                     "value": null
                   },
                   {
-                    "color": "#C4802A",
+                    "color": "#C97011",
                     "value": 1
                   }
                 ]
@@ -1351,7 +1351,7 @@ data:
               "background": {
                 "color": {
                   "field": "Value",
-                  "fixed": "dark-green"
+                  "fixed": "#269686"
                 }
               },
               "border": {
@@ -1469,15 +1469,15 @@ data:
                 "mode": "absolute",
                 "steps": [
                   {
-                    "color": "green",
+                    "color": "#2DB3A0",
                     "value": null
                   },
                   {
-                    "color": "yellow",
+                    "color": "#F0A04B",
                     "value": 0.7
                   },
                   {
-                    "color": "red",
+                    "color": "#E3607A",
                     "value": 0.85
                   }
                 ]
@@ -1550,7 +1550,7 @@ data:
                     "value": null
                   },
                   {
-                    "color": "red",
+                    "color": "#E3607A",
                     "value": 1
                   }
                 ]
@@ -1636,15 +1636,15 @@ data:
                 "mode": "absolute",
                 "steps": [
                   {
-                    "color": "green",
+                    "color": "#2DB3A0",
                     "value": null
                   },
                   {
-                    "color": "yellow",
+                    "color": "#F0A04B",
                     "value": 0.7
                   },
                   {
-                    "color": "red",
+                    "color": "#E3607A",
                     "value": 0.85
                   }
                 ]
@@ -1717,7 +1717,7 @@ data:
                     "value": null
                   },
                   {
-                    "color": "red",
+                    "color": "#E3607A",
                     "value": 1
                   }
                 ]
@@ -1750,7 +1750,7 @@ data:
           "type": "bargauge",
           "id": 14,
           "title": "풀별 CPU Requests",
-          "description": "노드 풀(label_tetra_io_pool)별 Running Pod CPU 요청 ÷ 그 풀의 할당 가능(이벤트 인프라 '자원 한계'의 app 풀 CPU Requests 와 같은 식). app · redis 는 이벤트 때만 노드가 있다(없으면 0 · 노드 0개). 메모리는 참고/Kubernetes 노드 화면",
+          "description": "노드 풀(label_tetra_io_pool)별 Running Pod CPU 요청 ÷ 그 풀의 할당 가능(이벤트 인프라 '자원 한계'의 app 풀 CPU Requests 와 같은 식). app · valkey(풀 redis)는 이벤트 때만 노드가 있다(없으면 0 · 노드 0개). 메모리는 참고/Kubernetes 노드 화면",
           "gridPos": {
             "h": 7,
             "w": 8,
@@ -1769,7 +1769,7 @@ data:
               },
               "editorMode": "code",
               "expr": "(sum by (label_tetra_io_pool) ((kube_pod_container_resource_requests{resource=\"cpu\"} and on(namespace,pod) (kube_pod_status_phase{phase=\"Running\"} == 1)) * on(node) group_left(label_tetra_io_pool) kube_node_labels) / sum by (label_tetra_io_pool) (kube_node_status_allocatable{resource=\"cpu\"} * on(node) group_left(label_tetra_io_pool) kube_node_labels) and on(label_tetra_io_pool) count by (label_tetra_io_pool) (kube_node_labels{label_tetra_io_pool=\"system\"})) * on(label_tetra_io_pool) group_left(nodes) count_values by (label_tetra_io_pool) (\"nodes\", count by (label_tetra_io_pool) (kube_node_labels{label_tetra_io_pool=\"system\"})) or on() label_replace(label_replace(vector(0), \"label_tetra_io_pool\", \"system\", \"\", \"\"), \"nodes\", \"0\", \"\", \"\")",
-              "legendFormat": "{{label_tetra_io_pool}} 풀 · 노드 {{nodes}}개",
+              "legendFormat": "system 풀 · 노드 {{nodes}}개",
               "instant": true,
               "range": false,
               "format": "time_series",
@@ -1782,7 +1782,7 @@ data:
               },
               "editorMode": "code",
               "expr": "(sum by (label_tetra_io_pool) ((kube_pod_container_resource_requests{resource=\"cpu\"} and on(namespace,pod) (kube_pod_status_phase{phase=\"Running\"} == 1)) * on(node) group_left(label_tetra_io_pool) kube_node_labels) / sum by (label_tetra_io_pool) (kube_node_status_allocatable{resource=\"cpu\"} * on(node) group_left(label_tetra_io_pool) kube_node_labels) and on(label_tetra_io_pool) count by (label_tetra_io_pool) (kube_node_labels{label_tetra_io_pool=\"app\"})) * on(label_tetra_io_pool) group_left(nodes) count_values by (label_tetra_io_pool) (\"nodes\", count by (label_tetra_io_pool) (kube_node_labels{label_tetra_io_pool=\"app\"})) or on() label_replace(label_replace(vector(0), \"label_tetra_io_pool\", \"app\", \"\", \"\"), \"nodes\", \"0\", \"\", \"\")",
-              "legendFormat": "{{label_tetra_io_pool}} 풀 · 노드 {{nodes}}개",
+              "legendFormat": "app 풀 · 노드 {{nodes}}개",
               "instant": true,
               "range": false,
               "format": "time_series",
@@ -1795,7 +1795,7 @@ data:
               },
               "editorMode": "code",
               "expr": "(sum by (label_tetra_io_pool) ((kube_pod_container_resource_requests{resource=\"cpu\"} and on(namespace,pod) (kube_pod_status_phase{phase=\"Running\"} == 1)) * on(node) group_left(label_tetra_io_pool) kube_node_labels) / sum by (label_tetra_io_pool) (kube_node_status_allocatable{resource=\"cpu\"} * on(node) group_left(label_tetra_io_pool) kube_node_labels) and on(label_tetra_io_pool) count by (label_tetra_io_pool) (kube_node_labels{label_tetra_io_pool=\"redis\"})) * on(label_tetra_io_pool) group_left(nodes) count_values by (label_tetra_io_pool) (\"nodes\", count by (label_tetra_io_pool) (kube_node_labels{label_tetra_io_pool=\"redis\"})) or on() label_replace(label_replace(vector(0), \"label_tetra_io_pool\", \"redis\", \"\", \"\"), \"nodes\", \"0\", \"\", \"\")",
-              "legendFormat": "{{label_tetra_io_pool}} 풀 · 노드 {{nodes}}개",
+              "legendFormat": "valkey 풀 · 노드 {{nodes}}개",
               "instant": true,
               "range": false,
               "format": "time_series",
@@ -1816,15 +1816,15 @@ data:
                 "mode": "absolute",
                 "steps": [
                   {
-                    "color": "green",
+                    "color": "#2DB3A0",
                     "value": null
                   },
                   {
-                    "color": "yellow",
+                    "color": "#F0A04B",
                     "value": 0.7
                   },
                   {
-                    "color": "red",
+                    "color": "#E3607A",
                     "value": 0.85
                   }
                 ]
@@ -1896,15 +1896,15 @@ data:
                 "mode": "absolute",
                 "steps": [
                   {
-                    "color": "green",
+                    "color": "#2DB3A0",
                     "value": null
                   },
                   {
-                    "color": "yellow",
+                    "color": "#F0A04B",
                     "value": 0.7
                   },
                   {
-                    "color": "red",
+                    "color": "#E3607A",
                     "value": 0.85
                   }
                 ]
@@ -1988,8 +1988,8 @@ data:
         {
           "type": "bargauge",
           "id": 16,
-          "title": "redis 풀 · 노드 CPU",
-          "description": "redis 풀 노드별 CPU 실사용 = 1 − idle(node-exporter, 5분 rate — 모든 코어 대비, Console 과 같다). 값 = 범위 끝. 이름 = 노드 IP, 노드가 없으면 '노드 없음'. 막대를 누르면 참고/Kubernetes 노드 화면",
+          "title": "valkey 풀 · 노드 CPU",
+          "description": "valkey 풀 노드별 CPU 실사용 = 1 − idle(node-exporter, 5분 rate — 모든 코어 대비, Console 과 같다). 값 = 범위 끝. 이름 = 노드 IP, 노드가 없으면 '노드 없음'. 막대를 누르면 참고/Kubernetes 노드 화면",
           "gridPos": {
             "h": 6,
             "w": 4,
@@ -2030,15 +2030,15 @@ data:
                 "mode": "absolute",
                 "steps": [
                   {
-                    "color": "green",
+                    "color": "#2DB3A0",
                     "value": null
                   },
                   {
-                    "color": "yellow",
+                    "color": "#F0A04B",
                     "value": 0.7
                   },
                   {
-                    "color": "red",
+                    "color": "#E3607A",
                     "value": 0.85
                   }
                 ]
@@ -2164,15 +2164,15 @@ data:
                 "mode": "absolute",
                 "steps": [
                   {
-                    "color": "green",
+                    "color": "#2DB3A0",
                     "value": null
                   },
                   {
-                    "color": "yellow",
+                    "color": "#F0A04B",
                     "value": 0.7
                   },
                   {
-                    "color": "red",
+                    "color": "#E3607A",
                     "value": 0.85
                   }
                 ]
@@ -2399,7 +2399,7 @@ data:
                         "options": {
                           "pattern": "부족",
                           "result": {
-                            "color": "red",
+                            "color": "#E3607A",
                             "index": 0
                           }
                         }
@@ -2436,7 +2436,7 @@ data:
                         "options": {
                           "pattern": "^● 0$",
                           "result": {
-                            "color": "green",
+                            "color": "#2DB3A0",
                             "index": 0
                           }
                         }
@@ -2446,7 +2446,7 @@ data:
                         "options": {
                           "pattern": "^● .+",
                           "result": {
-                            "color": "orange",
+                            "color": "#F0A04B",
                             "index": 1
                           }
                         }
@@ -2674,7 +2674,7 @@ data:
                     "id": "color",
                     "value": {
                       "mode": "fixed",
-                      "fixedColor": "blue"
+                      "fixedColor": "#8291F2"
                     }
                   },
                   {
@@ -2693,7 +2693,7 @@ data:
                     "id": "color",
                     "value": {
                       "mode": "fixed",
-                      "fixedColor": "#8e8e8e"
+                      "fixedColor": "#61708A"
                     }
                   },
                   {
@@ -2838,11 +2838,11 @@ data:
                       "mode": "absolute",
                       "steps": [
                         {
-                          "color": "green",
+                          "color": "#2DB3A0",
                           "value": null
                         },
                         {
-                          "color": "red",
+                          "color": "#E3607A",
                           "value": 1
                         }
                       ]
@@ -2890,7 +2890,7 @@ data:
           "type": "timeseries",
           "id": 24,
           "title": "풀별 노드 수",
-          "description": "app 노드는 이벤트 때 Karpenter 가 늘리고 끝나면 정리한다. redis 노드는 이벤트마다 1대(Karpenter). system 노드는 2대(최대 3, 노드 그룹 고정)",
+          "description": "app 노드는 이벤트 때 Karpenter 가 늘리고 끝나면 정리한다. valkey 노드(풀 redis)는 이벤트마다 1대(Karpenter). system 노드는 2대(최대 3, 노드 그룹 고정)",
           "gridPos": {
             "h": 8,
             "w": 12,
@@ -2951,7 +2951,7 @@ data:
                     "id": "color",
                     "value": {
                       "mode": "fixed",
-                      "fixedColor": "blue"
+                      "fixedColor": "#8291F2"
                     }
                   }
                 ]
@@ -2970,7 +2970,7 @@ data:
                     "id": "color",
                     "value": {
                       "mode": "fixed",
-                      "fixedColor": "green"
+                      "fixedColor": "#2DB3A0"
                     }
                   }
                 ]
@@ -2983,13 +2983,13 @@ data:
                 "properties": [
                   {
                     "id": "displayName",
-                    "value": "redis 노드"
+                    "value": "valkey 노드"
                   },
                   {
                     "id": "color",
                     "value": {
                       "mode": "fixed",
-                      "fixedColor": "red"
+                      "fixedColor": "#E3607A"
                     }
                   }
                 ]
@@ -3115,7 +3115,7 @@ data:
                     "id": "color",
                     "value": {
                       "mode": "fixed",
-                      "fixedColor": "#8e8e8e"
+                      "fixedColor": "#61708A"
                     }
                   }
                 ]
@@ -3197,7 +3197,7 @@ data:
             "defaults": {
               "color": {
                 "mode": "fixed",
-                "fixedColor": "#8e8e8e"
+                "fixedColor": "#61708A"
               },
               "mappings": [
                 {
@@ -3205,92 +3205,92 @@ data:
                   "options": {
                     "11": {
                       "text": "Synced · Healthy",
-                      "color": "green",
+                      "color": "#2DB3A0",
                       "index": 0
                     },
                     "12": {
                       "text": "Synced · Progressing",
-                      "color": "orange",
+                      "color": "#F0A04B",
                       "index": 1
                     },
                     "13": {
                       "text": "Synced · Suspended",
-                      "color": "blue",
+                      "color": "#8291F2",
                       "index": 2
                     },
                     "14": {
                       "text": "Synced · Degraded",
-                      "color": "red",
+                      "color": "#E3607A",
                       "index": 3
                     },
                     "15": {
                       "text": "Synced · Missing",
-                      "color": "red",
+                      "color": "#E3607A",
                       "index": 4
                     },
                     "16": {
                       "text": "Synced · Unknown",
-                      "color": "#8e8e8e",
+                      "color": "#61708A",
                       "index": 5
                     },
                     "21": {
                       "text": "OutOfSync · Healthy",
-                      "color": "orange",
+                      "color": "#F0A04B",
                       "index": 6
                     },
                     "22": {
                       "text": "OutOfSync · Progressing",
-                      "color": "orange",
+                      "color": "#F0A04B",
                       "index": 7
                     },
                     "23": {
                       "text": "OutOfSync · Suspended",
-                      "color": "orange",
+                      "color": "#F0A04B",
                       "index": 8
                     },
                     "24": {
                       "text": "OutOfSync · Degraded",
-                      "color": "red",
+                      "color": "#E3607A",
                       "index": 9
                     },
                     "25": {
                       "text": "OutOfSync · Missing",
-                      "color": "red",
+                      "color": "#E3607A",
                       "index": 10
                     },
                     "26": {
                       "text": "OutOfSync · Unknown",
-                      "color": "#8e8e8e",
+                      "color": "#61708A",
                       "index": 11
                     },
                     "31": {
                       "text": "Unknown · Healthy",
-                      "color": "#8e8e8e",
+                      "color": "#61708A",
                       "index": 12
                     },
                     "32": {
                       "text": "Unknown · Progressing",
-                      "color": "#8e8e8e",
+                      "color": "#61708A",
                       "index": 13
                     },
                     "33": {
                       "text": "Unknown · Suspended",
-                      "color": "#8e8e8e",
+                      "color": "#61708A",
                       "index": 14
                     },
                     "34": {
                       "text": "Unknown · Degraded",
-                      "color": "red",
+                      "color": "#E3607A",
                       "index": 15
                     },
                     "35": {
                       "text": "Unknown · Missing",
-                      "color": "red",
+                      "color": "#E3607A",
                       "index": 16
                     },
                     "36": {
                       "text": "Unknown · Unknown",
-                      "color": "#8e8e8e",
+                      "color": "#61708A",
                       "index": 17
                     }
                   }
@@ -3396,7 +3396,7 @@ data:
                     "id": "color",
                     "value": {
                       "mode": "fixed",
-                      "fixedColor": "blue"
+                      "fixedColor": "#8291F2"
                     }
                   }
                 ]
@@ -3411,7 +3411,7 @@ data:
                     "id": "color",
                     "value": {
                       "mode": "fixed",
-                      "fixedColor": "red"
+                      "fixedColor": "#E3607A"
                     }
                   }
                 ]
@@ -4156,11 +4156,11 @@ data:
                           "mode": "absolute",
                           "steps": [
                             {
-                              "color": "green",
+                              "color": "#2DB3A0",
                               "value": null
                             },
                             {
-                              "color": "red",
+                              "color": "#E3607A",
                               "value": 1
                             }
                           ]
@@ -4196,7 +4196,7 @@ data:
                             "options": {
                               "0": {
                                 "text": "-",
-                                "color": "#8e8e8e",
+                                "color": "#61708A",
                                 "index": 0
                               }
                             }
@@ -4350,11 +4350,11 @@ data:
                     "mode": "absolute",
                     "steps": [
                       {
-                        "color": "green",
+                        "color": "#2DB3A0",
                         "value": null
                       },
                       {
-                        "color": "red",
+                        "color": "#E3607A",
                         "value": 1
                       }
                     ]
@@ -4471,7 +4471,7 @@ data:
                         "id": "color",
                         "value": {
                           "mode": "fixed",
-                          "fixedColor": "green"
+                          "fixedColor": "#2DB3A0"
                         }
                       }
                     ]
@@ -4634,15 +4634,15 @@ data:
                           "mode": "absolute",
                           "steps": [
                             {
-                              "color": "green",
+                              "color": "#2DB3A0",
                               "value": null
                             },
                             {
-                              "color": "yellow",
+                              "color": "#F0A04B",
                               "value": 70
                             },
                             {
-                              "color": "red",
+                              "color": "#E3607A",
                               "value": 85
                             }
                           ]
@@ -4666,7 +4666,7 @@ data:
                         "id": "color",
                         "value": {
                           "mode": "fixed",
-                          "fixedColor": "blue"
+                          "fixedColor": "#2DB3A0"
                         }
                       },
                       {
@@ -4804,11 +4804,11 @@ data:
                           "mode": "absolute",
                           "steps": [
                             {
-                              "color": "red",
+                              "color": "#E3607A",
                               "value": null
                             },
                             {
-                              "color": "green",
+                              "color": "#2DB3A0",
                               "value": 1
                             }
                           ]
@@ -4967,7 +4967,7 @@ data:
                         "id": "color",
                         "value": {
                           "mode": "fixed",
-                          "fixedColor": "red"
+                          "fixedColor": "#E3607A"
                         }
                       }
                     ]
@@ -4982,7 +4982,7 @@ data:
                         "id": "color",
                         "value": {
                           "mode": "fixed",
-                          "fixedColor": "green"
+                          "fixedColor": "#2DB3A0"
                         }
                       },
                       {
@@ -5001,7 +5001,7 @@ data:
                         "id": "color",
                         "value": {
                           "mode": "fixed",
-                          "fixedColor": "#8e8e8e"
+                          "fixedColor": "#61708A"
                         }
                       },
                       {
@@ -5151,7 +5151,7 @@ data:
                         "id": "color",
                         "value": {
                           "mode": "fixed",
-                          "fixedColor": "blue"
+                          "fixedColor": "#8291F2"
                         }
                       },
                       {

@@ -354,7 +354,7 @@
                     "type": "value",
                     "options": {
                       "1": {
-                        "color": "rgba(87, 148, 242, 0.18)",
+                        "color": "rgba(130, 145, 242, 0.18)",
                         "index": 0
                       }
                     }
@@ -428,11 +428,11 @@
                     "type": "value",
                     "options": {
                       "진행 중": {
-                        "color": "blue",
+                        "color": "#8291F2",
                         "index": 0
                       },
                       "끝남": {
-                        "color": "#8e8e8e",
+                        "color": "#61708A",
                         "index": 1
                       }
                     }
@@ -497,7 +497,7 @@
                       "value": null
                     },
                     {
-                      "color": "orange",
+                      "color": "#F0A04B",
                       "value": 0.9999
                     }
                   ]
@@ -662,7 +662,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "dark-blue",
+                "color": "#6B7DF0",
                 "value": null
               }
             ]
@@ -749,15 +749,15 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "dark-green",
+                "color": "#269686",
                 "value": null
               },
               {
-                "color": "#C4802A",
+                "color": "#C97011",
                 "value": 0.01
               },
               {
-                "color": "dark-red",
+                "color": "#E3607A",
                 "value": 0.02
               }
             ]
@@ -844,15 +844,15 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "dark-green",
+                "color": "#269686",
                 "value": null
               },
               {
-                "color": "#C4802A",
+                "color": "#C97011",
                 "value": 0.5
               },
               {
-                "color": "dark-red",
+                "color": "#E3607A",
                 "value": 2.0
               }
             ]
@@ -952,11 +952,11 @@
             "mode": "percentage",
             "steps": [
               {
-                "color": "dark-green",
+                "color": "#269686",
                 "value": null
               },
               {
-                "color": "#C4802A",
+                "color": "#C97011",
                 "value": 100
               }
             ]
@@ -1063,11 +1063,11 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "dark-green",
+                "color": "#269686",
                 "value": null
               },
               {
-                "color": "dark-red",
+                "color": "#E3607A",
                 "value": 0.5
               }
             ]
@@ -1239,7 +1239,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "dark-blue",
+                "color": "#6B7DF0",
                 "value": null
               }
             ]
@@ -1286,7 +1286,7 @@
       "type": "stat",
       "id": 10,
       "title": "",
-      "description": "Redis used_memory ÷ maxmemory(noeviction — 차면 쓰기 오류, maxmemory 는 ⑦ 메모리 범례). 80% 이상 주의(Console 과 같다). 이벤트는 있는데 redis-exporter 가 없으면(10-28 전 이벤트) 이름 줄에 '수집 없음'. 큰 값 = 시간 범위 안 최대(색도 최대 기준). 이름 줄 = 최대에 처음 닿은 시각(한국) · 지금 = 범위 안 마지막 값",
+      "description": "Valkey used_memory ÷ maxmemory(noeviction — 차면 쓰기 오류, maxmemory 는 ⑦ 메모리 범례). 80% 이상 주의(Console 과 같다). 이벤트는 있는데 exporter(redis-exporter)가 없으면(10-28 전 이벤트) 이름 줄에 '수집 없음'. 큰 값 = 시간 범위 안 최대(색도 최대 기준). 이름 줄 = 최대에 처음 닿은 시각(한국) · 지금 = 범위 안 마지막 값",
       "gridPos": {
         "h": 4,
         "w": 3,
@@ -1304,7 +1304,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(label_replace(label_replace(label_replace((((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"})) >= 0)) * on() group_left(pk) count_values (\"pk\", round((max_over_time(((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"})) >= 0)[$__range:15s] @ end()) * 100), 0.1)) * on() group_left(now) count_values (\"now\", round((last_over_time(((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"})) >= 0)[$__range:15s] @ end()) * 100), 0.1)) * on() group_left(hh) count_values (\"hh\", (hour((2e9 - max_over_time(((round(log2(((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"})) >= 0) > 0) * 1000) + 100000) * 1e10 + (2e9 - timestamp(((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"})) >= 0) > 0)))[$__range:15s] @ end()) % 1e10) + 32400) or on() vector(0))) * on() group_left(mm) count_values (\"mm\", (minute((2e9 - max_over_time(((round(log2(((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"})) >= 0) > 0) * 1000) + 100000) * 1e10 + (2e9 - timestamp(((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"})) >= 0) > 0)))[$__range:15s] @ end()) % 1e10) + 32400) or on() vector(0))), \"hh\", \"0${1}\", \"hh\", \"([0-9])\"), \"mm\", \"0${1}\", \"mm\", \"([0-9])\"), \"now\", \"${1},${2}${3}\", \"now\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"now\", \"${1},${2}${3}\", \"now\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"name_src\", \";\", \"pk\", \"now\", \"hh\", \"mm\"), \"name\", \"Redis 메모리 · ${3}:${4} · 지\\u2060금\\u00a0${2}%\", \"name_src\", \"(.*);(.*);(.*);(.*)\"), \"name\", \"Redis 메모리 · 지\\u2060금\\u00a0${1}%\", \"name_src\", \"0;(.*);.*;.*\"), \"pk\", \"\", \"\", \"\"), \"now\", \"\", \"\", \"\"), \"hh\", \"\", \"\", \"\"), \"mm\", \"\", \"\", \"\"), \"name_src\", \"\", \"\", \"\") or on() label_replace(((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"})) >= 0), \"name\", \"Redis 메모리\", \"\", \"\") or on() (label_replace(vector(NaN), \"name\", \"Redis 메모리 · 수집 없음\", \"\", \"\") unless on() count_over_time(((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"})) >= 0)[$__range:15s] @ end()) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) or on() (label_replace(vector(NaN), \"name\", \"Redis 메모리\", \"\", \"\") unless on() count_over_time(((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"})) >= 0)[$__range:15s] @ end()))",
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(label_replace(label_replace(label_replace((((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"})) >= 0)) * on() group_left(pk) count_values (\"pk\", round((max_over_time(((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"})) >= 0)[$__range:15s] @ end()) * 100), 0.1)) * on() group_left(now) count_values (\"now\", round((last_over_time(((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"})) >= 0)[$__range:15s] @ end()) * 100), 0.1)) * on() group_left(hh) count_values (\"hh\", (hour((2e9 - max_over_time(((round(log2(((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"})) >= 0) > 0) * 1000) + 100000) * 1e10 + (2e9 - timestamp(((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"})) >= 0) > 0)))[$__range:15s] @ end()) % 1e10) + 32400) or on() vector(0))) * on() group_left(mm) count_values (\"mm\", (minute((2e9 - max_over_time(((round(log2(((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"})) >= 0) > 0) * 1000) + 100000) * 1e10 + (2e9 - timestamp(((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"})) >= 0) > 0)))[$__range:15s] @ end()) % 1e10) + 32400) or on() vector(0))), \"hh\", \"0${1}\", \"hh\", \"([0-9])\"), \"mm\", \"0${1}\", \"mm\", \"([0-9])\"), \"now\", \"${1},${2}${3}\", \"now\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"now\", \"${1},${2}${3}\", \"now\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"name_src\", \";\", \"pk\", \"now\", \"hh\", \"mm\"), \"name\", \"Valkey 메모리 · ${3}:${4} · 지\\u2060금\\u00a0${2}%\", \"name_src\", \"(.*);(.*);(.*);(.*)\"), \"name\", \"Valkey 메모리 · 지\\u2060금\\u00a0${1}%\", \"name_src\", \"0;(.*);.*;.*\"), \"pk\", \"\", \"\", \"\"), \"now\", \"\", \"\", \"\"), \"hh\", \"\", \"\", \"\"), \"mm\", \"\", \"\", \"\"), \"name_src\", \"\", \"\", \"\") or on() label_replace(((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"})) >= 0), \"name\", \"Valkey 메모리\", \"\", \"\") or on() (label_replace(vector(NaN), \"name\", \"Valkey 메모리 · 수집 없음\", \"\", \"\") unless on() count_over_time(((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"})) >= 0)[$__range:15s] @ end()) and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) or on() (label_replace(vector(NaN), \"name\", \"Valkey 메모리\", \"\", \"\") unless on() count_over_time(((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"})) >= 0)[$__range:15s] @ end()))",
           "legendFormat": "{{name}}",
           "instant": false,
           "range": true,
@@ -1326,11 +1326,11 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "dark-green",
+                "color": "#269686",
                 "value": null
               },
               {
-                "color": "#C4802A",
+                "color": "#C97011",
                 "value": 0.8
               }
             ]
@@ -1462,7 +1462,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "blue"
+                  "fixedColor": "#8291F2"
                 }
               },
               {
@@ -1502,15 +1502,15 @@
                   "mode": "absolute",
                   "steps": [
                     {
-                      "color": "green",
+                      "color": "#2DB3A0",
                       "value": null
                     },
                     {
-                      "color": "yellow",
+                      "color": "#F0A04B",
                       "value": 0.5
                     },
                     {
-                      "color": "red",
+                      "color": "#E3607A",
                       "value": 2.0
                     }
                   ]
@@ -1704,7 +1704,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "red"
+                  "fixedColor": "#E3607A"
                 }
               },
               {
@@ -1743,7 +1743,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#8e8e8e"
+                  "fixedColor": "#61708A"
                 }
               },
               {
@@ -1888,7 +1888,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "blue"
+                  "fixedColor": "#8291F2"
                 }
               }
             ]
@@ -1903,7 +1903,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "orange"
+                  "fixedColor": "#F0A04B"
                 }
               }
             ]
@@ -1918,7 +1918,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#73BFB8"
+                  "fixedColor": "#2DB3A0"
                 }
               }
             ]
@@ -1933,7 +1933,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "purple"
+                  "fixedColor": "#E3607A"
                 }
               }
             ]
@@ -1948,7 +1948,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "green"
+                  "fixedColor": "#61708A"
                 }
               }
             ]
@@ -2079,7 +2079,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "yellow"
+                  "fixedColor": "#F0A04B"
                 }
               },
               {
@@ -2108,7 +2108,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#8e8e8e"
+                  "fixedColor": "#61708A"
                 }
               },
               {
@@ -2216,7 +2216,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "yellow"
+                  "fixedColor": "#F0A04B"
                 }
               }
             ]
@@ -2231,7 +2231,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "orange"
+                  "fixedColor": "#61708A"
                 }
               }
             ]
@@ -2246,7 +2246,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "red"
+                  "fixedColor": "#E3607A"
                 }
               }
             ]
@@ -2261,7 +2261,17 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#8e8e8e"
+                  "fixedColor": "#61708A"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    10,
+                    10
+                  ]
                 }
               },
               {
@@ -2371,11 +2381,11 @@
                   "mode": "absolute",
                   "steps": [
                     {
-                      "color": "green",
+                      "color": "#2DB3A0",
                       "value": null
                     },
                     {
-                      "color": "orange",
+                      "color": "#F0A04B",
                       "value": 1
                     }
                   ]
@@ -2395,11 +2405,11 @@
                   "mode": "absolute",
                   "steps": [
                     {
-                      "color": "green",
+                      "color": "#2DB3A0",
                       "value": null
                     },
                     {
-                      "color": "red",
+                      "color": "#E3607A",
                       "value": 1
                     }
                   ]
@@ -2497,15 +2507,15 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "#2DB3A0",
                 "value": null
               },
               {
-                "color": "yellow",
+                "color": "#F0A04B",
                 "value": 0.5
               },
               {
-                "color": "red",
+                "color": "#E3607A",
                 "value": 2.0
               }
             ]
@@ -2539,7 +2549,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "blue"
+                  "fixedColor": "#8291F2"
                 }
               }
             ]
@@ -2554,7 +2564,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "orange"
+                  "fixedColor": "#F0A04B"
                 }
               }
             ]
@@ -2569,7 +2579,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#73BFB8"
+                  "fixedColor": "#2DB3A0"
                 }
               }
             ]
@@ -2584,7 +2594,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "purple"
+                  "fixedColor": "#E3607A"
                 }
               }
             ]
@@ -2599,7 +2609,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "green"
+                  "fixedColor": "#61708A"
                 }
               }
             ]
@@ -2614,7 +2624,17 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "red"
+                  "fixedColor": "#F0A04B"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    10,
+                    10
+                  ]
                 }
               }
             ]
@@ -2767,11 +2787,11 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "#2DB3A0",
                 "value": null
               },
               {
-                "color": "red",
+                "color": "#E3607A",
                 "value": 1
               }
             ]
@@ -2869,11 +2889,11 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "#2DB3A0",
                 "value": null
               },
               {
-                "color": "red",
+                "color": "#E3607A",
                 "value": 0.5
               }
             ]
@@ -2931,8 +2951,8 @@
     {
       "type": "timeseries",
       "id": 25,
-      "title": "Pod별 Tomcat 바쁜 스레드 · 기준 200",
-      "description": "요청을 처리 중인 Tomcat 스레드, Pod 별. 점선 = Pod 당 최대 스레드 200(설정 기본값 — 닿으면 요청이 줄을 선다 → p99 상승)",
+      "title": "Pod별 Tomcat 바쁜 스레드 · 기준 최대 설정 200",
+      "description": "요청을 처리 중인 Tomcat 스레드, Pod 별(점 간격 안 최대 — 1초 수집이면 1~2초 몰림까지). 옅은 선 = 풀 크기(현재 스레드 수, 가장 큰 Pod) — 풀 크기는 앱이 미리 채우면 늘 최대라 포화 신호가 아니다. 점선 = 최대 설정(config_max 200 — 바쁜 스레드가 닿으면 요청이 줄을 선다 → p99 상승, F2 · F3 판정 기준)",
       "gridPos": {
         "h": 7,
         "w": 6,
@@ -2957,6 +2977,34 @@
           "format": "time_series",
           "interval": "15s",
           "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max(max_over_time(tomcat_threads_current_threads{job=\"issuance-$event\"}[$__interval]))",
+          "legendFormat": "풀 크기 (가장 큰 Pod)",
+          "instant": false,
+          "range": true,
+          "format": "time_series",
+          "interval": "15s",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max(tomcat_threads_config_max_threads{job=\"issuance-$event\"})",
+          "legendFormat": "최대 설정",
+          "instant": false,
+          "range": true,
+          "format": "time_series",
+          "interval": "15s",
+          "refId": "C"
         }
       ],
       "fieldConfig": {
@@ -2964,22 +3012,6 @@
           "decimals": 0,
           "min": 0,
           "noValue": "이 구간에 이벤트 데이터 없음",
-          "color": {
-            "mode": "palette-classic"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "red",
-                "value": 200
-              }
-            ]
-          },
           "custom": {
             "drawStyle": "line",
             "lineWidth": 1,
@@ -2992,7 +3024,7 @@
               "group": "A"
             },
             "thresholdsStyle": {
-              "mode": "dashed"
+              "mode": "off"
             },
             "axisSoftMin": 0,
             "axisSoftMax": 1
@@ -3014,12 +3046,67 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "풀 크기 (가장 큰 Pod)"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#61708A"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "최대 설정"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#E3607A"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    10,
+                    10
+                  ]
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.stacking",
+                "value": {
+                  "mode": "none",
+                  "group": "A"
+                }
+              }
+            ]
           }
         ]
       },
       "options": {
         "legend": {
-          "showLegend": false,
+          "showLegend": true,
           "displayMode": "list",
           "placement": "bottom",
           "calcs": []
@@ -3125,7 +3212,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "red"
+                  "fixedColor": "#E3607A"
                 }
               }
             ]
@@ -3202,11 +3289,11 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "#2DB3A0",
                 "value": null
               },
               {
-                "color": "red",
+                "color": "#E3607A",
                 "value": 0.85
               }
             ]
@@ -3255,7 +3342,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "blue"
+                  "fixedColor": "#8291F2"
                 }
               }
             ]
@@ -3318,11 +3405,11 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "#2DB3A0",
                 "value": null
               },
               {
-                "color": "red",
+                "color": "#E3607A",
                 "value": 0.05
               }
             ]
@@ -3360,7 +3447,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "yellow"
+                  "fixedColor": "#F0A04B"
                 }
               }
             ]
@@ -3379,7 +3466,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "red"
+                  "fixedColor": "#E3607A"
                 }
               }
             ]
@@ -3562,7 +3649,7 @@
       "type": "timeseries",
       "id": 30,
       "title": "Pod별 가장 오래 처리 중인 요청 · 기준 1초",
-      "description": "지금 처리 중인 요청 중 가장 오래된 것의 경과 시간(_max), Pod 별. 선 색 = 1초 미만 파랑 · 1~3초 노랑 · 3~8초 주황 · 8초 이상 빨강(제니퍼 색 구간)",
+      "description": "지금 처리 중인 요청 중 가장 오래된 것의 경과 시간(_max), Pod 별. 선 색 = 1초 미만 정보 · 1~3초 주의 · 3초 이상 위험(구간이 길수록 진하게 — 8초 점선은 그보다 긴 구간)",
       "gridPos": {
         "h": 8,
         "w": 6,
@@ -3601,19 +3688,19 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "blue",
+                "color": "#8291F2",
                 "value": null
               },
               {
-                "color": "yellow",
+                "color": "#F0A04B",
                 "value": 1
               },
               {
-                "color": "orange",
+                "color": "#E3607A",
                 "value": 3
               },
               {
-                "color": "red",
+                "color": "#E3607A",
                 "value": 8
               }
             ]
@@ -3673,7 +3760,7 @@
       "type": "timeseries",
       "id": 31,
       "title": "Pod 재시작 · OOMKilled",
-      "description": "api · redis 컨테이너 재시작(1분마다 늘어난 수)과 마지막 종료 이유가 OOMKilled 인 컨테이너 수",
+      "description": "api · Valkey 컨테이너 재시작(1분마다 늘어난 수)과 마지막 종료 이유가 OOMKilled 인 컨테이너 수",
       "gridPos": {
         "h": 5,
         "w": 12,
@@ -3748,7 +3835,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "red"
+                  "fixedColor": "#E3607A"
                 }
               }
             ]
@@ -3837,11 +3924,11 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "#2DB3A0",
                 "value": null
               },
               {
-                "color": "orange",
+                "color": "#F0A04B",
                 "value": 1
               }
             ]
@@ -3887,7 +3974,7 @@
       "type": "timeseries",
       "id": 33,
       "title": "수집 상태",
-      "description": "앱 up = 발급 앱 수집 대상 수(up 합) — Ready Pod(점선)와 같아야 정상. redis-exporter up · redis_up 은 1 이어야 정상 — 끊기면 모든 패널이 비어 장애처럼 보인다(이벤트 12)",
+      "description": "앱 up = 발급 앱 수집 대상 수(up 합) — Ready Pod(점선)와 같아야 정상. Valkey exporter up · Valkey up(지표 redis_up) 은 1 이어야 정상 — 끊기면 모든 패널이 비어 장애처럼 보인다(이벤트 12)",
       "gridPos": {
         "h": 7,
         "w": 12,
@@ -3934,7 +4021,7 @@
           },
           "editorMode": "code",
           "expr": "min(up{job=~\".*redis.*\",event_id=\"$event\"})",
-          "legendFormat": "redis-exporter up",
+          "legendFormat": "Valkey exporter up",
           "instant": false,
           "range": true,
           "format": "time_series",
@@ -3948,7 +4035,7 @@
           },
           "editorMode": "code",
           "expr": "min(redis_up{event_id=\"$event\"})",
-          "legendFormat": "redis_up",
+          "legendFormat": "Valkey up",
           "instant": false,
           "range": true,
           "format": "time_series",
@@ -3989,7 +4076,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "green"
+                  "fixedColor": "#2DB3A0"
                 }
               },
               {
@@ -4037,7 +4124,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "redis-exporter up"
+              "options": "Valkey exporter up"
             },
             "properties": [
               {
@@ -4056,14 +4143,14 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "redis_up"
+              "options": "Valkey up"
             },
             "properties": [
               {
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "red"
+                  "fixedColor": "#E3607A"
                 }
               },
               {
@@ -4238,7 +4325,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "green"
+                  "fixedColor": "#2DB3A0"
                 }
               },
               {
@@ -4378,7 +4465,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "blue"
+                  "fixedColor": "#8291F2"
                 }
               },
               {
@@ -4387,11 +4474,11 @@
                   "mode": "absolute",
                   "steps": [
                     {
-                      "color": "blue",
+                      "color": "#8291F2",
                       "value": null
                     },
                     {
-                      "color": "red",
+                      "color": "#E3607A",
                       "value": 1500
                     }
                   ]
@@ -4556,22 +4643,22 @@
                     "options": {
                       "~30초": {
                         "text": "~30초",
-                        "color": "green",
+                        "color": "#2DB3A0",
                         "index": 0
                       },
                       "30~60초": {
                         "text": "30~60초",
-                        "color": "green",
+                        "color": "#2DB3A0",
                         "index": 1
                       },
                       "60~90초": {
                         "text": "60~90초",
-                        "color": "green",
+                        "color": "#2DB3A0",
                         "index": 2
                       },
                       "90초~": {
                         "text": "90초~",
-                        "color": "yellow",
+                        "color": "#F0A04B",
                         "index": 3
                       }
                     }
@@ -4731,7 +4818,7 @@
     },
     {
       "type": "row",
-      "title": "⑦ Redis",
+      "title": "⑦ Valkey",
       "id": 39,
       "collapsed": false,
       "gridPos": {
@@ -4745,8 +4832,8 @@
     {
       "type": "timeseries",
       "id": 40,
-      "title": "Redis CPU · 기준 90%",
-      "description": "Redis 컨테이너 CPU 사용(1코어 = 100%). Redis 는 이벤트마다 1개, 명령을 한 스레드로 처리해 1코어가 상한 — Pod 를 늘려도 여기가 다음 한계. 90% 이상(점선)이 이어지면 포화",
+      "title": "Valkey CPU · 기준 90%",
+      "description": "Valkey 컨테이너 CPU 사용(1코어 = 100%). Valkey 는 이벤트마다 1개, 명령을 한 스레드로 처리해 1코어가 상한 — Pod 를 늘려도 여기가 다음 한계. 90% 이상(점선)이 이어지면 포화",
       "gridPos": {
         "h": 10,
         "w": 6,
@@ -4765,7 +4852,7 @@
           },
           "editorMode": "code",
           "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"tenant-$tenant\",pod=~\"redis-$event-.*\",container=\"redis\"}[$__rate_interval]))",
-          "legendFormat": "Redis CPU",
+          "legendFormat": "Valkey CPU",
           "instant": false,
           "range": true,
           "format": "time_series",
@@ -4784,11 +4871,11 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "#2DB3A0",
                 "value": null
               },
               {
-                "color": "red",
+                "color": "#E3607A",
                 "value": 0.9
               }
             ]
@@ -4815,14 +4902,14 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Redis CPU"
+              "options": "Valkey CPU"
             },
             "properties": [
               {
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "red"
+                  "fixedColor": "#E3607A"
                 }
               },
               {
@@ -4849,8 +4936,8 @@
     {
       "type": "timeseries",
       "id": 41,
-      "title": "Redis 명령 · 평균 지연",
-      "description": "처리한 명령/s(왼쪽)와 명령당 평균 처리 시간(오른쪽 축, duration ÷ count). exporter 는 백분위수가 없어 평균만. redis-exporter(10-28 부터 수집)가 없던 이벤트도 빈 상태 글자 — 수집 여부는 오른쪽 아래 redis_up 칸",
+      "title": "Valkey 명령 · 평균 지연",
+      "description": "처리한 명령/s(왼쪽)와 명령당 평균 처리 시간(오른쪽 축, duration ÷ count). exporter 는 백분위수가 없어 평균만. exporter(redis-exporter, 10-28 부터 수집)가 없던 이벤트도 빈 상태 글자 — 수집 여부는 오른쪽 아래 Valkey up 칸",
       "gridPos": {
         "h": 10,
         "w": 6,
@@ -4923,7 +5010,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "blue"
+                  "fixedColor": "#8291F2"
                 }
               },
               {
@@ -4981,8 +5068,8 @@
     {
       "type": "timeseries",
       "id": 42,
-      "title": "Redis 메모리 · 기준 80%",
-      "description": "used_memory ÷ maxmemory(noeviction — 차면 쓰기 오류). 점선 = 80% 주의(Console). redis-exporter(10-28 부터 수집)가 없던 이벤트도 빈 상태 글자 — 수집 여부는 오른쪽 아래 redis_up 칸",
+      "title": "Valkey 메모리 · 기준 80%",
+      "description": "used_memory ÷ maxmemory(noeviction — 차면 쓰기 오류). 점선 = 80% 주의(Console). exporter(redis-exporter, 10-28 부터 수집)가 없던 이벤트도 빈 상태 글자 — 수집 여부는 오른쪽 아래 Valkey up 칸",
       "gridPos": {
         "h": 10,
         "w": 6,
@@ -5000,7 +5087,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "label_replace(label_replace(label_replace(label_join(label_replace(label_replace((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"})) * on() group_left(mb) count_values (\"mb\", round(max(redis_memory_max_bytes{event_id=\"$event\"}) / 1048576)), \"mb\", \"${1},${2}${3}\", \"mb\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"mb\", \"${1},${2}${3}\", \"mb\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"name_src\", \";\", \"mb\"), \"name\", \"Redis 메모리 · maxmemory ${1}MB\", \"name_src\", \"(.*)\"), \"mb\", \"\", \"\", \"\"), \"name_src\", \"\", \"\", \"\")",
+          "expr": "label_replace(label_replace(label_replace(label_join(label_replace(label_replace((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"})) * on() group_left(mb) count_values (\"mb\", round(max(redis_memory_max_bytes{event_id=\"$event\"}) / 1048576)), \"mb\", \"${1},${2}${3}\", \"mb\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"mb\", \"${1},${2}${3}\", \"mb\", \"([0-9]+)([0-9]{3})(,.*)?\"), \"name_src\", \";\", \"mb\"), \"name\", \"Valkey 메모리 · maxmemory ${1}MB\", \"name_src\", \"(.*)\"), \"mb\", \"\", \"\", \"\"), \"name_src\", \"\", \"\", \"\")",
           "legendFormat": "{{name}}",
           "instant": false,
           "range": true,
@@ -5020,11 +5107,11 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "#2DB3A0",
                 "value": null
               },
               {
-                "color": "yellow",
+                "color": "#F0A04B",
                 "value": 0.8
               }
             ]
@@ -5085,8 +5172,8 @@
     {
       "type": "timeseries",
       "id": 43,
-      "title": "Redis 연결 · 오류",
-      "description": "연결된 클라이언트 수와 OOM · 거부 오류/s(오른쪽 축) = 메모리 부족(OOM) 명령 + 거부된 연결. err=ERR 는 exporter 자체 명령 오류라 뺐다. redis-exporter(10-28 부터 수집)가 없던 이벤트도 빈 상태 글자 — 수집 여부는 오른쪽 아래 redis_up 칸",
+      "title": "Valkey 연결 · 오류",
+      "description": "연결된 클라이언트 수와 OOM · 거부 오류/s(오른쪽 축) = 메모리 부족(OOM) 명령 + 거부된 연결. err=ERR 는 exporter 자체 명령 오류라 뺐다. exporter(redis-exporter, 10-28 부터 수집)가 없던 이벤트도 빈 상태 글자 — 수집 여부는 오른쪽 아래 Valkey up 칸",
       "gridPos": {
         "h": 8,
         "w": 6,
@@ -5174,7 +5261,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "red"
+                  "fixedColor": "#E3607A"
                 }
               },
               {
@@ -5218,7 +5305,7 @@
       "type": "stat",
       "id": 44,
       "title": "",
-      "description": "범위 안 Redis 재시작(1 이상 주황) · redis_up(범위 안 가장 낮은 값, 0 이면 빨강 — Console '위험'과 같은 상황). 이벤트는 있는데 redis-exporter 가 없으면 redis_up 칸이 '수집 없음'",
+      "description": "범위 안 Valkey 재시작(1 이상 주황) · Valkey up(지표 redis_up — 범위 안 가장 낮은 값, 0 이면 빨강 — Console '위험'과 같은 상황). 이벤트는 있는데 exporter(redis-exporter)가 없으면 Valkey up 칸이 '수집 없음'",
       "gridPos": {
         "h": 2,
         "w": 6,
@@ -5250,7 +5337,7 @@
           },
           "editorMode": "code",
           "expr": "min(min_over_time(redis_up{event_id=\"$event\"}[$__range])) or on() (max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())) * 0 - 1)",
-          "legendFormat": "redis_up",
+          "legendFormat": "Valkey up",
           "instant": true,
           "range": false,
           "format": "time_series",
@@ -5268,11 +5355,11 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "#2DB3A0",
                 "value": null
               },
               {
-                "color": "yellow",
+                "color": "#F0A04B",
                 "value": 1
               }
             ]
@@ -5294,7 +5381,7 @@
               "options": {
                 "-1": {
                   "text": "수집 없음",
-                  "color": "#8e8e8e",
+                  "color": "#61708A",
                   "index": 0
                 }
               }
@@ -5305,7 +5392,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "redis_up"
+              "options": "Valkey up"
             },
             "properties": [
               {
@@ -5314,11 +5401,11 @@
                   "mode": "absolute",
                   "steps": [
                     {
-                      "color": "red",
+                      "color": "#E3607A",
                       "value": null
                     },
                     {
-                      "color": "green",
+                      "color": "#2DB3A0",
                       "value": 1
                     }
                   ]
@@ -5435,7 +5522,7 @@
                     "id": "color",
                     "value": {
                       "mode": "fixed",
-                      "fixedColor": "blue"
+                      "fixedColor": "#8291F2"
                     }
                   },
                   {
@@ -5686,7 +5773,7 @@
                     "id": "color",
                     "value": {
                       "mode": "fixed",
-                      "fixedColor": "red"
+                      "fixedColor": "#E3607A"
                     }
                   }
                 ]
@@ -5720,7 +5807,7 @@
                     "id": "color",
                     "value": {
                       "mode": "fixed",
-                      "fixedColor": "#8e8e8e"
+                      "fixedColor": "#61708A"
                     }
                   },
                   {
@@ -5957,7 +6044,7 @@
                     "id": "color",
                     "value": {
                       "mode": "fixed",
-                      "fixedColor": "red"
+                      "fixedColor": "#E3607A"
                     }
                   },
                   {
@@ -5984,7 +6071,7 @@
                     "id": "color",
                     "value": {
                       "mode": "fixed",
-                      "fixedColor": "green"
+                      "fixedColor": "#2DB3A0"
                     }
                   },
                   {
@@ -6019,7 +6106,7 @@
                     "id": "color",
                     "value": {
                       "mode": "fixed",
-                      "fixedColor": "#8e8e8e"
+                      "fixedColor": "#61708A"
                     }
                   },
                   {
@@ -6194,7 +6281,7 @@
                     "id": "color",
                     "value": {
                       "mode": "fixed",
-                      "fixedColor": "blue"
+                      "fixedColor": "#2DB3A0"
                     }
                   },
                   {
@@ -6211,11 +6298,11 @@
                       "mode": "absolute",
                       "steps": [
                         {
-                          "color": "green",
+                          "color": "#2DB3A0",
                           "value": null
                         },
                         {
-                          "color": "yellow",
+                          "color": "#F0A04B",
                           "value": 80
                         }
                       ]
@@ -6361,7 +6448,7 @@
                     "id": "color",
                     "value": {
                       "mode": "fixed",
-                      "fixedColor": "blue"
+                      "fixedColor": "#8291F2"
                     }
                   },
                   {
@@ -6380,7 +6467,7 @@
                     "id": "color",
                     "value": {
                       "mode": "fixed",
-                      "fixedColor": "green"
+                      "fixedColor": "#2DB3A0"
                     }
                   },
                   {

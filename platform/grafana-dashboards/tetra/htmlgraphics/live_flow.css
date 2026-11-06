@@ -1,42 +1,68 @@
-/* Tetra / 이벤트 인프라 · 트래픽 라이브 — 시안 FinalOps 색(남색 바탕 · 파랑 요청 · 빨강 Redis · 보라 RDS)
-   글자 크기는 onInit 이 패널 폭에 맞춰 --fs-* 로 정한다(1600px 화면에서 머리 숫자 26 · 상자 값 24 · 상자 이름 14 · 앞쪽 상자 20 · 12 ·
-   Pod 13 · 작은 글자 13px). 선 굵기 --sw = 2.25px(화면) */
+/* Tetra / 이벤트 인프라 · 트래픽 라이브 — 남색 바탕 · 상태색은 팔레트(--ok · --warn · --danger · --info, 맨 앞 변수), 요청 = 정보색 · Valkey = 위험색 ·
+   RDS = 보라. 글자는 onInit 이 글자 단계(--t-*)를 화면 px 로 --fs-* 에 넣는다(머리 16 · 안내 · Pod 11px — 수정 2 · 6, 상자 제목 12 · 값 15px 굵게 —
+   수정 13: Pod 아닌 상자 = 아이콘(선 1.5px #9FB3D9) · 제목 · 값, 설명은 툴팁 — 10px 글자는 더 쓰지 않는다).
+   판정 없음(수정 6 — 지금 모드에서 최근 5분 앱 수집 없음) = 글자 #8FA1B9.
+   선 굵기 --sw = 2.25px(화면) */
 .lf { position: relative; width: 100%; height: 100%; font-family: Inter, "Noto Sans KR", sans-serif; }
 .lf-svg { display: block; width: 100%; height: 100%; }
 text { fill: #e6ecf5; font-size: var(--fs-small, 13px); }
 .lf-time { fill: #bcccdd; font-size: var(--fs-time, 14px); }
 .lf-head { font-size: var(--fs-head, 26px); font-weight: 600; }
-.lf-rps { fill: #5794f2; }
-.lf-lv0 { fill: #73bf69; }
-.lf-lv1 { fill: #ff9830; }
-.lf-lv2 { fill: #fade2a; }
-.lf-lv3 { fill: #f2495c; }
+.lf-rps { fill: var(--info); }
+.lf-lv0 { fill: var(--ok); }
+.lf-lv1 { fill: var(--info); }
+.lf-lv2 { fill: var(--warn); }
+.lf-lv3 { fill: var(--danger); }
+.lf-lvnd { fill: #8fa1b9; }
 .lf-white { fill: #ffffff; }
 .lf-group { fill: none; stroke: #404d6b; stroke-dasharray: 5 5; }
 .lf-caption { fill: #8e9bb3; font-size: var(--fs-small, 13px); }
 .lf-box rect { fill: #182036; stroke: #404d6b; stroke-width: 1.5; }
 .lf-shared rect { stroke-dasharray: 7 5; }
-.lf-redis rect { stroke: #f2495c; }
+.lf-redis rect { stroke: var(--danger); }
 .lf-rds rect { stroke: #b877d9; stroke-dasharray: 7 5; }
-.lf-label { fill: #bcccdd; font-size: var(--fs-label, 14px); }
-.lf-value { fill: #ffffff; font-size: var(--fs-value, 24px); font-weight: 600; }
-.lf-front .lf-label { font-size: var(--fs-flabel, 12px); }
-.lf-front .lf-value { font-size: var(--fs-fvalue, 20px); }
-.lf-err { fill: #f2495c; font-size: var(--fs-small, 13px); }
-.lf-note { fill: #bcccdd; font-size: var(--fs-small, 13px); }
+.lf-btitle { fill: #c9d5e4; font-size: var(--fs-btitle, 13px); font-weight: 700; }
+.lf-value { fill: #e6edf6; font-size: var(--fs-bvalue, 20px); font-weight: 700; }
+.lf-value .lf-vunit { fill: #9aabc2; font-size: var(--fs-small, 13px); font-weight: 400; } /* 수정 14 — 단위 11px 회색 */
+.lf-icon { fill: none; stroke: #9fb3d9; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.lf-box { outline: none; }
+.lf-box:hover rect, .lf-box:focus rect { stroke-width: 2.5; }
 .lf-link { fill: none; stroke: #3d71b8; stroke-width: var(--sw, 2.25px); opacity: 0.8; }
-.lf-link-redis { stroke: #f2495c; }
+.lf-link-redis { stroke: var(--danger); }
 .lf-link-rds { stroke: #b877d9; stroke-dasharray: 6 5; }
-.lf-dot { fill: #5794f2; }
-.lf-dot-redis { fill: #f2495c; }
+.lf-dot { fill: var(--info); }
+.lf-dot-redis { fill: var(--danger); }
 .lf-dot-rds { fill: #b877d9; }
-.lf-pod rect { fill: #12192e; stroke: #73bf69; stroke-width: 1.5; }
-.lf-pod.busy rect { stroke: #fade2a; }
-.lf-pod.starting rect { stroke: #8e9bb3; stroke-dasharray: 5 4; }
+.lf-pod rect { fill: #12192e; stroke: var(--ok); stroke-width: 1.5; }
+.lf-pod.busy rect { stroke: var(--warn); }
+.lf-pod.starting rect { stroke: var(--info); stroke-dasharray: 5 4; }
 .lf-pod text { font-size: var(--fs-pod, 13px); }
 .lf-pod .lf-pod-name { fill: #bcccdd; }
-.lf-bar { stroke: #73bf69; stroke-linecap: round; }
+/* 수정 10 추가 — Pod 상자 = 값만(11px 굵게), 이름 · 상태 · 노드는 마우스 · 포커스 툴팁(자원 지도 툴팁과 같은 모양), 단위는 목록 위 'Pod · req/s' 한 번 */
+.lf-pod { outline: none; }
+.lf-pod .lf-pod-v { fill: #e6edf6; font-weight: 700; }
+.lf-pod.starting .lf-pod-v { fill: #bcccdd; font-weight: 400; }
+.lf-pod:hover rect, .lf-pod:focus rect { stroke: #ffffff; stroke-width: 2.5; }
+.lf-unit { fill: #9aabc2; font-size: var(--fs-small, 13px); }
+.lf-tip { position: absolute; z-index: 2; display: none; padding: 7px 10px; border: 1px solid #33405f; border-radius: 8px; background: #0b1122;
+          color: #e6ecf5; font-size: var(--t-sub, 12px); line-height: 17px; white-space: nowrap; pointer-events: none; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55); }
+.lf-tt { font-weight: 600; color: #ffffff; }
+.lf-tsub { color: #8e9bb3; }
+.lf-ts0 { color: var(--ok); }
+.lf-ts1 { color: var(--info); }
+.lf-ts2 { color: var(--warn); }
+.lf-tip { max-width: 340px; }
+.lf-tdesc { color: #9aabc2; font-size: var(--t-small, 11px); line-height: 16px; }
+.lf-tdesc .lf-bad { color: var(--danger); }
+.lf-tlong { white-space: normal; }
+.lf-bar { stroke: var(--ok); stroke-linecap: round; }
 .lf-legend { fill: #8e9bb3; font-size: var(--fs-small, 13px); }
+.lf-legend .lf-sw-req { fill: var(--info); }
+.lf-legend .lf-sw-redis { fill: var(--danger); }
+.lf-legend .lf-sw-rds { fill: #b877d9; }
+.lf-legend .lf-sw-ok { fill: var(--ok); }
+.lf-legend .lf-sw-warn { fill: var(--warn); }
+.lf-legend .lf-sw-info { fill: var(--info); }
 .lf-empty { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; }
 .lf-empty span { padding: 10px 20px; border: 1px solid #404d6b; border-radius: 6px; background: #12192e; color: #bcccdd; font-size: 16px; }
 .lf.is-empty .lf-empty { display: flex; }

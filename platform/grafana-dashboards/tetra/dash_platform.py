@@ -3,8 +3,8 @@
 # 변수 없음 — 데이터 소스 uid 고정(prometheus · cloudwatch-seoul). cAdvisor · kube-state-metrics 에는 event_id 가 없다
 # 배치는 시안 FinalPlatform — 화면에 보이는 문장(칸 보조 문구 · Ready / 전체 등)은 PromQL 글자 라벨(text_labels)로 만든다
 from event_common import ISSUANCE_ALB
-from grafana import (ANY_RED, ANY_YELLOW, AT_LEAST_ONE, BLUE, EMPTY_TEXT, GRAY, GREEN, ORANGE, OVER_100, PROM, PURPLE, RED,
-                     TRANSPARENT, USAGE_PCT, alert_list, bar_lcd, by_name, combined_map, cw, cw_expr, cw_zero_line, dashboard, data_link,
+from grafana import (ANY_RED, ANY_YELLOW, AT_LEAST_ONE, BLUE, EMPTY_TEXT, GRAY, GREEN, ORANGE, OVER_100, POOL_SHOWN, PROM, PURPLE, RED,
+                     TRANSPARENT, USAGE_PCT, YELLOW, alert_list, bar_lcd, by_name, combined_map, cw, cw_expr, cw_zero_line, dashboard, data_link,
                      divide, grid, kst_hhmm, lcd_placeholder, line, link, prom, regex_map, ref_line, row, series, series_matrix, stack, stat,
                      steps, strip, table, text_labels, tile, timeline, timeseries, value_map)
 
@@ -155,10 +155,10 @@ def summary():
 
     ready = SYSTEM_READY
     nodes = tile("system 노드 Ready", "system 노드 Ready / 전체 — Ready 2대 이상이어야 초록(노드 그룹 최소 2 · 최대 3). 아래는 app 노드 · "
-                 "redis 노드 수 — 이벤트 때만 Karpenter 가 띄운다(평소 0 이 정상, 둘 다 0 이면 '이벤트 없음')", 4,
+                 "valkey 노드 수(풀 redis) — 이벤트 때만 Karpenter 가 띄운다(평소 0 이 정상, 둘 다 0 이면 '이벤트 없음')", 4,
                  prom(text_labels(ready, [("r", ready), ("t", pool("system")), ("a", pool("app")), ("d", pool("redis"))], [
                      ("big", ["r", "t"], [("(.*);(.*)", "${1} / ${2}")]),
-                     ("sub", ["a", "d"], [("(.*);(.*)", "app 노드 ${1} · redis 노드 ${2}"), ("0;0", "app 노드 0 · redis 노드 0 · 이벤트 없음")])]),
+                     ("sub", ["a", "d"], [("(.*);(.*)", "app 노드 ${1} · valkey 노드 ${2}"), ("0;0", "app 노드 0 · valkey 노드 0 · 이벤트 없음")])]),
                       instant=True, table=True),
                  value="big", sub_field="sub", thresholds=steps(RED, (2, GREEN)))
     addons = tile("애드온", "KEDA · Karpenter · AWS LB Controller · External Secrets · ArgoCD · Prometheus 중 구성 요소가 모두 "
@@ -214,10 +214,10 @@ def capacity():
         has = text_labels(f'{pool_ratio("cpu")} and on(label_tetra_io_pool) {pool_nodes(pool)}', [("nodes", pool_nodes(pool))],
                           [], by="label_tetra_io_pool", keep=("nodes",))
         return prom(f'{has} or on() label_replace(label_replace(vector(0), "label_tetra_io_pool", "{pool}", "", ""), "nodes", "0", "", "")',
-                    "{{label_tetra_io_pool}} 풀 · 노드 {{nodes}}개", instant=True)
+                    f"{POOL_SHOWN.get(pool, pool)} 풀 · 노드 {{{{nodes}}}}개", instant=True)
 
     pools = bar_lcd("풀별 CPU Requests", "노드 풀(label_tetra_io_pool)별 Running Pod CPU 요청 ÷ 그 풀의 할당 가능(이벤트 인프라 '자원 "
-                    "한계'의 app 풀 CPU Requests 와 같은 식). app · redis 는 이벤트 때만 노드가 있다(없으면 0 · 노드 0개). 메모리는 "
+                    "한계'의 app 풀 CPU Requests 와 같은 식). app · valkey(풀 redis)는 이벤트 때만 노드가 있다(없으면 0 · 노드 0개). 메모리는 "
                     "참고/Kubernetes 노드 화면", 8,
                     [pool_req(p) for p in ("system", "app", "redis")], name_placement="top")
 
@@ -226,7 +226,8 @@ def capacity():
                 f'label_replace(kube_node_labels{{label_tetra_io_pool="{pool}"}}, "nodename", "$1", "node", "(.*)"), '
                 '"short", "$1", "nodename", "ip-([0-9-]+)[.].*")')
         empty, empty_override = lcd_placeholder("short", "노드 없음")
-        return bar_lcd(f"{pool} 풀 · 노드 CPU", f"{pool} 풀 노드별 CPU 실사용 = 1 − idle(node-exporter, 5분 rate — 모든 코어 대비, Console "
+        shown = POOL_SHOWN.get(pool, pool)
+        return bar_lcd(f"{shown} 풀 · 노드 CPU", f"{shown} 풀 노드별 CPU 실사용 = 1 − idle(node-exporter, 5분 rate — 모든 코어 대비, Console "
                        "과 같다). 값 = 범위 끝. 이름 = 노드 IP, 노드가 없으면 '노드 없음'. 막대를 누르면 참고/Kubernetes 노드 화면", w, [prom(expr + empty, "{{short}}", instant=True)],
                        vertical=True, overrides=[empty_override], display_name="${__field.labels.short}",
                        links=[data_link("노드 보기 (Kubernetes / Views / Nodes)",
@@ -258,7 +259,7 @@ def addons_self():
                                            ("mappings", regex_map(("부족", None, RED))),
                                            ("custom.cellOptions", {"type": "color-background", "mode": "basic", "applyToRow": True})),
                                    by_name("재시작 · 재생성", ("custom.cellOptions", {"type": "color-text"}),
-                                           ("mappings", regex_map(("^● 0$", None, GREEN), ("^● .+", None, ORANGE))))])
+                                           ("mappings", regex_map(("^● 0$", None, GREEN), ("^● .+", None, YELLOW))))])
     recreate_bars = timeseries("시간당 애드온 Pod 재생성", "애드온 네임스페이스 5개(keda · kube-system · external-secrets · argocd · "
                                "monitoring)에 새로 뜬 Pod 수 합(DaemonSet · Job 제외, kube_pod_created). 배포 · 설정 변경 때 잠깐 찍히면 "
                                "정상, 매일 · 계속 찍히면 재시작 반복", 8, [
@@ -287,12 +288,12 @@ def addons_self():
 
 
 def nodes_karpenter():
-    pools = timeseries("풀별 노드 수", "app 노드는 이벤트 때 Karpenter 가 늘리고 끝나면 정리한다. redis 노드는 이벤트마다 1대(Karpenter). "
+    pools = timeseries("풀별 노드 수", "app 노드는 이벤트 때 Karpenter 가 늘리고 끝나면 정리한다. valkey 노드(풀 redis)는 이벤트마다 1대(Karpenter). "
                        "system 노드는 2대(최대 3, 노드 그룹 고정)", 12, [prom(f"count by (label_tetra_io_pool) (kube_node_labels){ZERO_POOLS}",
                                                "{{label_tetra_io_pool}}")],
                        decimals=0, step=True, overrides=[
                            series("system", BLUE, "system 노드"), series("app", GREEN, "app 노드"),
-                           series("redis", RED, "redis 노드")])
+                           series("redis", RED, "valkey 노드")])
     claims = timeseries("시간당 NodeClaim 생성 · 종료 · 정리", "Karpenter 가 노드를 만들고(생성) 지우고(종료), 비거나 덜 쓰인 노드를 "
                         "줄인 것(정리 = disrupted). 이벤트 중 정리가 찍히면 이상", 12, [
                             prom(f"round(sum(increase(karpenter_nodeclaims_{m}_total[$__interval])))", t, interval="1h")
@@ -312,7 +313,7 @@ def sync_health_color(s, h):
     if "Unknown" in (s, h):
         return GRAY
     if s == "OutOfSync" or h == "Progressing":
-        return ORANGE
+        return YELLOW
     return BLUE if h == "Suspended" else GREEN
 
 
@@ -380,7 +381,7 @@ def rds_web():
                            cw("AWS/RDS", "CPUUtilization", rds, "Average", "CPU", period="300"),
                            cw("AWS/RDS", "DatabaseConnections", rds, "Maximum", "연결", period="300")],
                        overrides=[series("CPU", PURPLE, unit="percent", minmax=(0, 100), thresholds=USAGE_PCT, threshold_lines=True),
-                                  series("연결", BLUE, right=True, unit="none", decimals=0, minmax=(0, None))])
+                                  series("연결", GREEN, right=True, unit="none", decimals=0, minmax=(0, None))])  # CPU(보라)와 정보색이 가까워 — 계열 색 나눔
     rds_strip = strip("남은 저장 공간 = FreeStorageSpace(할당 50GB, 자동 확장 최대 200GB). 연결 = 지금 연결 수 — 0 이면 빨강(RDS 가 "
                       "멈췄거나 지표가 끊긴 것, RDS 상태 지표는 CloudWatch 에 없다)", 12, [
                           cw("AWS/RDS", "FreeStorageSpace", rds, "Minimum", "남은 저장 공간", period="300"),

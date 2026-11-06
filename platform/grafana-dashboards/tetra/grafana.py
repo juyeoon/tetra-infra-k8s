@@ -19,14 +19,43 @@ CORE_PANELS = ("row", "stat", "bargauge", "table", "timeseries", "state-timeline
 PLUGIN_PANELS = {"gapit-htmlgraphics-panel": "2.2.3", "grafana-polystat-panel": "2.1.16"}  # 패널 플러그인 → 버전
 # kube-prometheus-stack values.yaml grafana.ini plugins.preinstall 과 같아야 한다(build.py 가 비교)
 
-# ---------- 색 · 임계값 — 정상 초록 · 주의 노랑(이벤트 · 변화는 주황) · 위험 빨강 ----------
-GREEN, YELLOW, RED, BLUE, GRAY, TEXT = "green", "yellow", "red", "blue", "#8e8e8e", "text"
-ORANGE, PURPLE, TRANSPARENT = "orange", "purple", "transparent"
-TILE_SHADE = {GREEN: "dark-green", YELLOW: "#C4802A", ORANGE: "#C4802A", RED: "dark-red", BLUE: "dark-blue",
-              PURPLE: "#5A4A8C", GRAY: "#5a5a5a"}  # 요약 칸 배경 — 흰 글자가 읽히는 진한 색(주의는 차분한 주황)
-# 보라는 시안 app 노드 칸 색 — Grafana dark-purple(#8F3BB8)은 시안보다 밝다. 추이선은 배경에서 나온다(흰 40% · 선은 밝게)
+# ---------- 색 · 임계값 — 상태색은 팔레트 C(2026-11-05) 한 벌: 정상 · 주의 · 위험 · 기동 중/진행 중/정보 · 중립(판정 없음 · 데이터 없음) ----------
+# Tetra 대시보드 4개가 모두 이 상수를 쓴다. HTML graphics 패널은 같은 값을 CSS 변수(palette_css — --ok · --warn …)로 받는다
+GREEN, YELLOW, RED, BLUE, GRAY, TEXT = "#2DB3A0", "#F0A04B", "#E3607A", "#8291F2", "#61708A", "text"  # 이름은 예전 그대로(정상 · 주의 · 위험 · 정보 · 중립)
+PALETTE = {"ok": GREEN, "warn": YELLOW, "danger": RED, "info": BLUE, "neutral": GRAY}
+ORANGE, PURPLE, TRANSPARENT = "orange", "purple", "transparent"  # 주황 · 보라 = 계열 색(그래프 선 등) — 상태 뜻이면 YELLOW(주의)
+POOL_SHOWN = {"redis": "valkey"}  # 노드 풀 화면 이름 — 라벨 값(tetra.io/pool=redis)은 그대로, 이벤트 인메모리 저장소는 Valkey(2026-11-05)
+REF_GRAY = "#8e8e8e"  # 기준선(ref_line) 계열 색 — 상태 뜻이 아니라 팔레트 밖(예전 회색 그대로)
+PALETTE_BG = {"ok": "#269686", "warn": "#C97011", "danger": RED, "info": "#6B7DF0", "neutral": GRAY}
+# 흰 글자 칸 배경 전용 — 같은 색상의 진한 단계(2026-11-05 수정 1). Stat 배경 모드는 글자가 rgb(247,248,250) 고정이라 팔레트 색 그대로면
+# 정상 2.45 · 주의 2.01 · 정보 2.71 로 3:1 미만 → 진한 단계 3.41 · 3.40 · 3.40. 위험 3.18 · 중립 4.71 은 팔레트 색 그대로
+TILE_SHADE = {GREEN: PALETTE_BG["ok"], YELLOW: PALETTE_BG["warn"], ORANGE: PALETTE_BG["warn"], RED: PALETTE_BG["danger"],
+              BLUE: PALETTE_BG["info"], PURPLE: "#5A4A8C", GRAY: PALETTE_BG["neutral"]}  # 흰 글자 칸 배경(Stat 배경 모드 · Canvas 칸 · 표 칸 배경)
+# 보라는 시안 app 노드 칸 색(상태 뜻이 아니다) — Grafana dark-purple(#8F3BB8)은 시안보다 밝다
 EMPTY_TEXT = "#bcccdd"  # 빈 상태 글자(stat · LCD) — sapphiredusk text.secondary, 시계열 · 히트맵의 빈 문구와 같은 색
 EMPTY_BG = "panel-bg"  # 빈 요약 칸 배경 — Grafana 이름 색(테마 background.primary, sapphiredusk #12192e). 칸 글자는 Stat 이 흰색으로 고정한다
+
+
+def _rgb(hex_color):
+    return ", ".join(str(int(hex_color[i:i + 2], 16)) for i in (1, 3, 5))
+
+
+def rgba(hex_color, alpha):
+    """팔레트 색의 투명도 — rgba(BLUE, 0.18) → 'rgba(130, 145, 242, 0.18)'(고른 줄 배경 등)"""
+    return f"rgba({_rgb(hex_color)}, {alpha:g})"
+
+
+TYPE_SCALE = {"big": 18, "head": 16, "name": 13, "sub": 12, "small": 11}  # px — HTML graphics 글자 단계(2026-11-05 수정 2, 이벤트 인프라)
+# big = 트래픽 라이브 상자 값 · 카드 핵심 숫자, head = 트래픽 라이브 머리 숫자, name = 상자 제목 · 카드 계층 · 자원 한계 줄 · 이력 계층,
+# sub = 상자 설명 줄 · 카드 나머지 · 자원 지도 범례 · 이력 이유 · 가장 가까운 한계, small = 안내 · 부제 · 칩 · 시각 눈금 · Pod 상자(가장 작은 글자 = 하한)
+
+
+def palette_css():
+    """HTML graphics 패널 CSS 맨 앞에 붙이는 변수 한 벌 — 상태색 --ok · --warn · --danger · --info · --neutral(색)과 --ok-rgb 등(투명도용
+    'r, g, b' — rgba(var(--ok-rgb), 0.12)), 글자 단계 --t-big · --t-head · --t-name · --t-sub · --t-small(TYPE_SCALE). 값은 위 상수 그대로"""
+    v = " ".join(f"--{k}: {c}; --{k}-rgb: {_rgb(c)};" for k, c in PALETTE.items())
+    t = " ".join(f"--t-{k}: {px}px;" for k, px in TYPE_SCALE.items())
+    return f"/* 상태색 · 글자 단계 — grafana.py PALETTE(팔레트 C) · TYPE_SCALE 에서 만든다 */\n:host {{ {v} {t} }}\n"
 
 
 def steps(base, *pairs):
@@ -135,7 +164,7 @@ def series(name, color=None, display=None, dashed=False, fill=None, right=False,
     return by_name(name, *props)
 
 
-def ref_line(name, color=GRAY, right=False):
+def ref_line(name, color=REF_GRAY, right=False):
     """기준선(이벤트 지표 값 그대로 — 처리 가능 최대 등) — 점선 · 채움 없음 · 쌓지 않음. 범례에 이름이 보인다
     고정 숫자 기준(500ms · 1,500 등)은 계열이 아니라 thresholds + threshold_lines — 축을 늘리지 않고(값이 가까워지면 점선이 보인다)
     데이터가 없으면 빈 상태 글자가 보이게. 기준값은 패널 제목 · 범례 글자로"""
@@ -563,7 +592,7 @@ def marked_cell(name, text=False):
     """글자 칸 배경 = 글자 맨 앞 표시(LEVEL_MARKS: '!' 위험 · '~' 주의 · '=' 정상)의 색, 표시는 지우고 나머지 글자만
     — 줄마다 단위 · 기준이 다른 표(계층별 오류 · 지연)에서 SQL 식이 판정해 붙인다. 표시가 없으면 배경 없음
     text = 배경 대신 글자 색 — SQL 이 만든 글자 막대('▮▮▮▯▯ 30%')에. 표 게이지 칸은 값이 없어도 빈 막대를 그려 '–' 만 둘 수 없다"""
-    shade = {RED: RED, YELLOW: YELLOW, GREEN: GREEN} if text else {RED: "dark-red", YELLOW: TILE_SHADE[YELLOW], GREEN: "dark-green"}
+    shade = {c: c if text else TILE_SHADE[c] for _, c in LEVEL_MARKS}  # 칸 배경은 흰 글자 칸 배경(TILE_SHADE)과 같다
     cell = {"type": "color-text"} if text else {"type": "color-background", "mode": "basic"}
     return by_name(name, ("custom.cellOptions", cell), ("color", {"mode": "fixed", "fixedColor": TEXT if text else TRANSPARENT}),
                    ("mappings", regex_map(*[(f"^\\{m}(.*)$", "$1", shade[c]) for m, c in LEVEL_MARKS])))
@@ -668,9 +697,16 @@ def drop_empty_series():
 
 
 CW_LAG = 180  # 초 — CloudWatch 1분 지표가 늦게 들어오는 최대(1~3분). 범위 끝 이만큼은 '없음' 0 선을 긋지 않는다
+TO_S = "${__to:date:seconds}"  # 범위 끝(epoch 초) — SQL 식 안에 쓰면 브라우저가 바꿔 넣는다(쿼리를 늘리지 않는다, vector(time()) 과 같은 값 — 2026-11-05 확인)
 
 
-def cw_zero_line(columns, zero, empty_of, grid, bucket=60):
+def cw_done(t, end=TO_S, period=60):
+    """SQL 조건 — CloudWatch 1분 점 t(그 분 시작)의 분이 범위 끝(end, 초)까지 끝났다(점 시각 + 60초 ≤ 범위 끝). 범위 끝이 분 중간(13:20:10)이면
+    그 분(13:20) 점은 범위 끝 뒤 요청까지 담아 쓰지 않는다(2026-11-05 — 이벤트 인프라 칸 · 자원 한계 · 이력 · 계층별 표, 장애 대응 칸 · 그래프)"""
+    return f"UNIX_TIMESTAMP({t}) + {period} <= {end}"
+
+
+def cw_zero_line(columns, zero, empty_of, grid, bucket=60, done=False):
     """CloudWatch 계열 + '없음' 0 선(SQL 식) — CloudWatch 는 횟수가 0 인 칸에 점을 주지 않아 0 인데 선이 없다.
     grid(Prometheus 식 — 값이 있는 처음 ~ 끝 칸 사이에만 0 을 긋는다: 이벤트 대시보드는 present(), 플랫폼은 vector(1)) 안에서 empty_of
     계열이 모두 점이 없는 칸에 zero 이름의 0. 처음 ~ 끝으로 보는 것은 범위가 길면 Prometheus 간격이 칸보다 커져 점이 듬성듬성해서.
@@ -678,7 +714,8 @@ def cw_zero_line(columns, zero, empty_of, grid, bucket=60):
     columns = [(이름, 숨긴 CloudWatch 쿼리)] — 열마다 계열 하나(지표 하나 · SUM(SEARCH) 등). 재료를 숨기는 것은 SQL 식과 같이 보내면 보이는
     CloudWatch 계열이 long 형식(time · __value__)으로 와 이름 · 덮어쓰기가 깨져서 — SQL 이 Time · 이름 열 표 하나로 낸다(empty_of 밖의
     열은 다른 열의 분에 NULL 이 생기니 series(span=True) 로 이어 그린다 — 따로 그리던 때와 같은 모양).
-    FILL(SUM(SEARCH), 0) 은 SEARCH 가 못 찾으면 0 을 채우지 못해(cw_expr) 쓰지 않는다. 지표 수(요금)는 columns 그대로. 돌려준 쿼리 목록을 패널 쿼리로"""
+    FILL(SUM(SEARCH), 0) 은 SEARCH 가 못 찾으면 0 을 채우지 못해(cw_expr) 쓰지 않는다. 지표 수(요금)는 columns 그대로. 돌려준 쿼리 목록을 패널 쿼리로
+    done = 범위 끝까지 끝난 분만 그린다(cw_done — 장애 대응)"""
     assert all(q.get("hide") for _, q in columns), "CloudWatch 재료는 hide=True"
     none = -1  # grid 가 0행이면 SQL 표가 없다 — 이 값으로 채워 거른다
     targets = [q for _, q in columns] + [prom(f"({grid}) or on() vector({none})", interval=f"{bucket // 60}m", hide=True),
@@ -697,7 +734,7 @@ def cw_zero_line(columns, zero, empty_of, grid, bucket=60):
          f"AND x.m * {bucket} <= (SELECT MAX(__value__) FROM {end}) - {CW_LAG + bucket - 60} THEN 0 END AS `{zero}` "
          f"FROM (SELECT m, MIN(t) AS t FROM ({slots}) u GROUP BY m) x "
          + " ".join(f"LEFT JOIN ({per(r, ', SUM(__value__) AS v')} GROUP BY m) c{i} ON c{i}.m = x.m" for i, r in enumerate(cols))
-         + " ORDER BY Time")
+         + (f" WHERE (x.m + 1) * {bucket} <= (SELECT MAX(__value__) FROM {end})" if done else "") + " ORDER BY Time")
     return targets + [sql(q)]
 
 
@@ -756,7 +793,7 @@ def tile(title, desc, w, target, value="Value", sub="", sub_field=None, threshol
                            "tooltip": {"mode": "none", "disableForOneClick": False}, "root": root})
 
 
-# ---------- 계층 상태 칸 (Canvas) — 왼쪽 색 띠 · 칸 이름 · 상태 · 부제 한 줄 ----------
+# ---------- 계층 단계 — F2 계층 상태 카드(htmlgraphics/status_cards) · 이력 · 자원 지도가 같은 단계 ----------
 LEVELS = ((0, "정상", GREEN), (0.5, "기동 중", BLUE), (1, "진행 중", BLUE), (2, "주의", YELLOW), (3, "위험", RED))  # 클수록 나쁘다 — 가장 나쁜 값 = max
 # 기동 중 = 판정에서 뺀 기동 중 Pod 가 있다(event_common.starting) — 파랑은 지금 시점만, 주의 · 위험은 최근 창의 최악
 
@@ -769,36 +806,6 @@ def worst(warn=(), danger=(), progress=(), starting=()):
         for c in conds:  # 조건마다 라벨 c 를 달리해야 or 가 앞 조각을 지우지 않는다
             parts.append(f'(label_replace(vector({level}), "c", "{len(parts)}", "", "") and on() ({c}))')
     return f"max({' or '.join(parts)})"
-
-
-STATUS_TEXT = (10, 17, 9)  # 계층 상태 칸 글자 — 칸 이름 · 상태 · 부제 px. 높이 2(68px)에 맞춰 75%(12 · 22 · 11 → 9 · 16.5 · 8.25), 하한 9px
-STATUS_TOP = (5, 18, 45)  # 칸 이름 · 상태 · 부제 위치(위에서 px) — 높이 2 칸 안
-
-
-def status_tile(title, desc, w, targets, value="Value", sub="sub", transformations=None):
-    """계층 상태 칸 (Canvas, 높이 2) — 왼쪽 색 띠(단계 색) · 칸 이름(고정 글자) · 상태(값 필드 value 의 단계 → LEVELS 글자) · 부제 한 줄
-    (글자 필드 sub). 단계는 worst(PromQL) 또는 SQL 식. 값이 없으면(이벤트 밖) 띠 회색 · 상태 '–'. 칸 바탕은 패널 바탕색(EMPTY_BG)
-    제목 없는 투명 패널 — 설명은 마우스를 올리면 (i)"""
-    name_px, state_px, sub_px = STATUS_TEXT
-    band = {"type": "rectangle", "name": "띠", "config": {"text": {"mode": "fixed", "fixed": ""}, "color": {"fixed": TRANSPARENT},
-                                                         "size": 12, "align": "center", "valign": "middle"},
-            "constraint": {"horizontal": "left", "vertical": "topbottom"},
-            "placement": {"left": 0, "width": 4, "top": 0, "bottom": 0, "rotation": 0},
-            "background": {"color": {"field": value, "fixed": GRAY}}, "border": {"color": {"fixed": TRANSPARENT}}}
-    name_top, state_top, sub_top = STATUS_TOP
-    texts = [_canvas_text("칸 이름", name_top, 14, name_px, {"mode": "fixed", "fixed": title}, EMPTY_TEXT),
-             _canvas_text("상태", state_top, 24, state_px, {"mode": "field", "field": value, "fixed": TILE_EMPTY}, "#ffffff"),
-             _canvas_text("부제", sub_top, 20, sub_px, {"mode": "field", "field": sub, "fixed": ""}, EMPTY_TEXT, valign="top")]
-    for t in texts:
-        t["placement"]["left"] = 11  # 띠 오른쪽
-    root = {"type": "frame", "name": "칸", "elements": [band] + texts, "background": {"color": {"fixed": EMPTY_BG}},
-            "border": {"color": {"fixed": TRANSPARENT}, "radius": 4}}
-    mappings = value_map(*LEVELS) + [{"type": "special", "options": {"match": "null+nan",
-                                                                      "result": {"text": TILE_EMPTY, "color": GRAY, "index": len(LEVELS)}}}]
-    return _panel("canvas", "", desc, w, targets, mappings=mappings, no_value=TILE_EMPTY, decimals=0, transparent=True,
-                  transformations=transformations, color={"mode": "fixed", "fixedColor": GRAY},
-                  options={"inlineEditing": False, "panZoom": False, "zoomToContent": False, "showAdvancedTypes": False,
-                           "tooltip": {"mode": "none", "disableForOneClick": False}, "root": root})
 
 
 # ---------- 계층 판정 칸 (Canvas) — 배지(원인 · 의심 · 정상) · 계층 이름 · 기준 항목 줄(이름 · 지금 값) ----------
@@ -896,14 +903,16 @@ def polystat(title, desc, w, targets, steps_, mappings=None, unit="percentunit",
     return p
 
 
-def html_graphics(title, desc, w, targets, files, code_data):
+def html_graphics(title, desc, w, targets, files, code_data, transparent=False, **field):
     """HTML graphics (gapit-htmlgraphics-panel) — 패널 안 HTML · CSS · JS. files = {html · css · onInit · onRender: tetra/ 기준 파일 경로
     (경로 목록이면 차례로 잇는다 — onRender 앞에 event_range.js 등)} — 여기에는 {"$file": 경로} 만 두고 build.py 가 파일 글자를 넣는다
-    (JS 금지어 검사도 build.py). code_data = JS 가 읽는 설정(JSON)
+    (JS 금지어 검사도 build.py). CSS 맨 앞에 상태색 변수(palette_css, "$head")를 붙인다. code_data = JS 가 읽는 설정(JSON)
     JS 는 패널 데이터(data.series)만 쓴다 — 외부 스크립트 · 네트워크 · eval 없음, 데이터 글자는 textContent 로만
-    onInitOnResize — 패널 크기가 바뀌면 onInit 을 다시 돌린다(그림을 패널 비율에 맞춰 다시 그린다)"""
-    p = _panel("gapit-htmlgraphics-panel", title, desc, w, targets, options={
-        "html": {"$file": files["html"]}, "css": {"$file": files["css"]}, "onInit": {"$file": files["onInit"]},
+    onInitOnResize — 패널 크기가 바뀌면 onInit 을 다시 돌린다(그림을 패널 비율에 맞춰 다시 그린다)
+    transparent = 제목 없는 투명 패널(계층 상태 카드 줄). field = _panel 의 필드 설정(overrides · transformations · thresholds 등) —
+    플러그인이 useFieldConfig 라 JS 의 field.display(값) 가 Bar gauge 와 같은 글자 · 색을 낸다(자원 한계)"""
+    p = _panel("gapit-htmlgraphics-panel", title, desc, w, targets, transparent=transparent, **field, options={
+        "html": {"$file": files["html"]}, "css": {"$file": files["css"], "$head": palette_css()}, "onInit": {"$file": files["onInit"]},
         "onRender": {"$file": files["onRender"]}, "rootCSS": "", "codeData": json.dumps(code_data, ensure_ascii=False, sort_keys=True),
         "add100Percentage": True, "centerAlignContent": True, "overflow": "hidden", "useGrafanaScrollbar": False, "SVGBaseFix": True,
         "renderOnMount": True, "panelupdateOnMount": True, "dynamicData": False, "dynamicFieldDisplayValues": False,

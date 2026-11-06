@@ -1,7 +1,8 @@
 // Tetra / 이벤트 인프라 · 트래픽 라이브 — onInit: 그림 뼈대(SVG)를 패널 크기에 맞춰 만들고 입자 움직임을 돌린다. 값 · Pod · 흐름은 onRender
 // 패널 데이터만 쓴다 — 외부 스크립트 · 네트워크 · 글자 실행 없음(build.py 금지어 검사). 글자는 textContent, 속성은 숫자 · 고정 글자만
-// 크기: viewBox 폭 1600 · 높이 = 패널 비율(onInitOnResize — 패널 크기가 바뀌면 다시 그린다). 좌우 여백 3%. 패널은 폭 14칸(1920 화면 약 1,090px)이라
-// 글자는 아래 0.75 하한 덕에 1920 전체 폭 때의 약 77% — 앞쪽 상자를 넓히고 대상 그룹 → Pod 선(10%) · Pod → Redis · RDS 선(14%)을 줄였다(2026-11-04)
+// 크기: viewBox 폭 1600 · 높이 = 패널 비율(onInitOnResize — 패널 크기가 바뀌면 다시 그린다). 좌우 여백 3%. 앞쪽 상자를 넓히고 대상 그룹 → Pod 선(10%) ·
+// Pod → Valkey · RDS 선(14%)을 줄였다(2026-11-04). 글자는 화면 px(2026-11-05 수정 2). 수정 6 — 패널 w14 → w16(약 150px)만큼 앞쪽 상자 · 끝 상자를
+// 넓히고 자리를 비율대로 다시 폈다. 상자 안 여백 위아래 8 · 좌우 10px, 제목 13 · 설명 11(두 줄 고정) · 값 18px, 긴 설명은 상자 title(마우스)
 const svg = htmlNode.querySelector('svg');
 const NS = svg.namespaceURI;
 if (htmlNode.lf && htmlNode.lf.raf) cancelAnimationFrame(htmlNode.lf.raf);
@@ -11,13 +12,19 @@ const layer = (name) => svg.querySelector('.lf-' + name);
 const W = 1600;
 const pw = Math.max(1, htmlGraphics.width || W);
 const ph = Math.max(1, htmlGraphics.height || 480);
-const H = Math.round(Math.max(380, Math.min(760, (W * ph) / pw)));
+const H = Math.round(Math.max(380, Math.min(1600, (W * ph) / pw))); // 수정 9 — ① h16(Pod 32 한 열) · 좁은 화면에서도 비율 그대로(상한 760 → 1600)
 svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
-// 글자 px → viewBox 단위: 패널이 1600 보다 좁아도(0.75 배까지) 화면 글자 크기를 지킨다
+// 글자 = 화면 px 그대로 — 글자 단계는 grafana.TYPE_SCALE → CSS 변수 --t-*(머리 16 · 상자 제목 13 · 설명 11 · 값 18 · 안내 · Pod 11px).
+// viewBox 단위 = px × 1600 ÷ 패널 폭. 선 굵기 · 상자 폭 · 가로 자리는 예전 그대로(u — 0.75 하한 배율)
 const s = Math.min(1, Math.max(0.75, pw / W));
-const u = (px) => px / s;
-const sizes = { head: 26, time: 14, label: 14, value: 24, flabel: 12, fvalue: 20, pod: 13, small: 13 }; // flabel · fvalue = 앞쪽 상자
-for (const k of Object.keys(sizes)) svg.style.setProperty('--fs-' + k, u(sizes[k]).toFixed(1) + 'px');
+const u = (n) => n / s;
+const px = (n) => (n * W) / pw;
+const css = getComputedStyle(htmlNode.querySelector('.lf'));
+const T = (k, d) => parseFloat(css.getPropertyValue('--t-' + k)) || d;
+// 수정 13(2026-11-06 사용자) — Pod 아닌 상자(접속 중 · 입구 도착 · 입장 검사 · 이 이벤트 서버 · Valkey · RDS)는 아이콘(위, 18px · 선 1.5px) · 제목 12 ·
+// 값 15px 세 줄(가운데), 설명은 마우스 · 포커스 툴팁 — 상자 안 설명 줄(10px)을 뺐다(글자 하한 11px 그대로)
+const fs = { head: T('head', 16), time: T('small', 11), pod: T('small', 11), small: T('small', 11), btitle: T('sub', 12), bvalue: 15 };
+for (const k of Object.keys(fs)) svg.style.setProperty('--fs-' + k, px(fs[k]).toFixed(1) + 'px');
 svg.style.setProperty('--sw', u(2.25).toFixed(2) + 'px'); // 선 굵기 2.25px(화면)
 
 function el(tag, attrs, parent) {
@@ -31,65 +38,159 @@ function text(parent, x, y, cls, anchor) {
   return el('text', { x: x, y: y, class: cls, 'text-anchor': anchor || 'start' }, parent);
 }
 
-// 가로 배치(좌우 여백 3%) — 사용자 · [CloudFront · api-gate] · 대상 그룹 · (선 246) · Pod · (선 248) · [Redis · RDS]
-const X = { user: [40, 112], cf: [170, 172], gate: [350, 172], tg: [556, 160], pods: [880, 240], end: [1340, 220] };
-const top = u(70); // 머리 줄(시각 · 큰 값 두 줄) 아래
-const bottom = H - u(30); // 범례 위
-const yc = (top + bottom) / 2;
-const boxH = u(84);
+// 세로: 시각(11px) · 머리 숫자(16px) 두 줄 바로 아래부터 그림, 맨 아래 범례(한 줄 또는 두 줄 — 아래에서 잰다)
+const top = px(fs.time + fs.head + 22);
+// 상자(수정 13) — 위 여백 7 · 아이콘 18 · 틈 5 · 제목(기준선 = 글자 0.8) · 값(제목 기준선 + 값 글자 + 2) · 아래 여백 6(값 아래 내림 0.2 를 뺀 자리) ≈ 66px
+const PADX = px(10); // 좌우 여백
+const ICON = px(18);
+const boxHmax = px(7 + 18 + 5 + fs.btitle * 0.8 + fs.bvalue + 2 + fs.bvalue * 0.2 + 6);
 
-function box(key, y, cls, label) {
-  const [x, w] = X[key];
-  const g = el('g', { class: 'lf-box ' + cls }, layer('nodes'));
-  el('rect', { x: x, y: y.toFixed(1), width: w, height: boxH.toFixed(1), rx: 8 }, g);
-  const l = text(g, x + w / 2, (y + u(30)).toFixed(1), 'lf-label', 'middle');
-  l.textContent = label;
-  return { label: l, value: text(g, x + w / 2, (y + u(66)).toFixed(1), 'lf-value', 'middle'), w: w };
+// 범례 — 색 이름 대신 색 견본(●·▢) + 뜻(상태어). 한 줄에 안 들어가면 두 줄(뒤 조각부터 둘째 줄로)
+const legendParts = [['● ', 'lf-sw-req'], ['요청 · ', ''], ['● ', 'lf-sw-redis'], ['Valkey 명령 · ', ''], ['● ', 'lf-sw-rds'],
+  ['DB 커넥션 대여(발급 INSERT) · ', ''], ['점선 상자 = 공용 · ', ''], ['Pod 테두리 ', ''], ['▢ ', 'lf-sw-ok'], ['정상 · ', ''], ['▢ ', 'lf-sw-warn'],
+  ['바쁨(CPU ≥ 80%) · ', ''], ['⬚ ', 'lf-sw-info'], ['기동 중', '']];
+const legend1 = text(layer('nodes'), 48, 0, 'lf-legend');
+const legend2 = text(layer('nodes'), 48, 0, 'lf-legend');
+const legendSpans = legendParts.map(([txt, cls]) => {
+  const sp = el('tspan', cls ? { class: cls } : {}, legend1);
+  sp.textContent = txt;
+  return sp;
+});
+for (let i = legendSpans.length - 1; i > 0 && legend1.getComputedTextLength() > W - 96; i--) legend2.insertBefore(legendSpans[i], legend2.firstChild);
+const legendLines = legend2.firstChild ? 2 : 1;
+const lineL = px(fs.small + 4);
+legend2.setAttribute('y', (H - px(5)).toFixed(1));
+legend1.setAttribute('y', (H - px(5) - (legendLines - 1) * lineL).toFixed(1));
+const bottom = H - px(10) - legendLines * lineL; // 범례 위
+const yc = (top + bottom) / 2;
+
+// 아이콘(수정 13) — 이 파일 안에서 직접 그린 선 그림(24 × 24 칸, 18px 로 줄인다, 선 1.5px · 채움 없음 — CSS .lf-icon). 외부 아이콘 묶음 · 로고는 쓰지 않는다
+const ICONS = {
+  user: [['circle', { cx: 9, cy: 8, r: 3.2 }], ['path', { d: 'M3 19.5c0-3.4 2.7-5.6 6-5.6s6 2.2 6 5.6' }],
+    ['circle', { cx: 16.6, cy: 9.2, r: 2.6 }], ['path', { d: 'M16.2 14.2c2.9.2 4.8 2.1 4.8 4.9' }]], // 사람 둘
+  cf: [['circle', { cx: 12, cy: 12, r: 9 }], ['ellipse', { cx: 12, cy: 12, rx: 4, ry: 9 }], ['path', { d: 'M3 12h18M4.6 7.5h14.8M4.6 16.5h14.8' }]], // 지구본
+  gate: [['path', { d: 'M12 3l7.5 3v5.4c0 4.4-3.1 8-7.5 9.6-4.4-1.6-7.5-5.2-7.5-9.6V6z' }], ['path', { d: 'M8.6 12.2l2.4 2.4 4.6-4.8' }]], // 방패 + 체크
+  tg: [['circle', { cx: 5, cy: 12, r: 2.2 }], ['circle', { cx: 19, cy: 5, r: 2.2 }], ['circle', { cx: 19, cy: 12, r: 2.2 }], ['circle', { cx: 19, cy: 19, r: 2.2 }],
+    ['path', { d: 'M7.2 12h9.6M7 11l9.9-5.2M7 13l9.9 5.2' }]], // 한 곳에서 여러 곳으로(분배)
+  redis: [['path', { d: 'M12 3.5l9 4.5-9 4.5-9-4.5z' }], ['path', { d: 'M3 12.2l9 4.5 9-4.5' }], ['path', { d: 'M3 16.4l9 4.5 9-4.5' }]], // 겹친 층
+  rds: [['ellipse', { cx: 12, cy: 5.8, rx: 7.5, ry: 2.6 }], ['path', { d: 'M4.5 5.8v12.4c0 1.4 3.4 2.6 7.5 2.6s7.5-1.2 7.5-2.6V5.8' }],
+    ['path', { d: 'M4.5 12c0 1.4 3.4 2.6 7.5 2.6s7.5-1.2 7.5-2.6' }]], // 원통(DB)
+};
+function icon(kind, cx, y0, parent) {
+  const sc = ICON / 24;
+  const g = el('g', { class: 'lf-icon', transform: 'translate(' + (cx - 12 * sc).toFixed(1) + ',' + y0.toFixed(1) + ') scale(' + sc.toFixed(3) + ')' }, parent);
+  for (const [tag, attrs] of ICONS[kind]) el(tag, Object.assign({ 'vector-effect': 'non-scaling-stroke' }, attrs), g);
+  return g;
 }
 
-// 글자가 상자보다 넓으면(좁은 패널) 그 글자만 줄인다 — onRender 가 값을 넣은 뒤에도 부른다
+// 상자 폭(수정 13) = 제목과 값 중 긴 쪽 + 좌우 10px — 값은 가장 긴 예상 숫자 + 단위(SAMPLE)로 잰다(새로고침마다 자리가 흔들리지 않게, 넘치면 fit 이 숫자만 줄인다).
+// 수정 14 — 값 줄 = 숫자(15px 굵게) + 한 칸 + 단위(11px #9AABC2) — 단위가 작아진 만큼 상자가 좁아지고 그 폭은 상자 사이 선 구간으로
+const SAMPLE = { user: ['99,999', '명'], cf: ['99,999', 'req/s'], gate: ['99,999', '/s'], tg: ['99,999', 'req/s'], redis: ['999,999', '/s'],
+  rds: ['9,999', '/ ' + String((codeData && codeData.rds_max) || 630)] };
+const TITLES = { user: '접속 중', cf: '입구 도착', gate: '입장 검사', tg: '이 이벤트 서버', redis: '대기열 · 재고 저장소', rds: '발급 기록 DB (공용)' };
+// 값 줄 = 숫자 tspan + 단위 tspan(앞에 한 칸) — onRender 도 같은 함수로 넣는다
+function setValue(node, num, unit) {
+  while (node.firstChild) node.removeChild(node.firstChild);
+  el('tspan', { class: 'lf-vnum' }, node).textContent = num;
+  if (unit) el('tspan', { class: 'lf-vunit' }, node).textContent = ' ' + unit;
+}
+function measure(cls, txt) {
+  const m = text(layer('nodes'), 0, -100, cls);
+  if (Array.isArray(txt)) setValue(m, txt[0], txt[1]);
+  else m.textContent = txt;
+  const w = m.getComputedTextLength();
+  m.parentNode.removeChild(m);
+  return w;
+}
+const BW = {};
+for (const k of Object.keys(TITLES)) BW[k] = Math.ceil(Math.max(measure('lf-btitle', TITLES[k]), measure('lf-value', SAMPLE[k])) + 2 * PADX);
+BW.end = Math.max(BW.redis, BW.rds);
+// 가로 배치(좌우 여백 40) — 사용자 · [CloudFront · api-gate] · 대상 그룹 · (선) · Pod · (선) · [Valkey · RDS]. [x, 폭] viewBox 단위(1920 · w16 에서 1단위 ≈ 0.74px)
+// 상자 사이 = 앞 세 구간 g 같게, 이 이벤트 서버 → Pod · Pod → 끝 상자 = g + 207 같게(수정 10 추가의 67 · 274 와 같은 비 — 상자가 줄어든 폭은 다섯 구간에 고르게)
+const PODW = 76; // Pod 상자 폭(수정 10 추가 — 값 '29,155' 까지)
+const freeW = W - 80 - (BW.user + BW.cf + BW.gate + BW.tg + PODW + BW.end);
+const gap = Math.max(px(20), (freeW - 414) / 5);
+const gapP = (freeW - 3 * gap) / 2;
+// 수정 15 — 이 이벤트 서버 → Pod 목록 구간은 화면 150px(그보다 좁은 화면은 그대로), 남는 폭은 앞 세 구간에 고르게. Pod 목록 자리 · Pod → 끝 상자 구간은 그대로
+const gapTP = Math.min(gapP, px(150));
+const gapF = gap + (gapP - gapTP) / 3;
+const X = { user: [40, BW.user] };
+X.cf = [X.user[0] + BW.user + gapF, BW.cf];
+X.gate = [X.cf[0] + BW.cf + gapF, BW.gate];
+X.tg = [X.gate[0] + BW.gate + gapF, BW.tg];
+X.pods = [X.tg[0] + BW.tg + gapTP, PODW];
+X.end = [W - 40 - BW.end, BW.end];
+const podC = X.pods[0] + PODW / 2;
+X.pods2 = [[podC - 101, PODW], [podC + 25, PODW]]; // 수정 9 — 설계 최대 Pod 수를 넘으면 두 열(사이 틈 50 = 묶음 선 자리)
+
+// 상자 = 아이콘 · 제목 · 값(가운데). 마우스 · 포커스 = 툴팁(설명 두 줄 · 긴 설명 — onRender 가 lf.boxInfo 에). cy = 상자 가운데(선이 붙는 자리)
+function box(key, xKey, cy, cls) {
+  const [x, w] = X[xKey];
+  const g = el('g', { class: 'lf-box ' + cls, tabindex: 0, role: 'img', 'aria-label': TITLES[key], 'data-k': key }, layer('nodes'));
+  const y = cy - boxHmax / 2;
+  const rect = el('rect', { x: x, y: y.toFixed(1), width: w, height: boxHmax.toFixed(1), rx: 6 }, g);
+  const ic = icon(key, x + w / 2, y + px(7), g);
+  const yt = y + px(7 + 18 + 5 + fs.btitle * 0.8);
+  const t = text(g, x + w / 2, yt.toFixed(1), 'lf-btitle', 'middle');
+  t.textContent = TITLES[key];
+  const v = text(g, x + w / 2, (yt + px(fs.bvalue + 2)).toFixed(1), 'lf-value', 'middle');
+  return { key: key, g: g, title: t, name: TITLES[key], x: x, w: w, inner: w - 2 * PADX, rect: rect, cy: cy, value: v, icon: ic };
+}
+// 상자를 세로로 옮긴다(수정 14 추가 — Valkey · RDS 상자는 onRender 가 Pod 목록 높이에 맞춰 1/3 · 2/3 자리로)
+function moveBox(b, cy) {
+  const y = cy - boxHmax / 2;
+  b.rect.setAttribute('y', y.toFixed(1));
+  const sc = ICON / 24;
+  b.icon.setAttribute('transform', 'translate(' + (b.x + b.w / 2 - 12 * sc).toFixed(1) + ',' + (y + px(7)).toFixed(1) + ') scale(' + sc.toFixed(3) + ')');
+  const yt = y + px(7 + 18 + 5 + fs.btitle * 0.8);
+  b.title.setAttribute('y', yt.toFixed(1));
+  b.value.setAttribute('y', (yt + px(fs.bvalue + 2)).toFixed(1));
+  b.cy = cy;
+}
+
+// 글자가 상자보다 넓으면(좁은 패널) 그 글자만 줄인다(화면 11px 까지) — onRender 가 값을 넣은 뒤에도 부른다
 function fit(node, maxW) {
   node.style.fontSize = '';
   const len = node.getComputedTextLength();
-  if (len > maxW) node.style.fontSize = ((parseFloat(getComputedStyle(node).fontSize) * maxW) / len).toFixed(1) + 'px';
+  if (len > maxW) node.style.fontSize = Math.max(px(fs.small), (parseFloat(getComputedStyle(node).fontSize) * maxW) / len).toFixed(1) + 'px';
 }
+
 
 // 머리 줄 — 위: 시각(작은 글자), 아래: 요청량 · 발급 p95 · Ready Pod · 상태(가로 자리는 onRender 가 글자 길이를 재서 정한다)
 const head = layer('headline');
-const hy = u(54);
+const hy = px(fs.time + fs.head + 10);
 const t = {
-  time: text(head, 48, u(20).toFixed(1), 'lf-time'),
+  time: text(head, 48, px(fs.time + 3).toFixed(1), 'lf-time'),
   rps: text(head, 48, hy.toFixed(1), 'lf-head lf-rps'),
   p95: text(head, 400, hy.toFixed(1), 'lf-head'),
   pods: text(head, 900, hy.toFixed(1), 'lf-head lf-white'),
-  stateDot: el('circle', { cx: 1300, cy: (hy - u(9)).toFixed(1), r: u(8).toFixed(1), class: 'lf-state-dot' }, head),
+  stateDot: el('circle', { cx: 1300, cy: (hy - px(fs.head * 0.35)).toFixed(1), r: px(5).toFixed(1), class: 'lf-state-dot' }, head),
   state: text(head, 1320, hy.toFixed(1), 'lf-head'),
 };
 
-// 공용 구간 묶음(점선) · 상자
-const gTop = yc - boxH / 2 - u(30);
-const gBottom = yc + boxH / 2 + u(18);
-el('rect', { x: 160, y: gTop.toFixed(1), width: 372, height: (gBottom - gTop).toFixed(1), rx: 10, class: 'lf-group' }, layer('nodes'));
-text(layer('nodes'), 346, (gTop + u(20)).toFixed(1), 'lf-caption', 'middle').textContent = '공용 구간';
-const by = yc - boxH / 2;
+// 공용 구간 묶음(점선 — 입구 도착 · 입장 검사를 감싼다) · 상자 — Valkey · RDS 상자는 가운데 위아래
+const gTop = yc - boxHmax / 2 - px(fs.small + 7); // 수정 10 — 묶음 여백도 78%(위 9 → 7 · 아래 8 → 6 · 좌우 12 → 9)
+const gBottom = yc + boxHmax / 2 + px(6);
+const gL = X.cf[0] - 9;
+const gR = X.gate[0] + X.gate[1] + 9;
+el('rect', { x: gL, y: gTop.toFixed(1), width: gR - gL, height: (gBottom - gTop).toFixed(1), rx: 8, class: 'lf-group' }, layer('nodes'));
+text(layer('nodes'), (gL + gR) / 2, (gTop + px(fs.small + 2)).toFixed(1), 'lf-caption', 'middle').textContent = '공용 구간';
+const redisY = yc - boxHmax / 2 - px(5);
+const rdsY = yc + boxHmax / 2 + px(5);
 const nodes = {
-  user: box('user', by, 'lf-front', '사용자 · 접속 중'),
-  cf: box('cf', by, 'lf-front lf-shared', 'CloudFront (공용 · 1분)'),
-  gate: box('gate', by, 'lf-front lf-shared', 'api-gate (공용 · 1분)'),
-  tg: box('tg', by, 'lf-front', '대상 그룹 (Pod 합)'),
-  redis: box('end', yc - boxH - u(16), 'lf-redis', 'Redis'),
-  rds: box('end', yc + u(16), 'lf-rds', 'RDS (공용)'),
+  user: box('user', 'user', yc, 'lf-front'),
+  cf: box('cf', 'cf', yc, 'lf-front lf-shared'),
+  gate: box('gate', 'gate', yc, 'lf-front lf-shared'),
+  tg: box('tg', 'tg', yc, 'lf-front'),
+  redis: box('redis', 'end', redisY, 'lf-redis'),
+  rds: box('rds', 'end', rdsY, 'lf-rds'),
 };
-const err = text(layer('nodes'), X.tg[0] + X.tg[1] / 2, (by + boxH + u(26)).toFixed(1), 'lf-note', 'middle'); // '1초 · 5xx 0.0%'
-const rdsNote = text(layer('nodes'), X.end[0] + X.end[1] / 2, (yc + u(16) + boxH + u(22)).toFixed(1), 'lf-note', 'middle'); // 이 이벤트 연결
 el('path', { d: 'M' + (X.user[0] + X.user[1]) + ',' + yc.toFixed(1) + ' L' + X.tg[0] + ',' + yc.toFixed(1), class: 'lf-link' }, layer('links'));
-text(layer('nodes'), 48, (H - u(10)).toFixed(1), 'lf-legend').textContent =
-  '파란 점 = 요청 · 빨간 점 = Redis 명령 · 보라 점 = DB 커넥션 대여(발급 INSERT) · 점선 상자 = 공용 · Pod 테두리: 초록 정상 · 노랑 CPU ≥ 80% · 점선 기동 중';
 
 htmlNode.lf = {
-  t: t, nodes: nodes, err: err, rdsNote: rdsNote, el: el, text: text, fit: fit, layer: layer, flows: [], live: false, raf: 0, clockAt: 0, u: u, svg: svg,
-  W: W, H: H, headFs: u(sizes.head),
-  X: X, yc: yc, top: top, bottom: bottom, redisY: yc - boxH / 2 - u(16), rdsY: yc + boxH / 2 + u(16),
+  t: t, nodes: nodes, el: el, text: text, fit: fit, px: px, fs: fs, layer: layer, setValue: setValue,
+  flows: [], live: false, raf: 0, clockAt: 0, u: u, svg: svg, W: W, H: H, headFs: px(fs.head),
+  X: X, yc: yc, top: top, bottom: bottom, redisY: redisY, rdsY: rdsY, boxH: boxHmax, moveBox: moveBox,
   root: htmlNode.querySelector('.lf'), empty: htmlNode.querySelector('.lf-empty span'),
 };
 
@@ -117,6 +218,106 @@ function frame(ts) {
   lf.raf = requestAnimationFrame(frame);
 }
 htmlNode.lf.raf = requestAnimationFrame(frame);
+// Pod 툴팁(수정 10 추가) — 마우스 · 포커스. 내용 = 이름 · 요청량 · 상태(onRender 가 lf.podInfo 에), 노드 = 자원 지도 패널이 문서 이벤트
+// 'tetra-infra:pods' 로 알려 준 Pod → 노드(자원 지도 쿼리 placement — 이 패널 쿼리는 그대로, 지도가 없으면 노드 줄은 뺀다).
+// 마우스를 올린 Pod 는 'tetra-infra:hover' 로 알려 자원 지도가 같은 Pod 육각형을 밝게 한다. 이벤트는 같은 화면(문서) 안에서만 돈다 — 밖으로 보내지 않는다
+const tipEl = htmlNode.querySelector('.lf-tip');
+const rootEl = htmlNode.querySelector('.lf');
+const lf = htmlNode.lf;
+lf.podInfo = {};
+lf.podNode = (htmlNode.lfPrev && htmlNode.lfPrev.podNode) || {};
+lf.hover = null;
+function tipLine(txt, cls) {
+  const d = document.createElement('div');
+  if (cls) d.className = cls;
+  d.textContent = txt;
+  tipEl.appendChild(d);
+}
+function place(cx, cy) {
+  tipEl.style.display = 'block';
+  const box = rootEl.getBoundingClientRect();
+  let x = cx - box.left + 14;
+  let y = cy - box.top + 14;
+  if (x + tipEl.offsetWidth > box.width - 4) x = cx - box.left - tipEl.offsetWidth - 14;
+  if (y + tipEl.offsetHeight > box.height - 4) y = box.height - tipEl.offsetHeight - 4;
+  tipEl.style.left = Math.max(4, x) + 'px';
+  tipEl.style.top = Math.max(4, y) + 'px';
+}
+// 상자 툴팁(수정 13) — 1줄 설명 1(12px 굵게) · 2줄 설명 2(값 · 색 조각 그대로) · 3줄 긴 설명(11px #9AABC2). 내용은 onRender 가 lf.boxInfo 에
+lf.boxInfo = {};
+lf.hoverBox = null;
+lf.showBox = (k, cx, cy) => {
+  const info = lf.boxInfo[k];
+  if (!info) return;
+  if (lf.hover) lf.hidePod();
+  while (tipEl.firstChild) tipEl.removeChild(tipEl.firstChild);
+  tipLine(info.d1, 'lf-tt');
+  const line = document.createElement('div');
+  line.className = 'lf-tdesc';
+  for (const [txt, cls] of info.d2) {
+    const sp = document.createElement('span');
+    if (cls) sp.className = cls;
+    sp.textContent = txt;
+    line.appendChild(sp);
+  }
+  tipEl.appendChild(line);
+  tipLine(info.long, 'lf-tdesc lf-tlong');
+  place(cx, cy);
+  lf.hoverBox = { k: k, x: cx, y: cy };
+};
+lf.hideBox = () => {
+  tipEl.style.display = 'none';
+  lf.hoverBox = null;
+};
+for (const b of Object.values(lf.nodes)) {
+  b.g.addEventListener('mouseenter', (ev) => lf.showBox(b.key, ev.clientX, ev.clientY));
+  b.g.addEventListener('mousemove', (ev) => lf.showBox(b.key, ev.clientX, ev.clientY));
+  b.g.addEventListener('mouseleave', () => lf.hideBox());
+  b.g.addEventListener('focus', () => {
+    const r = b.rect.getBoundingClientRect();
+    lf.showBox(b.key, r.right, r.top + r.height / 2);
+  });
+  b.g.addEventListener('blur', () => lf.hideBox());
+}
+lf.showPod = (p, cx, cy) => {
+  const info = lf.podInfo[p];
+  if (!info) {
+    lf.hidePod();
+    return;
+  }
+  while (tipEl.firstChild) tipEl.removeChild(tipEl.firstChild);
+  tipLine('Pod ' + p, 'lf-tt');
+  const line = document.createElement('div');
+  const a = document.createElement('span');
+  a.textContent = info.rate;
+  const b = document.createElement('span');
+  b.className = 'lf-ts' + info.lv;
+  b.textContent = ' · ' + info.state;
+  line.appendChild(a);
+  line.appendChild(b);
+  tipEl.appendChild(line);
+  if (lf.podNode[p]) tipLine('노드 ' + lf.podNode[p], '');
+  if (info.note) tipLine(info.note, 'lf-tsub');
+  lf.hoverBox = null;
+  place(cx, cy);
+  if (!lf.hover || lf.hover.p !== p) document.dispatchEvent(new CustomEvent('tetra-infra:hover', { detail: { p: p } }));
+  lf.hover = { p: p, x: cx, y: cy };
+};
+lf.hidePod = () => {
+  tipEl.style.display = 'none';
+  if (lf.hover) document.dispatchEvent(new CustomEvent('tetra-infra:hover', { detail: { p: null } }));
+  lf.hover = null;
+};
+const onPods = (ev) => {
+  lf.podNode = (ev.detail && ev.detail.nodes) || {};
+  if (lf.hover) lf.showPod(lf.hover.p, lf.hover.x, lf.hover.y);
+};
+if (htmlNode.lfPrev) document.removeEventListener('tetra-infra:pods', htmlNode.lfPrev.onPods); // onInitOnResize — 앞 처리기를 뗀다
+document.addEventListener('tetra-infra:pods', onPods);
+htmlNode.lfPrev = { onPods: onPods, get podNode() { return htmlNode.lf ? htmlNode.lf.podNode : {}; } };
+document.dispatchEvent(new CustomEvent('tetra-infra:ask')); // 자원 지도가 먼저 그려졌으면 다시 알려 달라
 htmlNode.onpanelwillunmount = () => {
   if (htmlNode.lf) cancelAnimationFrame(htmlNode.lf.raf);
+  document.removeEventListener('tetra-infra:pods', onPods);
+  if (htmlNode.lf && htmlNode.lf.hover) document.dispatchEvent(new CustomEvent('tetra-infra:hover', { detail: { p: null } }));
 };

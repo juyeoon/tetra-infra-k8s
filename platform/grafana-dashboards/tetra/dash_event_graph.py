@@ -47,7 +47,7 @@ def summary():
     pods_tile = stat_tile("api Ready Pod 수 — 큰 값 = 범위 안 최대 / KEDA 최대 Pod(HPA max). 최대와 같으면 주황(Console 주의 "
                           "'Pod 최대'). 이름 줄 = 최대에 처음 닿은 시각(한국) · 지금 = 범위 안 마지막 Ready", 3,
                           [tile_target(API_READY, "Ready Pod", peak_label(API_READY, "Ready Pod")), keda_max],
-                          thresholds={**steps(GREEN, (100, ORANGE)), "mode": "percentage"}, minmax=(0, None),
+                          thresholds={**steps(GREEN, (100, YELLOW)), "mode": "percentage"}, minmax=(0, None),
                           transformations=[keda_unit])
     throttle_tile = tile("CPU 스로틀 = limit 때문에 멈춘 주기 비율, 가장 높은 Pod(1m). 50% 넘으면 빨강 — PoC R3 포화 기준. 기동 중 Pod(생성 3분 "
                          "안 처음 Ready 전 + Ready 뒤 1분 — JVM 시작 · 웜업이 1코어에 붙는다)는 뺀다(이벤트 인프라 · 장애 대응 판정과 같다). 기동 "
@@ -60,9 +60,9 @@ def summary():
                       thresholds=steps(PURPLE))
     sessions_tile = tile("접속 중 세션(tetra_event_sessions_active).", sessions, "접속 중", peak_label(sessions, "접속 중"),
                          thresholds=steps(BLUE))
-    redis_tile = tile("Redis used_memory ÷ maxmemory(noeviction — 차면 쓰기 오류, maxmemory 는 ⑦ 메모리 범례). 80% 이상 주의"
-                      "(Console 과 같다). 이벤트는 있는데 redis-exporter 가 없으면(10-28 전 이벤트) 이름 줄에 '수집 없음'.", redis_mem,
-                      "Redis 메모리", peak_label(redis_mem, "Redis 메모리", scale=100, suffix="%", step=0.1), idle=NOT_COLLECTED,
+    redis_tile = tile("Valkey used_memory ÷ maxmemory(noeviction — 차면 쓰기 오류, maxmemory 는 ⑦ 메모리 범례). 80% 이상 주의"
+                      "(Console 과 같다). 이벤트는 있는데 exporter(redis-exporter)가 없으면(10-28 전 이벤트) 이름 줄에 '수집 없음'.", redis_mem,
+                      "Valkey 메모리", peak_label(redis_mem, "Valkey 메모리", scale=100, suffix="%", step=0.1), idle=NOT_COLLECTED,
                       unit="percentunit", decimals=1, thresholds=steps(GREEN, (0.8, YELLOW)))
     return row("① 요약", [
         line(4, rps_tile, err_tile, p95_tile, pods_tile, throttle_tile, nodes_tile, sessions_tile, redis_tile)])
@@ -93,8 +93,8 @@ def story():
     return row("② 요청량 · 발급 p95 · 앞단 5xx", [line(9, load, edge)])
 
 
-API_COLORS = [("번호표 ticket", BLUE), ("발급 coupons/claim", ORANGE), ("커서 queue/cursor", "#73BFB8"), ("세션 session", PURPLE),
-              ("쿠폰 목록 coupons", GREEN)]
+API_COLORS = [("번호표 ticket", BLUE), ("발급 coupons/claim", YELLOW), ("커서 queue/cursor", GREEN), ("세션 session", RED),
+              ("쿠폰 목록 coupons", GRAY)]  # 상태 뜻이 없는 계열 — 팔레트 5색을 API 마다 하나씩(2026-11-05 수정 1, 범례 순서 그대로)
 
 
 def traffic():
@@ -124,8 +124,8 @@ def traffic():
                        "코드 그대로. 5xx · 409 가 한 건도 없으면 회색 0 선 '5xx · 409 없음', 생기면 그 코드 색 선", 8,
                        [prom(f"sum by (grp) ({status}) or {none}", "{{grp}}")],
                        count=True, no_value=EMPTY, step=True, overrides=[
-                           series("401 · 403 세션 · 토큰", YELLOW), series("409 시작 전 · 이미 발급", ORANGE), series("5xx", RED),
-                           series("5xx · 409 없음", GRAY, fill=0)])
+                           series("401 · 403 세션 · 토큰", YELLOW), series("409 시작 전 · 이미 발급", GRAY), series("5xx", RED),
+                           series("5xx · 409 없음", GRAY, fill=0, dashed=True)])  # 409 = 정상 거절(중립) — '없음' 0 선은 같은 중립이라 점선
 
     def total(cls):
         return (f'sum(last_over_time(http_server_requests_seconds_count{{{EV},uri!~"{EXCL}",status=~"{cls}.."}}[$__range])) '
@@ -133,7 +133,7 @@ def traffic():
 
     totals = strip("시간 범위 끝까지의 누적 합계 — 4xx · 5xx 하나라도 있으면 주황 · 빨강", 8, [
                        prom(total("4"), "4xx 합계", instant=True), prom(total("5"), "5xx 합계", instant=True)],
-                   empty=EMPTY, overrides=[by_name("4xx 합계", ("thresholds", steps(GREEN, (1, ORANGE)))),
+                   empty=EMPTY, overrides=[by_name("4xx 합계", ("thresholds", steps(GREEN, (1, YELLOW)))),
                                            by_name("5xx 합계", ("thresholds", steps(GREEN, (1, RED))))])
     return row("③ 트래픽", [
         line(8, by_api, entry, stack(8, (6, codes), (2, totals)))])
@@ -146,7 +146,7 @@ def latency():
                             prom(api_name(quantile(0.95, sel, "$__rate_interval", by="uri")), "{{api}} p95"),
                             prom(quantile(0.99, f"{EV},{CLAIM}", "$__rate_interval"), "발급 p99")],
                         unit="s", thresholds=P95, threshold_lines=True, no_value=EMPTY,
-                        overrides=[series(f"{n} p95", c) for n, c in API_COLORS] + [series("발급 p99", RED)])
+                        overrides=[series(f"{n} p95", c) for n, c in API_COLORS] + [series("발급 p99", YELLOW, dashed=True)])  # p99 = 발급 색 점선
     heat = claim_heatmap("발급 응답 시간 분포", 12)
     return row("④ 지연", [line(9, by_api, heat)])
 
@@ -172,11 +172,18 @@ def app_pods():
                                       f'rate(container_cpu_cfs_periods_total{{{NS},{API_POD},container="api"}}[$__rate_interval])')],
                           unit="percentunit", thresholds=steps(GREEN, (0.5, RED)), threshold_lines=True, minmax=(0, None),
                           no_value=EMPTY)
-    tomcat = timeseries(f"Pod별 Tomcat 바쁜 스레드 · 기준 {TOMCAT_THREADS}", "요청을 처리 중인 Tomcat 스레드, Pod 별. 점선 = Pod 당 "
-                        f"최대 스레드 {TOMCAT_THREADS}(설정 기본값 — 닿으면 요청이 줄을 선다 → p99 상승)", 6, [
+    # 수정 12 — 주된 선 = Pod별 바쁜 스레드(점 간격 안 최대 — 1초 수집이면 1~2초 몰림까지), 옅은 선 = 풀 크기(현재 스레드, 가장 큰 Pod),
+    # 점선 = 최대 설정(config_max). 판정(F2 · F3)도 바쁜 스레드 — 풀은 앱이 미리 채우면 늘 최대라 포화 신호가 아니다
+    tomcat = timeseries(f"Pod별 Tomcat 바쁜 스레드 · 기준 최대 설정 {TOMCAT_THREADS}", "요청을 처리 중인 Tomcat 스레드, Pod 별(점 간격 안 최대 — 1초 "
+                        "수집이면 1~2초 몰림까지). 옅은 선 = 풀 크기(현재 스레드 수, 가장 큰 Pod) — 풀 크기는 앱이 미리 채우면 늘 최대라 포화 신호가 "
+                        f"아니다. 점선 = 최대 설정(config_max {TOMCAT_THREADS} — 바쁜 스레드가 닿으면 요청이 줄을 선다 → p99 상승, F2 · F3 판정 기준)", 6, [
                             prom(short_pod(f"sum by (pod) (max_over_time(tomcat_threads_busy_threads{{{JOB}}}[$__interval]))"), "{{p}}",
-                                 interval=APP_STEP)],
-                        count=True, thresholds=steps(GREEN, (TOMCAT_THREADS, RED)), threshold_lines=True, no_value=EMPTY)
+                                 interval=APP_STEP),
+                            prom(f"max(max_over_time(tomcat_threads_current_threads{{{JOB}}}[$__interval]))", "풀 크기 (가장 큰 Pod)",
+                                 interval=APP_STEP),
+                            prom(f"max(tomcat_threads_config_max_threads{{{JOB}}})", "최대 설정", interval=APP_STEP)],
+                        count=True, no_value=EMPTY,
+                        overrides=[series("풀 크기 (가장 큰 Pod)", GRAY, fill=0), ref_line("최대 설정", RED)])
     hikari = timeseries("Pod별 DB 커넥션 대기", "Hikari 커넥션을 기다리는 스레드, Pod 별(Pod 당 풀 = hikaricp_connections_max, 지금 5). 0 보다 크게 "
                         "이어지면 풀 부족 — 발급 INSERT 경로. 타임아웃 = 기다리다 실패한 수(빨강)", 6, [
                             prom(short_pod(f"sum by (pod) (max_over_time(hikaricp_connections_pending{{{JOB}}}[$__interval]))"), "{{p}}",
@@ -206,13 +213,13 @@ def app_pods():
                             prom(f"sum(tomcat_threads_config_max_threads{{{JOB}}})", "처리 가능 최대", interval=APP_STEP)],
                         stack=True, count=True, no_value=EMPTY, toggles=["처리 가능 최대"])
     longest = timeseries("Pod별 가장 오래 처리 중인 요청 · 기준 1초", "지금 처리 중인 요청 중 가장 오래된 것의 경과 시간(_max), Pod 별. 선 색 = "
-                         "1초 미만 파랑 · 1~3초 노랑 · 3~8초 주황 · 8초 이상 빨강(제니퍼 색 구간)", 6, [
+                         "1초 미만 정보 · 1~3초 주의 · 3초 이상 위험(구간이 길수록 진하게 — 8초 점선은 그보다 긴 구간)", 6, [
                              prom(short_pod(f"max by (pod) (max_over_time(http_server_requests_active_seconds_max{{{JOB}}}[$__interval]))"), "{{p}}",
                                   interval=APP_STEP)],
-                         unit="s", thresholds=steps(BLUE, (1, YELLOW), (3, ORANGE), (8, RED)), threshold_lines=True,
+                         unit="s", thresholds=steps(BLUE, (1, YELLOW), (3, RED), (8, RED)), threshold_lines=True,
                          by_value=True, minmax=(0, None), soft_max=REQUEST_FLOOR, no_value=EMPTY)
     restarts_sel, oom_sel = RESTARTS_SEL, OOM_SEL
-    restarts = timeseries("Pod 재시작 · OOMKilled", "api · redis 컨테이너 재시작(1분마다 늘어난 수)과 마지막 종료 이유가 OOMKilled 인 "
+    restarts = timeseries("Pod 재시작 · OOMKilled", "api · Valkey 컨테이너 재시작(1분마다 늘어난 수)과 마지막 종료 이유가 OOMKilled 인 "
                           "컨테이너 수", 12, [
                               prom(f"round(sum(increase({restarts_sel}[$__interval]))) or on() {present()}", "재시작", interval="1m"),
                               prom(f"sum({oom_sel}) or on() {present()}", "OOMKilled", interval="1m")],
@@ -222,14 +229,14 @@ def app_pods():
                                    instant=True),
                               prom(f"sum(max_over_time({oom_sel}[$__range])) or on() {present(over_range=True)}", "OOMKilled",
                                    instant=True)],
-                          thresholds=steps(GREEN, (1, ORANGE)), empty=EMPTY)
-    scrape = timeseries("수집 상태", "앱 up = 발급 앱 수집 대상 수(up 합) — Ready Pod(점선)와 같아야 정상. redis-exporter up · redis_up 은 "
+                          thresholds=steps(GREEN, (1, YELLOW)), empty=EMPTY)
+    scrape = timeseries("수집 상태", "앱 up = 발급 앱 수집 대상 수(up 합) — Ready Pod(점선)와 같아야 정상. Valkey exporter up · Valkey up(지표 redis_up) 은 "
                         "1 이어야 정상 — 끊기면 모든 패널이 비어 장애처럼 보인다(이벤트 12)", 12, [
                             prom(f"sum(up{{{JOB}}})", "앱 up", interval=APP_STEP), prom(API_READY, "Ready Pod", interval=APP_STEP),
-                            prom(REDIS_EXPORTER_UP, "redis-exporter up", interval=APP_STEP), prom(REDIS_UP, "redis_up", interval=APP_STEP)],
+                            prom(REDIS_EXPORTER_UP, "Valkey exporter up", interval=APP_STEP), prom(REDIS_UP, "Valkey up", interval=APP_STEP)],
                         decimals=0, minmax=(0, None), step=True, no_value=EMPTY, overrides=[
                             series("앱 up", GREEN, fill=10), ref_line("Ready Pod"),
-                            series("redis-exporter up", ORANGE, fill=0), series("redis_up", RED, fill=0)])
+                            series("Valkey exporter up", ORANGE, fill=0), series("Valkey up", RED, fill=0)])
     return row("⑤ 앱 Pod", [
         line(7, cpu, throttle, tomcat, hikari), line(8, memory, gc, active, longest),
         line(7, stack(12, (5, restarts), (2, restart_strip)), scrape)])
@@ -267,14 +274,14 @@ def scaling():
 
 
 def redis():
-    cpu = timeseries("Redis CPU · 기준 90%", "Redis 컨테이너 CPU 사용(1코어 = 100%). Redis 는 이벤트마다 1개, 명령을 한 스레드로 처리해 1코어가 "
+    cpu = timeseries("Valkey CPU · 기준 90%", "Valkey 컨테이너 CPU 사용(1코어 = 100%). Valkey 는 이벤트마다 1개, 명령을 한 스레드로 처리해 1코어가 "
                      "상한 — Pod 를 늘려도 여기가 다음 한계. 90% 이상(점선)이 이어지면 포화", 6, [
                          prom(f'sum(rate(container_cpu_usage_seconds_total{{{NS},{REDIS_POD},container="redis"}}[$__rate_interval]))',
-                              "Redis CPU")],
+                              "Valkey CPU")],
                      unit="percentunit", thresholds=steps(GREEN, (0.9, RED)), threshold_lines=True, minmax=(0, None),
-                     no_value=EMPTY, overrides=[series("Redis CPU", RED, fill=20)])
-    exporter = "redis-exporter(10-28 부터 수집)가 없던 이벤트도 빈 상태 글자 — 수집 여부는 오른쪽 아래 redis_up 칸"
-    ops = timeseries("Redis 명령 · 평균 지연", "처리한 명령/s(왼쪽)와 명령당 평균 처리 시간(오른쪽 축, duration ÷ count). exporter 는 "
+                     no_value=EMPTY, overrides=[series("Valkey CPU", RED, fill=20)])
+    exporter = "exporter(redis-exporter, 10-28 부터 수집)가 없던 이벤트도 빈 상태 글자 — 수집 여부는 오른쪽 아래 Valkey up 칸"
+    ops = timeseries("Valkey 명령 · 평균 지연", "처리한 명령/s(왼쪽)와 명령당 평균 처리 시간(오른쪽 축, duration ÷ count). exporter 는 "
                      f"백분위수가 없어 평균만. {exporter}", 6, [
                          prom(f"sum(rate(redis_commands_processed_total{{{EV}}}[$__rate_interval]))", "명령/s"),
                          prom(f"sum(rate(redis_commands_duration_seconds_total{{{EV}}}[$__rate_interval])) / "
@@ -282,27 +289,27 @@ def redis():
                      unit="ops", minmax=(0, None), no_value=EMPTY, overrides=[
                          series("명령/s", BLUE, fill=30), series("평균 지연", ORANGE, fill=0, right=True, unit="s")])
     used = REDIS_MEM
-    mem = timeseries("Redis 메모리 · 기준 80%", f"used_memory ÷ maxmemory(noeviction — 차면 쓰기 오류). 점선 = 80% 주의(Console). {exporter}", 6, [
+    mem = timeseries("Valkey 메모리 · 기준 80%", f"used_memory ÷ maxmemory(noeviction — 차면 쓰기 오류). 점선 = 80% 주의(Console). {exporter}", 6, [
                          prom(text_labels(used, [("mb", f"round(max(redis_memory_max_bytes{{{EV}}}) / 1048576)")],
-                                          [("name", ["mb"], [("(.*)", "Redis 메모리 · maxmemory ${1}MB")])], commas=("mb",)), "{{name}}")],
+                                          [("name", ["mb"], [("(.*)", "Valkey 메모리 · maxmemory ${1}MB")])], commas=("mb",)), "{{name}}")],
                      unit="percentunit", thresholds=steps(GREEN, (0.8, YELLOW)), threshold_lines=True, minmax=(0, None), no_value=EMPTY, overrides=[{"matcher": {"id": "byFrameRefID", "options": "A"}, "properties": [
                          {"id": "color", "value": {"mode": "fixed", "fixedColor": "#73BFB8"}}, {"id": "custom.fillOpacity", "value": 30}]}])
     errors = redis_errors("$__rate_interval")
-    conns = timeseries("Redis 연결 · 오류", "연결된 클라이언트 수와 OOM · 거부 오류/s(오른쪽 축) = 메모리 부족(OOM) 명령 + 거부된 연결. "
+    conns = timeseries("Valkey 연결 · 오류", "연결된 클라이언트 수와 OOM · 거부 오류/s(오른쪽 축) = 메모리 부족(OOM) 명령 + 거부된 연결. "
                        f"err=ERR 는 exporter 자체 명령 오류라 뺐다. {exporter}", 6, [
                            prom(f"max(redis_connected_clients{{{EV}}})", "연결"), prom(errors, "OOM · 거부")],
                        count=True, no_value=EMPTY, overrides=[
                            series("연결", PURPLE), series("OOM · 거부", RED, right=True, fill=0, count=True)])
     redis_restarts = f'kube_pod_container_status_restarts_total{{{NS},{REDIS_POD},container="redis"}}'
-    redis_strip = strip("범위 안 Redis 재시작(1 이상 주황) · redis_up(범위 안 가장 낮은 값, 0 이면 빨강 — Console '위험'과 같은 상황). "
-                        "이벤트는 있는데 redis-exporter 가 없으면 redis_up 칸이 '수집 없음'", 6, [
+    redis_strip = strip("범위 안 Valkey 재시작(1 이상 주황) · Valkey up(지표 redis_up — 범위 안 가장 낮은 값, 0 이면 빨강 — Console '위험'과 같은 상황). "
+                        "이벤트는 있는데 exporter(redis-exporter)가 없으면 Valkey up 칸이 '수집 없음'", 6, [
                             prom(f"round(sum(increase({redis_restarts}[$__range]))) or on() {present(over_range=True)}", "재시작",
                                  instant=True),
-                            prom(f"min(min_over_time(redis_up{{{EV}}}[$__range])) or on() ({ALIVE} * 0 - 1)", "redis_up",
+                            prom(f"min(min_over_time(redis_up{{{EV}}}[$__range])) or on() ({ALIVE} * 0 - 1)", "Valkey up",
                                  instant=True)],
                         thresholds=ANY_YELLOW, empty=EMPTY, mappings=value_map((-1, NOT_COLLECTED, GRAY)),
-                        overrides=[by_name("redis_up", ("thresholds", AT_LEAST_ONE))])
-    return row("⑦ Redis", [
+                        overrides=[by_name("Valkey up", ("thresholds", AT_LEAST_ONE))])
+    return row("⑦ Valkey", [
         line(10, cpu, ops, mem, stack(6, (8, conns), (2, redis_strip)))])
 
 
@@ -343,7 +350,7 @@ def edge_aws():
                                cw("AWS/RDS", "CPUUtilization", rds, "Average", "CPU", period="60"),
                                cw("AWS/RDS", "DatabaseConnections", rds, "Maximum", "연결", period="60")],
                            no_value=EMPTY,
-                           overrides=[series("CPU", BLUE, unit="percent", minmax=(0, None),
+                           overrides=[series("CPU", GREEN, unit="percent", minmax=(0, None),  # 연결(보라)과 정보색이 가까워 — 계열 색 나눔
                                              thresholds=steps(GREEN, (80, YELLOW)), threshold_lines=True),
                                       series("연결", PURPLE, right=True, unit="none", decimals=0, minmax=(0, None))])
     alb_app = timeseries("ALB 요청 · 앱 요청", "ALB 가 넘긴 요청 vs 앱이 받은 요청(/분). ALB = 이 테넌트 발급 대상 그룹 RequestCount(1분 합, 같은 테넌트 이벤트가 "
