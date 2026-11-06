@@ -20,7 +20,7 @@ plans:
     apiNodeSize: xlarge # PoC 2xlarge × 3 → xlarge × 6
   L: # 5만 명 — PoC 확정 스펙 c7i.4xlarge × 2, Pod 28 → 2xlarge × 4
     apiPods: 28
-    apiMaxPods: 32
+    apiMaxPods: 64 # 11-06 10만 시험(접속 트리거 확장 측정)으로 32 → 64, 유지/되돌림은 시험 뒤 결정. 같은 테넌트에 L 둘이 동시에 뜨면 쿼터 CPU 70을 넘음
     redis: 1
     apiNodeSize: 2xlarge
   XL: # 10만 명 — Redis 1개 한계를 넘어 MVP 에서는 숨김(traffic_plan.is_visible). 들어오면 Pod 를 띄우지 않는다
