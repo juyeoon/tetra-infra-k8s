@@ -8,7 +8,7 @@ from dash_event_infra import APP_POOL_REQ, INFRA_VARIABLES, NONE, R, REDIS_CPU, 
 from event_common import (ALIVE, API_PENDING, API_POD, API_READY, APP_POOL_REQ_DANGER, APP_POOL_REQ_STEPS, APP_POOL_REQ_WARN, AT_MAX, CF,
                           CLEANUP, CW_MIN_REQ, EMPTY, ERR_DANGER, ERR_WARN, ERR_WARN_PCT, EV, EXCL, HPA_DESIRED, HPA_MAX, ISSUANCE_ALB, JOB,
                           KEDA_ERRORS, NODE_SLOW, NOT_COLLECTED, NS, OOM_SEL, P95, P95_DANGER, P95_EITHER, P95_WARN, TOMCAT_NOW_PODS, TOMCAT_SAT_PODS, RDS,
-                          RDS_CONN_WARN, RDS_CPU_WARN, RDS_MAX_CONNECTIONS, REDIS_CPU_DANGER, REDIS_DOWN_1M, REDIS_EXPORTER_UP, REDIS_MEM,
+                          RDS_CONN_WARN, RDS_CPU_WARN, RDS_MAX_CONNECTIONS, REDIS_CPU_DANGER, REDIS_DOWN, REDIS_DOWN_15S, REDIS_DOWN_60S, REDIS_EXPORTER_UP, REDIS_MEM,
                           REDIS_MEM_WARN, REDIS_POD, REDIS_UP, RESTARTS_SEL, STARTING_RATE, THROTTLE_DANGER, THROTTLE_RUN, TOMCAT_THREADS,
                           WAITING, admitted_per_sec, api_name, at_max_minutes, busy_max, cf_5xx_count, creating_nodes, error_ratio,
                           in_event, pct_or_dash, present, range_max_label, ticket_fail_ratio, tg_search)
@@ -140,12 +140,17 @@ def collect():
     redis = f"(({REDIS_UP}) or on() (({REDIS_EXPORTER_UP}) * 0)) unless on() {CLEANUP}"
     redis_name = text_labels(redis, [("x", f"last_over_time((({REDIS_EXPORTER_UP}) unless on() {CLEANUP}){RANGE_STEP})")],
                              [("name", ["x"], [("(.*)", "Valkey up · exporter up ${1}")])])
-    redis_color, redis_t = level_color(worst(warn=[f"last_over_time(({redis}){R}) == 0"],  # 지금 0 — 끊긴 지 1분 안
-                                             danger=[f"last_over_time((({REDIS_DOWN_1M}) >= bool 4){R}) == 1"]), "E", "/^Valkey up.*/",
+    # 색 = Valkey up 이 있는 마지막 점에서 끊김 15초 이어짐(주의 — 15초 수집이면 그 점 0, 1초 수집은 끊긴 수집 한두 번을 넘긴다) · 1분 이어짐(위험).
+    # 위험은 지난 1분에 끊긴 15초 점이 있던 마지막 점(끊김이 끝나면 0 으로 돌아온다 — 예전 count 식과 같은 자리)
+    warn_1 = f"({redis}) * 0 + on() (({REDIS_DOWN_15S}) or on() vector(0))"
+    danger_1 = f"({REDIS_DOWN_60S}) or on() (count_over_time(({REDIS_DOWN})[1m:15s]) * 0)"
+    redis_color, redis_t = level_color(worst(warn=[f"last_over_time(({warn_1}){R}) == 1"],
+                                             danger=[f"last_over_time(({danger_1}){R}) == 1"]), "E", "/^Valkey up.*/",
                                        match="byRegexp")
     p = stat_tile("발급 앱 up = 수집되는 api Pod 수(up 합) / 그 시점 Ready Pod — 같아야 정상, Ready 인데 수집 안 되는 Pod 가 1분 넘게 이어지면 "
                   "노랑(F2 수집 칸과 같다). 뜨고 내려갈 때 수집 대상이 먼저 빠지는 1분 안의 어긋남은 건너뛰고 그 앞 점을 보인다 — 숫자와 색이 같은 "
-                  "시점. Valkey up(지표 redis_up) = 1 이어야 정상, 지금 0(redis_up 또는 exporter up — redis-exporter)이면 노랑, 0 인 채 1분 이어지면 빨강(Console "
+                  "시점. Valkey up(지표 redis_up) = 1 이어야 정상, 0(redis_up 또는 exporter up — redis-exporter)인 채 15초 이어지면 노랑(15초 수집이면 지금 0, "
+                  "1초 수집은 끊긴 수집 한두 번은 넘긴다), 1분 이어지면 빨강(Console "
                   "'Redis 연결 끊김'). 이벤트 정리 중(issuance Deployment 삭제 표시 · 0 으로 줄임)은 빼서 종료 잡음은 울리지 않는다(F2 와 같다). "
                   "수집이 끊기면 아래 그래프가 비어 장애처럼 보인다(이벤트 12 는 exporter(redis-exporter)가 없어 '수집 없음'). 범위에 고른 이벤트가 없으면 "
                   "발급 앱 up 0 · Valkey up '–'(회색)", 8, [

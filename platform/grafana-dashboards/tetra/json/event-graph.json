@@ -5478,7 +5478,7 @@
       "type": "stat",
       "id": 45,
       "title": "",
-      "description": "범위 안 Valkey 재시작(1 이상 주황) · Valkey up(지표 redis_up — 범위 안 가장 낮은 값, 0 이면 빨강 — Console '위험'과 같은 상황). 이벤트는 있는데 exporter(redis-exporter)가 없으면 Valkey up 칸이 '수집 없음'",
+      "description": "범위 안 Valkey 재시작(1 이상 주황) · Valkey up = 범위 안 Valkey 끊김(Valkey up(지표 redis_up) · exporter up 0)이 1분 이어졌으면 빨강 '끊김 1분+', 15초 이어졌으면 노랑 '끊김 15초+', 아니면 1(이벤트 인프라 계층 상태 카드 · 장애 대응 수집 칸과 같은 규칙 — 15초 수집 이벤트는 15초 점 4개 · 1개, 1초 수집은 1분 · 15초 이어진 끊김, 이벤트 정리 중(시작 전 발급 0 포함) 제외). 이벤트는 있는데 exporter(redis-exporter)가 없으면 Valkey up 칸이 '수집 없음'",
       "gridPos": {
         "h": 2,
         "w": 6,
@@ -5509,7 +5509,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "min(min_over_time(redis_up{event_id=\"$event\"}[$__range])) or on() (max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())) * 0 - 1)",
+          "expr": "((max_over_time((((((count_over_time(((((min(redis_up{event_id=\"$event\"})) == 0) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) == 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0))[60s:15s]) >= 4) unless on() (max(count_over_time(up{job=~\".*redis.*\",event_id=\"$event\"}[1m])) > 8)) or on() (max_over_time((count_over_time(((((min(redis_up{event_id=\"$event\"})) == 0) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) == 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0))[60s:1s]) >= 60)[15s:1s]) and on() (max(count_over_time(up{job=~\".*redis.*\",event_id=\"$event\"}[1m])) > 8))) * 0 + 1))[$__range:15s]) * 0) or on() (max_over_time((((((count_over_time(((((min(redis_up{event_id=\"$event\"})) == 0) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) == 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0))[15s:15s]) >= 1) unless on() (max(count_over_time(up{job=~\".*redis.*\",event_id=\"$event\"}[1m])) > 8)) or on() (max_over_time((count_over_time(((((min(redis_up{event_id=\"$event\"})) == 0) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) == 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0))[15s:1s]) >= 15)[15s:1s]) and on() (max(count_over_time(up{job=~\".*redis.*\",event_id=\"$event\"}[1m])) > 8))) * 0 + 1))[$__range:15s]) * 0 + 0.5) or on() (min(min_over_time(redis_up{event_id=\"$event\"}[$__range])) * 0 + 1)) or on() (max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end())) * 0 - 1)",
           "legendFormat": "Valkey up",
           "instant": true,
           "range": false,
@@ -5583,6 +5583,42 @@
                     }
                   ]
                 }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "null+nan",
+                      "result": {
+                        "text": "이 구간에 이벤트 데이터 없음",
+                        "color": "#bcccdd",
+                        "index": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "text": "수집 없음",
+                        "color": "#61708A",
+                        "index": 0
+                      },
+                      "0": {
+                        "text": "끊김 1분+",
+                        "color": "#E3607A",
+                        "index": 1
+                      },
+                      "0.5": {
+                        "text": "끊김 15초+",
+                        "color": "#F0A04B",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
               }
             ]
           }

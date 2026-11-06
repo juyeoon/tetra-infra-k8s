@@ -143,14 +143,41 @@ API_PENDING = f'sum(kube_pod_status_phase{{{NS},phase="Pending"}} * on(namespace
 HPA_DESIRED = f"max(kube_horizontalpodautoscaler_status_desired_replicas{{{HPA}}})"
 HPA_MAX = f"max(kube_horizontalpodautoscaler_spec_max_replicas{{{HPA}}})"
 APP_NODES = '(count(kube_node_labels{label_tetra_io_pool="app"}) or vector(0))'  # 클러스터 전체 app 풀
+# 화면이 그리는 이벤트 Pod 수 상한 — envs/dev/plans.yaml apiMaxPods 최대(L — 2026-11-06 10만 시험으로 32 → 64, chore/event-chart-0.1.7).
+# 값마다 매핑 한 줄인 곳(이벤트 인프라 ③ 확장 타임라인)이 이 수까지 매핑한다. 플랜 최대를 올리면 같이 올린다
+POD_MAX = 64
 REDIS_UP = f"min(redis_up{{{EV}}})"
 REDIS_EXPORTER_UP = f'min(up{{job=~".*redis.*",{EV}}})'
 # 이벤트 정리 중 = issuance Deployment 삭제 표시가 있거나 0 으로 줄였다 — 끝날 때 exporter 가 먼저 끊기는 한 점(이벤트 14)을 Redis 끊김에서 뺀다
 CLEANUP = (f'(kube_deployment_deletion_timestamp{{{NS},deployment="issuance-$event"}} '
            f'or kube_deployment_spec_replicas{{{NS},deployment="issuance-$event"}} == 0)')
 REDIS_DOWN = f"((({REDIS_UP}) == 0) or on() (({REDIS_EXPORTER_UP}) == 0)) unless on() {CLEANUP}"  # Redis 끊김 — 끊긴 점만 남는다(값 0)
-REDIS_DOWN_1M = f"count_over_time(({REDIS_DOWN})[1m:15s])"  # 지난 1분의 끊긴 점 수 — 4(15초 점 모두)면 1분 이어진 끊김 → 화면 빨강
-# Console · 경보도 같은 식(테넌트 · 이벤트별 — by (tenant_id, event_id) · label_replace), 경보는 for: 2m
+# 끊김이 이어진 시간(2026-11-06 — 이벤트 차트 0.1.6 부터 Redis exporter 1초 수집). 점 = 그 시각의 마지막 샘플(REDIS_DOWN), 수집 간격은 exporter up 의
+# 분당 샘플 수로 가른다(REDIS_FAST — 1초 = 약 60, 15초 = 4, 앱 Pod TOMCAT_FAST 와 같은 방법). sec 초 이어짐 = 15초 수집은 15초 점 sec/15 개,
+# 1초 수집은 그 점까지 15초 안 어느 1초에서든 1초 점 sec 개가 모두 끊김(화면 점은 15초 간격 — 20초 · 70초 끊김이 점 사이에서 끝나도 놓치지
+# 않게, 앱 Pod BUSY_PT 와 같은 15초 창). 15초 수집 이벤트(~29)는 예전 식(15초 점 4개 = 1분, 마지막 점 = 지금) 그대로, 1초 수집은 끊긴 수집
+# 한두 번으로는 걸리지 않는다(이벤트 30 의 시작 redis_up 0 2초 · 끝 exporter up 0 8초는 이벤트 정리 중(CLEANUP — 시작 전 spec 0 포함)이라 원래 빠진다)
+REDIS_FAST = f'(max(count_over_time(up{{job=~".*redis.*",{EV}}}[1m])) > 8)'
+
+
+def redis_down_for(sec):
+    """Valkey 끊김이 sec 초(15 의 배수) 이어졌으면 1, 아니면 비어 있다(라벨 없음)"""
+    slow = f"(count_over_time(({REDIS_DOWN})[{sec}s:15s]) >= {sec // 15}) unless on() {REDIS_FAST}"
+    fast = f"max_over_time((count_over_time(({REDIS_DOWN})[{sec}s:1s]) >= {sec})[15s:1s]) and on() {REDIS_FAST}"
+    return f"((({slow}) or on() ({fast})) * 0 + 1)"
+
+
+REDIS_DOWN_60S = redis_down_for(60)  # 위험 — 끊김 1분(15초 점 4개 · 1초 점 60개)
+REDIS_DOWN_15S = redis_down_for(15)  # 주의(F3 수집 칸 · Console '확인 중') — 끊김 15초(15초 점 1개 = 지금 · 1초 점 15개)
+
+
+def redis_down_level(rng):
+    """범위 안 Valkey 끊김 단계(instant, 범위 끝) — 0 = 끊김 1분(위험) · 0.5 = 15초(주의) · 1 = 정상(redis_up 수집 있음), 수집이 없으면 비어 있다.
+    범위의 15초 점마다 REDIS_DOWN_60S · REDIS_DOWN_15S(F2 카드 · 이력 · F3 와 같은 식) — 그래프 상세 ⑦ Valkey up 칸(2026-11-06, 예전 = redis_up 원본 최소)"""
+    return (f"(max_over_time(({REDIS_DOWN_60S})[{rng}:15s]) * 0) or on() (max_over_time(({REDIS_DOWN_15S})[{rng}:15s]) * 0 + 0.5) "
+            f"or on() (min(min_over_time(redis_up{{{EV}}}[{rng}])) * 0 + 1)")
+# Console · 경보도 같은 식(테넌트 · 이벤트별 — by (tenant_id, event_id) · label_replace), 경보는 for: 2m — Console 은 15초 점 개수(redisDownPoints ≥ 4)와
+# 지금 점(redisDown)이라 1초 수집 이벤트에서는 끊긴 수집 한 번에도 '확인 중'이 될 수 있다(저장소 밖 — 결과 파일 메모)
 
 # ---------- 대상 · 기준 · 식 (F1 그래프 상세 · F2 이벤트 인프라가 같이 쓴다) ----------
 CF = {"DistributionId": "E4Z6V7C21VKLY", "Region": "Global"}  # 멀티테넌트 배포 하나(tetra-dev-mt) — 이벤트 차원이 없다

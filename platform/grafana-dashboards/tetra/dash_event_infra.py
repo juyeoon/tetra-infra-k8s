@@ -11,7 +11,7 @@ from event_common import (ALIVE, API_GATE, API_PENDING, API_POD, API_READY, APP_
                           AT_MAX, BUSY_FULL, BUSY_HIT, BUSY_HIT_FAST, BUSY_LONG_FAST, BUSY_PT, BUSY_SLOW_FULL, POOL_HIT_POD, TOMCAT_FAST, CF, CLAIM_P95, CLEANUP, CW_MIN_REQ, EMPTY, ERR_DANGER, ERR_DANGER_PCT, ERR_WARN, ERR_WARN_PCT,
                           EV, EXCL, HPA_DESIRED, HPA_MAX, ISSUANCE_ALB, JOB, KEDA_ERRORS, NS, OOM_SEL, P95_DANGER, P95_EITHER, P95_WARN,
                           POD_THROTTLE, POOL_FULL, POOL_HIT, RDS, RDS_CONN_DANGER, RDS_CONN_WARN, RDS_CPU_WARN, RDS_MAX_CONNECTIONS, REDIS_CPU_DANGER,
-                          REDIS_DOWN_1M, REDIS_MEM, REDIS_MEM_WARN, REDIS_POD, REDIS_UP, REQ, RESTARTS_SEL, SAT_IMPACT, SAT_LONG_THROTTLE, SAT_POINTS,
+                          POD_MAX, REDIS_DOWN_60S, REDIS_MEM, REDIS_MEM_WARN, REDIS_POD, REDIS_UP, REQ, RESTARTS_SEL, SAT_IMPACT, SAT_LONG_THROTTLE, SAT_POINTS,
                           SAT_LONG_TOMCAT, SCRAPE_GAP, SESSIONS, SPAN, STARTING, THROTTLE_DANGER, THROTTLE_RUN, TOMCAT_BUSY, TOMCAT_CUR,
                           TOMCAT_MAX, TOMCAT_THREADS, VARIABLES, api_name, busy_max, cf_5xx_count, claim_heatmap, error_ratio, first_seen,
                           in_event, last_seen, pct_or_dash, pods, present, quantile, redis_errors, req_now, req_peak, rps, short_pod, startup_dist,
@@ -155,10 +155,14 @@ POD_CPU = (f'sum by (pod) (rate(container_cpu_usage_seconds_total{{{NS},{API_POD
            f'(kube_pod_container_resource_requests{{{NS},{API_POD},container="api",resource="cpu"}})')
 BUSY = 0.8  # Pod 테두리 노랑 · 자원 지도 Pod 주의 — CPU ÷ requests 80% 이상(시안 범례)
 # ① 높이(수정 9, 2026-11-06 사용자 결정) — 트래픽 라이브 Pod 를 '+N' 없이 다 그린다. 설계 최대 Pod 수 = envs/dev/plans.yaml apiMaxPods 최대
-# (S 12 · M 24 · L 32, XL 0 — 차트 기본 plans 없음) 32 가 한 열에 줄 간격 14px 이상으로 들어가는 가장 낮은 높이(h16 — 1920 에서 Pod 자리 약 476px,
-# 32개면 14.9px — 수정 10 추가로 목록 위 단위 줄 자리를 빼 14.1px). 한 화면 = 1920×950 · 100% 에서 ① + 계층 상태 카드까지(카드 끝 약 865px), ② 부터는 스크롤 아래
+# (그때 S 12 · M 24 · L 32, XL 0 — 차트 기본 plans 없음) 32 가 한 열에 줄 간격 14px 이상으로 들어가는 가장 낮은 높이(h16 — 1920 에서 Pod 자리 약 476px,
+# 32개면 14.9px — 수정 10 추가로 목록 위 단위 줄 자리를 빼 14.1px). 한 화면 = 1920×950 · 100% 에서 ① + 계층 상태 카드까지(카드 끝 856px), ② 부터는 스크롤 아래.
+# 2026-11-06 — 13개부터 묶음 상자 2열이라 L 64(event_common.POD_MAX) = 32행도 h16 그대로(줄 간격 13.6px · 칸 11.7px, 합성 확인)
 WATCH_H = 16
-POD_ROW = [14, 24]  # 트래픽 라이브 Pod 줄 간격(화면 px) 하한 · 상한 — 간격 = 남는 높이 ÷ Pod 수, 하한으로도 한 열에 안 들어가면 두 열
+POD_ROW = [14, 24]  # 트래픽 라이브 Pod 줄 간격(화면 px) 하한 · 상한 — 간격 = 남는 높이 ÷ Pod 수(묶음 상자면 행 수)
+# 트래픽 라이브 Pod 목록(2026-11-06 사용자 — 수정 17 시안) — 이 수 이하면 한 열 · Pod 마다 선, 넘으면 묶음 상자 안 두 열 · 행마다 선(선 수 절반).
+# 12 = plans S 의 apiMaxPods(envs/dev/plans.yaml) — S 이벤트는 지금 모양 그대로, M · L 은 묶음 상자
+POD_COL_MAX = 12
 
 
 def live_flow():
@@ -187,12 +191,14 @@ def live_flow():
     from_ref, to_ref = sql_refs(*targets)[-2:]
     code = {"keys": keys, "empty": EMPTY, "p95_warn": P95_WARN, "p95_danger": P95_DANGER,
             "err_warn": ERR_WARN, "err_danger": ERR_DANGER, "busy": BUSY, "rds_max": RDS_MAX_CONNECTIONS, "pod_row": POD_ROW,
+            "pod_col_max": POD_COL_MAX,
             "recent": LIVE_RECENT, "recent_ms": 10000, "cw_done": ["cf_req", "gate"], "cw_period": CW_PERIOD,
             "range": {"from": TIME_FROM, "to": "now", "from_ref": from_ref, "to_ref": to_ref}}
     return html_graphics("트래픽 라이브 · 이벤트 $event", "요청이 흐르는 길: 접속 중(활성 세션) → 입구 도착(CloudFront) · 입장 검사(api-gate) — 공용 "
                          "구간이라 이벤트별 지표가 없어 모든 테넌트 합, CloudWatch 1분 합 ÷ 60, 범위 끝까지 끝난 분만 → 이 이벤트 서버(ALB 대상 그룹 → "
-                         "이 이벤트 Pod 합 요청량 · 5xx 비율, 앱 지표) → Pod(Ready 수만큼 모두 — 줄 간격 = 남는 높이 ÷ Pod 수, 14 ~ 24px, 14px 로 한 열에 안 들어가면 "
-                         "두 열(선은 열마다 묶는다), 상자 = 요청량 값만(단위 'Pod · req/s' 는 목록 위 한 번), 막대 = Pod별 요청량, 테두리 정상 · 바쁨(CPU ≥ 80%) · "
+                         f"이 이벤트 Pod 합 요청량 · 5xx 비율, 앱 지표) → Pod(Ready 수만큼 모두 — {POD_COL_MAX}개 이하면 한 열 · Pod 마다 선, 넘으면 묶음 상자 안 "
+                         "두 열 · 행마다 선(점 = 그 행 두 Pod 합, 목록 위 'Pod N개 · req/s', 평균 · 범위는 묶음 상자에 마우스). 줄 간격 = 남는 높이 ÷ Pod(행) 수, "
+                         "14 ~ 24px, 상자 = 요청량 값만(단위 'Pod · req/s' 는 목록 위 한 번), 막대 = Pod별 요청량, 테두리 정상 · 바쁨(CPU ≥ 80%) · "
                          "점선 기동 중, 마우스 · 포커스 = Pod 이름 · 요청량 · 상태 · 노드 툴팁(노드는 옆 자원 지도가 알려 준다 — 지도의 같은 Pod 육각형도 밝게)) → 대기열 · 재고 저장소(Valkey — 명령/s · CPU) · 발급 기록 DB(RDS 공용 — 연결 · CPU · 이 이벤트 Hikari 연결 수, 보라 점 = "
                          "Pod별 DB 커넥션 대여/s). 상자 = 제목 · 짧은 설명 두 줄 · 값, 마우스를 올리면 긴 설명. "
                          "요청량 = Pod 마다 마지막 수집 간격의 평균(1초 수집이면 초당, 15초 수집이면 "
@@ -287,7 +293,7 @@ def lasting_point(x, window, points):
     return f"((min_over_time(({x}){w}) > 0) and on() (count_over_time(({x}){w}) >= {points}))"
 
 
-REDIS_DOWN_LASTED = f"max_over_time((({REDIS_DOWN_1M}) >= 4){REC}) > 0"  # 최근 5분 안에 Redis 끊김이 1분 이어진 적이 있다(이벤트 정리 중 제외)
+REDIS_DOWN_LASTED = f"max_over_time(({REDIS_DOWN_60S}){REC}) > 0"  # 최근 5분 안에 Redis 끊김이 1분 이어진 적이 있다(이벤트 정리 중 제외, 수집 간격별 — event_common)
 
 
 ERR_NOW = nan_free(error_ratio())  # 앱 5xx ÷ 요청(1분 창), 요청이 없으면 비어 있다
@@ -359,10 +365,10 @@ APP_REASONS = [
 APP_STARTING = (50, "기동 중", f"count({STARTING}) > 0")
 APP_SAT_POINTS = [(c, n, cond) for c, n, cond, *_ in APP_REASONS if c in (206, 207, 208, 306, 307, 308)]  # 포화만(④ 표 포화 열)
 COLLECT_POINTS = [(201, "Ready 인데 수집 안 됨 1분", lasting_point(UNSCRAPED, "1m", 4)),
-                  (301, "Valkey 끊김 1분", f"({REDIS_DOWN_1M}) >= 4")]
+                  (301, "Valkey 끊김 1분", REDIS_DOWN_60S)]
 REDIS_POINTS = [(201, "메모리 ≥ 80%", f"({REDIS_MEM}) >= {REDIS_MEM_WARN}"),
                 (202, "재시작", f"round(sum(increase({REDIS_RESTARTS}[1m]))) >= 1"),
-                (301, "Valkey 끊김 1분", f"({REDIS_DOWN_1M}) >= 4"), (302, "OOM · 거부된 연결", f"({redis_errors('1m')}) > 0"),
+                (301, "Valkey 끊김 1분", REDIS_DOWN_60S), (302, "OOM · 거부된 연결", f"({redis_errors('1m')}) > 0"),
                 (303, f"CPU ≥ {REDIS_CPU_DANGER:.0%}", f"({REDIS_CPU}) >= {REDIS_CPU_DANGER}")]
 SCALE_POINTS = [(100, "확장 중", f"({HPA_DESIRED}) > ({API_READY})"), (201, "Pending 5분", lasting_point(API_PENDING, "5m", 20)),
                 (202, "Pod 최대", f"({AT_MAX}) == 1"), (301, "KEDA 스케일러 오류", f"sum(increase({KEDA_ERRORS}[1m])) >= 1")]
@@ -737,8 +743,8 @@ def resource_map():
                          f"{NODE_WARN:.0%} · 위험 ≥ {NODE_DANGER:.0%}, 그 밖은 정상. 기동 중 · 새(정보색) = 지금 기동 중인 Pod(생성 3분 안 처음 Ready 전) · 생긴 지 "
                          f"{NODE_YOUNG // 60}분 안 노드 — 기동(처음 Ready + 1분) · 새 노드 구간의 CPU 는 판정에서 뺀다. 최근 5분 안에 사라진 Pod · 노드는 "
                          "흐리게. 육각형 글자 = 풀 · 짧은 이름(Pod 이름 끝 조각, 노드 IP 끝 두 자리 — 안 들어가면 풀만), 마우스를 올리면 이름 · 풀 · CPU · "
-                         "Ready / 기동 중 · 도는 노드(Pod) · 생긴 시각 · 이 이벤트 Pod · 그 밖의 Pod 수(노드). 개수가 늘면 육각형이 작아진다(L 플랜 Pod 32 + 노드까지 "
-                         "한 패널). 패널 플러그인 HTML graphics — JS 는 이 저장소 tetra/htmlgraphics/", 8, targets,
+                         "Ready / 기동 중 · 도는 노드(Pod) · 생긴 시각 · 이 이벤트 Pod · 그 밖의 Pod 수(노드). 개수가 늘면 육각형이 작아진다(L 플랜 Pod 64 + 노드 14대까지 "
+                         "한 패널 — 육각형 약 33px 이면 글자는 빠지고 툴팁). 패널 플러그인 HTML graphics — JS 는 이 저장소 tetra/htmlgraphics/", 8, targets,
                          {"html": "htmlgraphics/resource_map.html", "css": "htmlgraphics/resource_map.css",
                           "onInit": "htmlgraphics/resource_map.init.js", "onRender": "htmlgraphics/resource_map.render.js"}, code)
 
@@ -895,7 +901,12 @@ def saturation():
 # ---------- ③ 확장 ----------
 DIM = "#2B3A55"  # 0 · 없음 칸
 TOP = 60  # 상태 띠 매핑의 최대 수 — app 노드(클러스터 전체). 넘으면 숫자 그대로 회색
-TOP_POD = 40  # Pod 줄(KEDA 목표 · Ready · 기동 중 · Pending)의 최대 수 — L 플랜 KEDA 최대 32 위(줄마다 값 하나씩 매핑이라 크게 두면 패널이 커진다)
+TOP_POD = POD_MAX  # Pod 줄(KEDA 목표 · Ready · 기동 중 · Pending) 매핑의 최대 수 = 플랜 최대 Pod(event_common — 값마다 매핑 한 줄이라 크게 두면 패널이 커진다)
+
+
+def over_top(text, color):
+    """TOP_POD 를 넘는 값(KEDA 최대를 플랜보다 올린 경우) — 인코딩 값(수 × 10 + 표시, 예 650)이 그대로 보이지 않게 'N+' 한 가지 글자(범위 매핑 하나)"""
+    return {"type": "range", "options": {"from": (TOP_POD + 1) * 10, "to": 10 ** 9, "result": {"text": text, "color": color, "index": 0}}}
 
 
 def scaling():
@@ -910,7 +921,8 @@ def scaling():
 
     # 띠 값 = 수 × 10 + 표시(1). 매핑은 값마다 한 줄 — Grafana 정규식 매핑은 글자 값에만 맞아 숫자 띠에는 쓸 수 없다(2026-11-04 확인)
     def codes(normal):  # KEDA 최대에 닿으면(끝자리 1) 노랑 — Pod 최대 = 주의(위 확장 칸과 같다)
-        return value_map(*[(v * 10 + m, str(v), YELLOW if m else DIM if v == 0 else normal) for v in range(TOP_POD + 1) for m in (0, 1)])
+        return value_map(*[(v * 10 + m, str(v), YELLOW if m else DIM if v == 0 else normal) for v in range(TOP_POD + 1) for m in (0, 1)]) + [
+            over_top(f"{TOP_POD}+", normal)]
 
     at_max = f" >= bool {HPA_MAX}"
     # Pending 줄 = 기동 중이 아닌(생성 3분 넘은) 대기 Pod × 10 + Pending 이 5분 내내 이어짐(1 — Console 주의, 노랑)
@@ -929,10 +941,12 @@ def scaling():
                   [], show_value="auto", no_value=EMPTY, overrides=[
                       by_name("KEDA 목표", ("mappings", codes("dark-blue"))), by_name("Ready Pod", ("mappings", codes(BLUE))),
                       by_name("기동 중 Pod", ("mappings", value_map(*[(v, f"{v} 기동" if v else "", BLUE if v else TRANSPARENT)
-                                                                   for v in range(TOP_POD + 1)]))),
+                                                                   for v in range(TOP_POD + 1)]) + [  # 넘으면 숫자 그대로(인코딩 아님), 색만
+                          {"type": "range", "options": {"from": TOP_POD + 1, "to": 10 ** 9, "result": {"color": BLUE, "index": 0}}}])),
                       by_name("Pending Pod", ("mappings", value_map(*[(v * 10 + m, (f"{v} 대기" + (" 5분+" if m else "")) if v else "",
                                                                       (YELLOW if m else GRAY) if v else TRANSPARENT)
-                                                                     for v in range(TOP_POD + 1) for m in (0, 1)]))),
+                                                                     for v in range(TOP_POD + 1) for m in (0, 1)]) + [
+                          over_top(f"{TOP_POD}+ 대기", GRAY)])),
                       by_name("app 노드", ("mappings", value_map(*[(v, str(v), PURPLE if v else DIM) for v in range(TOP + 1)])))])
     over_range = present(over_range=True)
     events = strip("범위 안 재시작 합 · OOMKilled 컨테이너 · Readiness 실패(kubelet probe, 실패한 적 있는 api Pod 수) · "
