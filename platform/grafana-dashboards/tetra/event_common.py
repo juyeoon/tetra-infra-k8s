@@ -2,9 +2,9 @@
 # 쿼리는 Console OPS-05(tetra-mvp-operations-console-api TrafficQueries)와 같게. 이벤트 = 변수 $tenant · $event (API 는 $api)
 # 앱 · Redis 지표는 event_id 라벨(Micrometer 태그 · PodMonitor relabel). cAdvisor · kube-state-metrics 에는 없어서 Pod 이름
 # (issuance-<id>-… · redis-<id>-…) 또는 kube_pod_labels{label_tetra_io_event_id} 로 거른다. 네임스페이스 = tenant-<tenant_id>
-from grafana import (BLUE, GRAY, GREEN, HEAT_ORANGE, ORANGE, RANGE_STEP, RED, TEXT, TILE_EMPTY, YELLOW, bar_buckets, column_link,
-                     custom_var, heatmap, hidden_column, markdown_cell, nan_free, number_cell, pill_cell, prom, query_var, row_highlight,
-                     steps, table, text_labels, text_map)
+from grafana import (BLUE, GRAY, GREEN, HEAT_ORANGE, RANGE_STEP, RED, TEXT, TILE_EMPTY, YELLOW, bar_buckets, column_link,
+                     custom_var, heatmap, hidden_column, markdown_cell, nan_free, number_cell, pill_cell, prom, query_var, rgba,
+                     row_highlight, steps, table, text_labels, text_map)
 
 # ---------- 이벤트 시작 · 끝 — 값 목록은 보존 기간(14일) 안, 시간 범위와 상관없이 ----------
 SPAN = "[28d] offset -14d"  # 시간 범위 끝의 앞뒤 14일 — 지난 이벤트를 보고 있어도 그 뒤 이벤트까지 나온다
@@ -224,12 +224,30 @@ THROTTLE_RUN = f"max(({POD_THROTTLE}) unless on(pod) {STARTING_RATE})"  # 기동
 TOMCAT_MAX = f"tomcat_threads_config_max_threads{{{JOB}}}"
 TOMCAT_CUR = f"tomcat_threads_current_threads{{{JOB}}}"
 TOMCAT_BUSY = f"tomcat_threads_busy_threads{{{JOB}}}"
-# 스레드 풀이 최대에 '닿은 순간'(이번 점에 최대, 15초 전엔 아님)인 Pod 수 — 풀은 몰림이 수집 사이여도 남아 15초 점이 놓치지 않는다.
+# ---------- Tomcat 포화(2026-11-06 수정 12 — 바쁜 스레드 기준, F2 앱 Pod 칸 · 자원 지도 · 이력 · ④ 표 · F3 Tomcat 항목이 모두 이 식) ----------
+# 순간 포화(주의) = 15초 점마다 그 점 창 안에 '바쁜 스레드 ≥ 최대 설정(config_max)'인 수집 점이 하나라도 있음(BUSY_HIT) 또는 풀이 최대 아래였다가
+# 최대에 닿음(POOL_HIT — 풀이 늘었다 줄었다 하는 앱 · 15초 수집 옛 이벤트). 풀을 처음부터 최대로 채워 두는 앱(이벤트 24~ — 현재 스레드 = 200
+# 내내)은 15초 전에도 최대라 POOL_HIT 가 걸리지 않아 바쁜 스레드로만 판단된다(첫 샘플 · 시리즈가 없던 점도 '아래였다'로 치지 않는다).
+# 위험(지속) = 바쁜 스레드 ≥ 최대가 30초 넘게 — 1초 수집 Pod 는 원본 샘플로(30초 창 25개 이상 모두), 15초 수집은 지금처럼 15초 점 3개 연속.
+# 수집 간격은 Pod 마다 분당 샘플 수로 가른다(TOMCAT_FAST — 1초 = 약 60, 15초 = 4). 처음에 풀 크기를 쓴 것은 15초 수집이 몇 초짜리 몰림을 놓쳐서였다
+TOMCAT_FAST = f"(count_over_time({TOMCAT_BUSY}[1m]) > 8)"  # Pod 별 1초 수집
+BUSY_PT = (f"((max_over_time({TOMCAT_BUSY}[15s]) and on(pod) {TOMCAT_FAST}) or ({TOMCAT_BUSY} unless on(pod) {TOMCAT_FAST}))")
+# ↑ Pod 별 한 점의 바쁜 스레드 — 1초 수집이면 그 점까지 15초 안 원본 최대(1~2초 몰림도), 15초 수집이면 마지막 샘플(지금 그대로)
+BUSY_HIT = f"((({BUSY_PT}) >= bool on(pod) {TOMCAT_MAX}) unless on(pod) {STARTING})"  # Pod 별 1 = 그 점 창에 바쁜 스레드 = 최대
+# 풀이 최대에 '닿은 순간'(이번 점에 최대, 15초 전엔 최대 아래)인 Pod — 풀은 몰림이 수집 사이여도 남아 15초 점이 놓치지 않는다.
 # 다만 몰림 2~3초 뒤에도 2분 45초 최대에 머문다(이벤트 20) — 그래서 지속 시간은 풀이 아니라 바쁜 스레드로 잰다
-POOL_HIT = (f"count((({TOMCAT_CUR} >= on(pod) {TOMCAT_MAX}) unless on(pod) ({TOMCAT_CUR} offset 15s >= on(pod) {TOMCAT_MAX} offset 15s)) "
-            f"unless on(pod) {STARTING})")
-POOL_FULL = f"count(({TOMCAT_CUR} >= on(pod) {TOMCAT_MAX}) unless on(pod) {STARTING})"  # 지금 풀이 최대인 Pod 수(F3 지금 값)
-BUSY_FULL = f"max(({TOMCAT_BUSY} >= bool on(pod) {TOMCAT_MAX}) unless on(pod) {STARTING})"  # 1 = 바쁜 스레드가 최대인 Pod 가 있다
+POOL_HIT_POD = (f"((({TOMCAT_CUR} >= on(pod) {TOMCAT_MAX}) and on(pod) ({TOMCAT_CUR} offset 15s < on(pod) {TOMCAT_MAX} offset 15s)) "
+                f"unless on(pod) {STARTING})")
+POOL_HIT = f"count({POOL_HIT_POD})"
+POOL_FULL = f"count(({TOMCAT_CUR} >= on(pod) {TOMCAT_MAX}) unless on(pod) {STARTING})"  # 지금 풀이 최대인 Pod 수(이유 글자 '풀 최대 n/m Pod' 만)
+BUSY_FULL = f"max({BUSY_HIT})"  # 1 = 바쁜 스레드가 최대인 Pod 가 있다(그 점 창)
+TOMCAT_SAT_PODS = f"count((max by (pod) ({BUSY_HIT}) == 1) or on(pod) {POOL_HIT_POD})"  # Tomcat 순간 포화 Pod 수(F3 항목)
+# 범위 끝 그 자리(마지막 15초 점 뒤 ~ 범위 끝)는 1초 수집 Pod 의 바쁜 스레드만 본다 — 15초 수집은 지금처럼 15초 점에서(이벤트 20 · 22 그대로)
+BUSY_HIT_FAST = f"(({BUSY_HIT}) and on(pod) {TOMCAT_FAST})"
+TOMCAT_NOW_PODS = f"count(max by (pod) ({BUSY_HIT_FAST}) == 1)"
+BUSY_SLOW_FULL = f"max(({TOMCAT_BUSY} >= bool on(pod) {TOMCAT_MAX}) unless on(pod) ({STARTING} or {TOMCAT_FAST}))"  # 15초 수집 Pod 만
+BUSY_LONG_FAST = (f"(((min_over_time({TOMCAT_BUSY}[30s]) >= on(pod) {TOMCAT_MAX}) and on(pod) (count_over_time({TOMCAT_BUSY}[30s]) >= 25)) "
+                  f"unless on(pod) {STARTING})")  # 1초 수집 Pod 별 — 30초 창 원본 샘플 25개 이상이 모두 최대(그 점에서 30초 넘게 이어짐)
 SAT_NOW = f"(({THROTTLE_RUN} >= {THROTTLE_DANGER}) or on() ({POOL_HIT} > 0) or on() ({BUSY_FULL} == 1))"  # 순간 포화 점
 
 
@@ -240,7 +258,7 @@ def lasting_points(flag, points=SAT_POINTS):
 
 
 SAT_LONG_THROTTLE = lasting_points(f"{THROTTLE_RUN} >= bool {THROTTLE_DANGER}")
-SAT_LONG_TOMCAT = lasting_points(BUSY_FULL)
+SAT_LONG_TOMCAT = f"(({lasting_points(BUSY_SLOW_FULL)}) or on() (count({BUSY_LONG_FAST}) > 0))"  # 15초 수집 = 점 3개 연속 · 1초 수집 = 원본 30초(수정 12)
 P95_EITHER = (f'max(label_replace({CLAIM_P95}, "q", "claim", "", "") or label_replace({TICKET_P95}, "q", "ticket", "", ""))')
 # 발급 · 번호표 p95 중 높은 쪽(A2) — 둘 다 라벨이 없어 'A or B' 면 B 가 지워진다, 라벨을 달리해 둘 다 남긴다
 IMPACT = f"(({P95_EITHER} >= {P95_WARN}) or on() (({error_ratio()}) >= {ERR_WARN}))"  # 포화와 같이 있으면 위험 — 주의 기준
@@ -369,7 +387,7 @@ CW_MIN_REQ = 120
 
 def busy_max(value, req, expr="cv.__value__", where=""):
     """SQL — 요청이 CW_MIN_REQ 이상인 분의 expr 최대. value · req = CloudWatch 1분 재료 표 자리('{0}' · '{cf5}' — 같은 시각끼리 잇는다,
-    식 안 별칭 cv · cr — SQL 칸의 WITH v 와 겹치지 않게), where = 덧붙일 조건(F3 최근 6분). 그런 분이 없으면 NULL — 값 '–', 판정은 넘지 않음(COALESCE 0)"""
+    식 안 별칭 cv · cr — SQL 칸의 WITH cols 와 겹치지 않게), where = 덧붙일 조건(F3 최근 6분). 그런 분이 없으면 NULL — 값 '–', 판정은 넘지 않음(COALESCE 0)"""
     return (f"(SELECT MAX({expr}) FROM {value} cv JOIN {req} cr ON cr.time = cv.time WHERE cr.__value__ >= {CW_MIN_REQ}"
             f"{' AND ' + where if where else ''})")
 
@@ -391,7 +409,7 @@ EVENTS = f"group by (tenant_id, event_id) (last_over_time(process_start_time_sec
 LIVE = "2m"  # 마지막 데이터가 이 안이면 진행 중
 WEEKDAYS = [(str(i), d) for i, d in enumerate("일월화수목금토")]  # day_of_week 0 = 일요일
 BOLD = "<b style='font-weight: 700'>{}</b>"  # Markdown 칸 굵게 — Grafana 는 **…** (strong)을 중간 굵기(500)로 그려 거의 안 보인다
-PICKED = "rgba(87, 148, 242, 0.18)"  # 지금 고른 이벤트($event) 줄 배경 — 파랑 18%
+PICKED = rgba(BLUE, 0.18)  # 지금 고른 이벤트($event) 줄 배경 — 정보색 18%
 READY_MAX = ('max by (event_id) (label_replace(max_over_time(kube_deployment_status_replicas_ready{deployment=~"issuance-[0-9]+"}'
              + SPAN + '), "event_id", "$1", "deployment", "issuance-([0-9]+)"))')  # 이벤트별 최대 Ready api Pod(Deployment)
 KEDA_MAX = ('max by (event_id) (label_replace(max_over_time(kube_horizontalpodautoscaler_spec_max_replicas'
@@ -453,4 +471,4 @@ def event_list(uid, w):
                  overrides=[hidden_column(n) for n in ("tenant_id", "event_id", "from_ms", "to_ms")] + [
                      row_highlight("Value #B", PICKED), markdown_cell("이벤트"), column_link("이벤트", "이 이벤트 구간으로", url),
                      pill_cell("상태", {"진행 중": BLUE, "끝남": GRAY}), number_cell("최대 요청량 (1분 평균)", unit="reqps"),
-                     number_cell("Ready Pod", thresholds=steps(TEXT, (0.9999, ORANGE)), empty=None)])
+                     number_cell("Ready Pod", thresholds=steps(TEXT, (0.9999, YELLOW)), empty=None)])

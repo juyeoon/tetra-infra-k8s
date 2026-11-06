@@ -20,6 +20,7 @@ const rm = {
   el: el, svg: svg, W: W, H: H, root: root, tip: tip, items: [],
   hexes: svg.querySelector('.rm-hexes'), edges: svg.querySelector('.rm-edges'),
   time: htmlNode.querySelector('.rm-time'), quiet: htmlNode.querySelector('.rm-quiet'),
+  count: htmlNode.querySelector('.rm-count'), head: htmlNode.querySelector('.rm-head'), chip: htmlNode.querySelector('.rm-chip'),
   legend: htmlNode.querySelector('.rm-legend'), empty: htmlNode.querySelector('.rm-empty span'),
 };
 htmlNode.rm = rm;
@@ -48,10 +49,16 @@ function place(cx, cy) {
   tip.style.left = Math.max(4, x) + 'px';
   tip.style.top = Math.max(4, y) + 'px';
 }
+// 연결된 육각형 밝게 — Pod 에 올리면 그 Pod 가 도는 노드, 노드에 올리면 그 노드의 이 이벤트 Pod(item.links, onRender 가 채운다)
+function highlight(it) {
+  for (const g of htmlNode.rm.hexes.querySelectorAll('.rm-link')) g.classList.remove('rm-link');
+  for (const l of (it && it.links) || []) if (l.g) l.g.classList.add('rm-link');
+}
 function hideTip() {
   tip.style.display = 'none';
   tip.dataset.i = '';
   htmlNode.rm.hover = null;
+  highlight(null);
 }
 function showTip(ev) {
   const g = ev.target && ev.target.closest ? ev.target.closest('.rm-hex') : null;
@@ -62,6 +69,7 @@ function showTip(ev) {
   }
   if (tip.dataset.i !== String(it.i)) fillTip(it);
   htmlNode.rm.hover = { i: it.i, x: ev.clientX, y: ev.clientY };
+  highlight(it);
   place(ev.clientX, ev.clientY);
 }
 rm.refreshTip = () => {
@@ -72,6 +80,7 @@ rm.refreshTip = () => {
     return;
   }
   fillTip(it);
+  highlight(it);
   place(h.x, h.y);
 };
 if (htmlNode.rmTip) {
@@ -82,3 +91,34 @@ if (htmlNode.rmTip) {
 svg.addEventListener('mousemove', showTip);
 svg.addEventListener('mouseleave', hideTip);
 htmlNode.rmTip = [showTip, hideTip];
+
+// 트래픽 라이브와 문서 이벤트(수정 10 추가 — 같은 화면 안에서만, 밖으로 보내지 않는다):
+// 'tetra-infra:pods' = Pod 짧은 이름 → 노드 글자(이 패널 쿼리 placement 에서, onRender 끝에 보낸다) · 'tetra-infra:ask' = 다시 보내 달라 ·
+// 'tetra-infra:hover' = 트래픽 라이브에서 마우스를 올린 Pod(p, 없으면 null) — 같은 Pod 육각형 테두리를 밝게(rm-ext)
+rm.ext = (htmlNode.rmBus && htmlNode.rmBus.ext) || null;
+rm.applyExt = () => {
+  const r = htmlNode.rm;
+  for (const g of r.hexes.querySelectorAll('.rm-ext')) g.classList.remove('rm-ext');
+  const it = r.ext ? (r.items || []).find((x) => x.group === 'pod' && x.short === r.ext) : null;
+  if (it && it.g) it.g.classList.add('rm-ext');
+};
+rm.sendPods = () => {
+  const r = htmlNode.rm;
+  if (r && r.podNodes) document.dispatchEvent(new CustomEvent('tetra-infra:pods', { detail: { nodes: r.podNodes } }));
+};
+const onAsk = () => htmlNode.rm.sendPods();
+const onHover = (ev) => {
+  htmlNode.rm.ext = (ev.detail && ev.detail.p) || null;
+  htmlNode.rm.applyExt();
+};
+if (htmlNode.rmBus) { // onInitOnResize — 앞 처리기를 뗀다
+  document.removeEventListener('tetra-infra:ask', htmlNode.rmBus.onAsk);
+  document.removeEventListener('tetra-infra:hover', htmlNode.rmBus.onHover);
+}
+document.addEventListener('tetra-infra:ask', onAsk);
+document.addEventListener('tetra-infra:hover', onHover);
+htmlNode.rmBus = { onAsk: onAsk, onHover: onHover, get ext() { return htmlNode.rm ? htmlNode.rm.ext : null; } };
+htmlNode.onpanelwillunmount = () => {
+  document.removeEventListener('tetra-infra:ask', onAsk);
+  document.removeEventListener('tetra-infra:hover', onHover);
+};

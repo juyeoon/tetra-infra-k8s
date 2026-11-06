@@ -1,0 +1,32 @@
+/* Tetra / 이벤트 인프라 · 자원 한계(2026-11-05 디자인 A · 수정 2 · 수정 8) — 줄마다 [이름 | 가는 막대 | 값 | 시각], 맨 위 '가장 가까운 한계'(전체 폭).
+   막대 6px(둥근 3px, 바탕 #1F2943), 채움 = 그 줄 상태색, 세로 눈금 1px × 12px #4A5878 = 그 줄의 주의 · 위험 기준.
+   수정 11 — 다시 한 열(수정 8 의 두 열 · 열 제목은 뺐다 — ② 는 스크롤 아래라 h11 로 늘려 줄 간격 약 31px). 그리드 4칸(이름 · 막대 · 값 · 시각)이고
+   줄은 subgrid — 이름 칸 = 가장 긴 이름, 남는 폭은 막대. 줄 높이 = 남은 높이 ÷ 10.
+   글자 단계: 줄 이름 · 값 --t-name 13px, 가장 가까운 한계 --t-sub 12px, 머리 · 열 제목 · 시각 --t-small 11px. 패널 안 여백 4px(+ Grafana 8px = 12px) */
+.lm { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; box-sizing: border-box; padding: 0 4px;
+      font-family: Inter, "Noto Sans KR", sans-serif; color: #e6edf6; }
+.lm-head { flex: 0 0 auto; height: 15px; color: #8fa1b9; font-size: var(--t-small, 11px); line-height: 15px; white-space: nowrap; overflow: hidden; }
+.lm-top { flex: 0 0 auto; display: flex; align-items: baseline; gap: 8px; height: 24px; margin: 4px 0 4px 0; padding: 0 10px; border-radius: 6px;
+          background: rgba(var(--k, var(--neutral-rgb)), 0.12); font-size: var(--t-sub, 12px); line-height: 24px; white-space: nowrap; overflow: hidden; }
+.lm-top:empty { visibility: hidden; }
+.lm-top .lm-tl { flex: 0 0 auto; color: #c9d5e4; }
+.lm-top .lm-tv { flex: 0 0 auto; color: rgb(var(--k)); font-weight: 700; }
+.lm-top .lm-tt { flex: 0 0 auto; color: #8fa1b9; font-size: var(--t-small, 11px); }
+.lm-top .lm-tw { min-width: 0; overflow: hidden; color: #9aabc2; text-overflow: ellipsis; }
+.lm-ok { --k: var(--ok-rgb); }
+.lm-warn { --k: var(--warn-rgb); }
+.lm-danger { --k: var(--danger-rgb); }
+.lm-grid { flex: 1 1 auto; display: grid; min-height: 0; column-gap: 12px; grid-template-columns: minmax(0, max-content) minmax(40px, 1fr) 70px 54px; }
+.lm-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 0; }
+.lm-name { overflow: hidden; color: #c9d5e4; font-size: var(--t-name, 13px); line-height: 15px; white-space: nowrap; text-overflow: ellipsis; }
+.lm-track { position: relative; height: 6px; border-radius: 3px; background: #1f2943; }
+.lm-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: rgb(var(--k, var(--neutral-rgb))); }
+.lm-mark { position: absolute; top: -3px; width: 1px; height: 12px; background: #4a5878; }
+.lm-val { overflow: hidden; color: #e6edf6; font-size: var(--t-name, 13px); font-weight: 700; line-height: 15px; text-align: right; white-space: nowrap;
+          text-overflow: ellipsis; }
+.lm-row.lm-warn .lm-val, .lm-row.lm-danger .lm-val { color: rgb(var(--k)); }
+.lm-row.lm-none .lm-val { color: #bcccdd; font-weight: 400; }
+.lm-time { color: #8fa1b9; font-size: var(--t-small, 11px); text-align: right; white-space: nowrap; }
+.lm-empty { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; color: #bcccdd; font-size: 13px; }
+.lm.is-empty .lm-empty { display: flex; }
+.lm.is-empty .lm-grid, .lm.is-empty .lm-top { opacity: 0.15; }

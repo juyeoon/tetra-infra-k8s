@@ -1,33 +1,66 @@
-/* Tetra / 이벤트 인프라 · 주의 · 위험 이력 — 계층별 단계 띠 8줄(트래픽 라이브와 같은 남색 바탕) + 기록 목록(최근이 위)
-   넓고 낮은 패널(hi-wide — ② 16칸 × 높이 7)이면 띠 왼쪽 · 목록 오른쪽, 아니면 띠 위 · 목록 아래. 글자 11px · 띠 줄 14~22px(onInit 이 높이에 맞춘다)
-   색 = 계층 상태 칸과 같다(초록 정상 · 파랑 기동 중 · 진행 중 · 노랑 주의 · 빨강 위험) */
-.hi { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; font-family: Inter, "Noto Sans KR", sans-serif;
-      font-size: 11px; color: #e6ecf5; }
-.hi.hi-wide { flex-direction: row; align-items: flex-start; }
-.hi-svg { display: block; width: 100%; flex: 0 0 auto; }
-.hi.hi-wide .hi-svg { width: auto; }
-.hi.hi-wide .hi-list { align-self: stretch; min-width: 0; margin-left: 10px; padding: 0 0 0 8px; border-left: 1px solid #1f2f52; }
-.hi-svg text { fill: #bcccdd; font-size: 11px; }
-.hi-svg .hi-tick { fill: #8e9bb3; font-size: 10px; }
-.hi-grid line { stroke: #2b3a55; stroke-width: 1; }
-.hi-track { fill: #182036; }
-.hi-lv0 { fill: #73bf69; opacity: 0.55; }
-.hi-lv05, .hi-lv1 { fill: #5794f2; }
-.hi-lv2 { fill: #fade2a; }
-.hi-lv3 { fill: #f2495c; }
-.hi-lag { fill: #404d6b; opacity: 0.6; }
-.hi-nocw { fill: #2b3a55; opacity: 0.9; }
-.hi-before { fill: #12192e; opacity: 0.55; }
-.hi-start { stroke: #bcccdd; stroke-width: 1; stroke-dasharray: 3 3; }
-.hi-list { flex: 1 1 auto; overflow: hidden; padding: 2px 0 0 0; }
-.hi-row { display: grid; grid-template-columns: 62px 92px 34px 1fr 58px; gap: 6px; align-items: center; height: 19px; padding: 0 4px;
-          border-bottom: 1px solid #1f2f52; white-space: nowrap; }
-.hi-row span { overflow: hidden; text-overflow: ellipsis; }
-.hi-head { color: #8e9bb3; font-size: 10px; }
-.hi-g2 { color: #fade2a; }
-.hi-g3 { color: #f2495c; }
-.hi-more, .hi-none { color: #8e9bb3; padding: 3px 4px; }
+/* Tetra / 이벤트 인프라 · 주의 · 위험 이력(2026-11-05 디자인) — 왼쪽(약 60%) 요청량 곡선 + 상태 구간 띠(세로 전체 · 위 계층 · 길이 글자),
+   오른쪽(약 40%) 세로 상태 이력(최근이 위, 넘치면 목록 안에서 스크롤). 좁은 패널이면 곡선 위 · 목록 아래. 상태색은 팔레트(맨 앞 변수).
+   수정 8 — 머리(그래프 창 · 목록 범위 · 범례)는 패널 전체 폭 한 줄(폭 13칸에서 그래프 폭만으로는 넘쳐서), 그래프 창 밖 띠 표시 .hi-out(11px 상태색).
+   글자 단계(수정 2): 계층 --t-name 13px · 이유 · 시각 --t-sub 12px · 안내 · 눈금 · 칩 · 길이 --t-small 11px. 패널 안 여백 4px(+ Grafana 8px = 12px) */
+.hi { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; box-sizing: border-box; padding: 0 4px;
+      font-family: Inter, "Noto Sans KR", sans-serif; font-size: var(--t-small, 11px); color: #e6edf6; }
+.hi-cols { display: flex; flex: 1 1 auto; min-height: 0; }
+.hi.hi-narrow .hi-cols { flex-direction: column; }
+.hi-left { flex: 0 0 auto; min-width: 0; }
+.hi-right { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; min-height: 0; margin-left: 14px; }
+.hi.hi-narrow .hi-right { margin: 6px 0 0 0; }
+.hi-head { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 16px; height: 18px; white-space: nowrap; overflow: hidden; }
+.hi-range { color: #8fa1b9; font-size: var(--t-small, 11px); }
+.hi-legend { color: #8fa1b9; font-size: var(--t-small, 11px); }
+.hi-legend span { margin-left: 10px; }
+.hi-sw { display: inline-block; width: 10px; height: 10px; margin-right: 4px; border-radius: 2px; vertical-align: -1px; }
+.hi-sw-line { width: 14px; height: 0; border-top: 2px solid var(--info); border-radius: 0; vertical-align: 3px; }
+.hi-sw-warn { background: rgba(var(--warn-rgb), 0.45); }
+.hi-sw-danger { background: rgba(var(--danger-rgb), 0.45); }
+.hi-sw-info { background: rgba(var(--info-rgb), 0.35); }
+.hi-svg { display: block; }
+.hi-grid line { stroke: #1f2943; stroke-width: 1; }
+.hi-grid .hi-base { stroke: #33405f; }
+.hi-tick { fill: #8fa1b9; font-size: var(--t-small, 11px); }
+.hi-b-info { fill: rgba(var(--info-rgb), 0.14); }
+.hi-b-warn { fill: rgba(var(--warn-rgb), 0.2); }
+.hi-b-danger { fill: rgba(var(--danger-rgb), 0.22); }
+.hi-area { fill: rgba(var(--info-rgb), 0.16); stroke: none; }
+.hi-line { fill: none; stroke: var(--info); stroke-width: 1.6; stroke-linejoin: round; }
+.hi-peak { fill: var(--info); }
+.hi-peak-t { fill: #c9d5e4; font-size: var(--t-small, 11px); }
+.hi-lab { font-size: var(--t-small, 11px); }
+.hi-lab-info { fill: var(--info); }
+.hi-lab-warn { fill: var(--warn); }
+.hi-lab-danger { fill: var(--danger); }
+.hi-out { font-size: var(--t-small, 11px); }
+.hi-out .hi-sep { fill: #8fa1b9; }
+.hi-before { fill: var(--panel-bg, #12192e); opacity: 0.55; }
+.hi-start { stroke: #8fa1b9; stroke-width: 1; stroke-dasharray: 3 3; }
+.hi-lag { fill: rgba(var(--neutral-rgb), 0.55); }
+.hi-rhead { flex: 0 0 auto; height: 18px; color: #8fa1b9; font-size: var(--t-small, 11px); line-height: 18px; }
+.hi-list { position: relative; flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #33405f transparent; }
+.hi-item { display: grid; grid-template-columns: 64px 22px minmax(0, 1fr); column-gap: 8px; min-height: 58px; }
+.hi-time { padding-top: 1px; color: #e6edf6; font-size: var(--t-sub, 12px); font-weight: 600; line-height: 18px; text-align: right; white-space: nowrap; }
+.hi-rail { position: relative; }
+.hi-rail::before { content: ""; position: absolute; left: 10px; top: 0; bottom: 0; width: 2px; background: #26314d; }
+.hi-item:first-child .hi-rail::before { top: 9px; }
+.hi-item:last-child .hi-rail::before { bottom: auto; height: 9px; }
+.hi-dot { position: absolute; left: 2px; top: 3px; width: 12px; height: 12px; border: 3px solid var(--panel-bg, #12192e); border-radius: 50%;
+          box-sizing: content-box; transform: translate(-1px, -1px); }
+.hi-d-warn { background: var(--warn); }
+.hi-d-danger { background: var(--danger); }
+.hi-body { min-width: 0; padding-bottom: 8px; }
+.hi-l1 { display: flex; align-items: center; gap: 6px; min-width: 0; line-height: 18px; }
+.hi-layer { overflow: hidden; color: #e6edf6; font-size: var(--t-name, 13px); font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
+.hi-chip { flex: 0 0 auto; padding: 0 7px; border-radius: 8px; font-size: var(--t-small, 11px); font-weight: 700; line-height: 17px; }
+.hi-chip-warn { background: rgba(var(--warn-rgb), 0.18); color: var(--warn); }
+.hi-chip-danger { background: rgba(var(--danger-rgb), 0.18); color: var(--danger); }
+.hi-why { overflow: hidden; color: #c9d5e4; font-size: var(--t-sub, 12px); line-height: 18px; white-space: nowrap; text-overflow: ellipsis; }
+.hi-len { overflow: hidden; color: #8fa1b9; font-size: var(--t-small, 11px); line-height: 16px; white-space: nowrap; text-overflow: ellipsis; }
+.hi-note { padding: 2px 0 4px 0; color: #8fa1b9; font-size: var(--t-small, 11px); line-height: 15px; }
+.hi-none { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #8fa1b9; font-size: 13px; }
 .hi-empty { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; }
 .hi-empty span { padding: 8px 16px; border: 1px solid #404d6b; border-radius: 6px; background: #12192e; color: #bcccdd; font-size: 13px; }
 .hi.is-empty .hi-empty { display: flex; }
-.hi.is-empty .hi-svg, .hi.is-empty .hi-list { opacity: 0.15; }
+.hi.is-empty .hi-cols, .hi.is-empty .hi-head { opacity: 0.15; }

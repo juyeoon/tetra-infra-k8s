@@ -1,40 +1,80 @@
-/* Tetra / 이벤트 인프라 · 자원 지도 — 육각형 한 덩어리(가운데 이 이벤트 Pod, 바깥 풀 노드). 색 = 상태(정상 회색 · 기동 중 · 새 파랑 ·
-   주의 노랑 · 위험 빨강 — 파랑 · 노랑 · 빨강은 이력 띠와 같은 색). 글자 11px(육각형 안 9~11px, onRender 가 크기에 맞춘다) */
-.rm { position: relative; width: 100%; height: 100%; overflow: hidden; font-family: Inter, "Noto Sans KR", sans-serif; font-size: 11px;
+/* Tetra / 이벤트 인프라 · 자원 지도 — 한 덩어리(가운데 이 이벤트 Pod, 둘레 풀 노드). Pod 와 노드는 색 테마로 가른다(수정 5):
+   Pod = 채움 상태색(팔레트) · 테두리 1.5px rgba(230,237,246,0.85) · 글자 #0E1424,
+   노드(공용) = 정상은 채움 #1B2440 · 테두리 2.2px #61708A · 글자 #C9D5E4, 주의 · 위험 · 새 노드는 채움 상태색 0.22 · 테두리 2.2px 상태색 · 글자 #E6EDF6.
+   데이터 없음(수정 6 — 최근 5분 수집이 없어 정상으로 보이던 칸) = 채움 없음 · 테두리 1.5px #61708A · 글자 #8FA1B9(Pod · 노드 같다).
+   머리 = 맨 윗줄 부제(--t-small 11px) 옆에 개수 한 줄(--t-sub 12px, 주의 · 위험이 1 이상이면 그 숫자만 상태색). 범례 = 오른쪽 위 칩(11px)에
+   마우스를 올리거나 포커스하면 떠 있는 상자(툴팁과 같은 모양). 육각형 안 --t-small 11px(안 들어가면 풀만 · 없음 — 이름은 툴팁).
+   마우스를 올리면 연결된 육각형(Pod ↔ 그 Pod 가 도는 노드) 테두리를 밝게(rm-link). 패널 안 여백 4px(+ Grafana 8px = 12px) */
+.rm { position: relative; width: 100%; height: 100%; overflow: hidden; font-family: Inter, "Noto Sans KR", sans-serif; font-size: var(--t-small, 11px);
       color: #e6ecf5; }
 .rm-svg { position: absolute; left: 0; top: 0; display: block; width: 100%; height: 100%; }
-.rm-hex polygon { stroke: none; }
-.rm-s0 polygon { fill: #4b5672; }
-.rm-s1 polygon { fill: #5794f2; }
-.rm-s2 polygon { fill: #fade2a; }
-.rm-s3 polygon { fill: #f2495c; }
-.rm-c0 { background: #4b5672; }
-.rm-c1 { background: #5794f2; }
-.rm-c2 { background: #fade2a; }
-.rm-c3 { background: #f2495c; }
-.rm-hex text { fill: #10172a; font-size: 10px; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
-.rm-s0 text { fill: #e6ecf5; }
+.rm-hex text { font-size: var(--t-small, 11px); font-weight: 600; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.rm-pod polygon { stroke: rgba(230, 237, 246, 0.85); stroke-width: 1.5; }
+.rm-pod text { fill: #0e1424; }
+.rm-pod.rm-s0 polygon { fill: var(--ok); }
+.rm-pod.rm-s1 polygon { fill: var(--info); }
+.rm-pod.rm-s2 polygon { fill: var(--warn); }
+.rm-pod.rm-s3 polygon { fill: var(--danger); }
+.rm-node polygon { stroke-width: 2.2; }
+.rm-node.rm-s0 polygon { fill: #1b2440; stroke: var(--neutral); }
+.rm-node.rm-s0 text { fill: #c9d5e4; }
+.rm-node.rm-s1 polygon { fill: rgba(var(--info-rgb), 0.22); stroke: var(--info); }
+.rm-node.rm-s2 polygon { fill: rgba(var(--warn-rgb), 0.22); stroke: var(--warn); }
+.rm-node.rm-s3 polygon { fill: rgba(var(--danger-rgb), 0.22); stroke: var(--danger); }
+.rm-node.rm-s1 text, .rm-node.rm-s2 text, .rm-node.rm-s3 text { fill: #e6edf6; }
+.rm-hex.rm-nd polygon { fill: transparent; stroke: var(--neutral); stroke-width: 1.5; }
+.rm-hex.rm-nd text { fill: #8fa1b9; }
 .rm-gone { opacity: 0.4; }
-.rm-hex:hover polygon { stroke: #ffffff; stroke-width: 2; }
-.rm-edge { fill: none; stroke: #bcccdd; stroke-width: 1.5; stroke-linecap: round; pointer-events: none; }
-.rm-edge-shared { stroke: #8e9bb3; stroke-dasharray: 4 3; }
-.rm-head { position: absolute; left: 6px; top: 2px; color: #bcccdd; line-height: 16px; pointer-events: none; }
-.rm-legend { position: absolute; left: 6px; bottom: 2px; line-height: 17px; pointer-events: none; }
-.rm-counts { display: grid; grid-template-columns: auto auto; column-gap: 12px; }
-.rm-sw { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
-.rm-n { margin-left: 4px; color: #ffffff; font-weight: 600; }
-.rm-note { color: #8e9bb3; }
-.rm-line { display: inline-block; width: 16px; margin-right: 5px; vertical-align: 3px; border-top: 1.5px solid #bcccdd; }
-.rm-line-shared { border-top: 1.5px dashed #8e9bb3; }
-.rm-tip { position: absolute; z-index: 2; display: none; padding: 6px 9px; border: 1px solid #404d6b; border-radius: 4px; background: #0b1120;
-          color: #e6ecf5; line-height: 16px; white-space: nowrap; pointer-events: none; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); }
+/* 밝은 테두리 — 마우스 · 연결(rm-link) · 트래픽 라이브에서 마우스를 올린 Pod(rm-ext, 수정 10 추가). 상태 규칙(.rm-node.rm-s0 · .rm-hex.rm-nd —
+   클래스 둘)보다 앞서게 클래스 셋(수정 10 추가 — 예전엔 회색 노드 · 데이터 없음 칸에서 밝게가 안 보였다) */
+.rm-hexes .rm-hex:hover polygon, .rm-hexes .rm-hex.rm-link polygon, .rm-hexes .rm-hex.rm-ext polygon { stroke: #ffffff; stroke-width: 2.5; }
+.rm-head { position: absolute; left: 4px; top: 2px; right: 56px; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px;
+           line-height: 18px; pointer-events: none; }
+.rm-time { color: #bcccdd; font-size: var(--t-small, 11px); white-space: nowrap; }
+.rm-count { color: #c9d5e4; font-size: var(--t-sub, 12px); white-space: nowrap; }
+.rm-count b { color: #ffffff; font-weight: 700; }
+.rm-count .rm-c2 { color: var(--warn); }
+.rm-count .rm-c3 { color: var(--danger); }
+.rm-count .rm-cnd { color: #8fa1b9; }
+.rm-quiet { flex-basis: 100%; color: #bcccdd; font-size: var(--t-small, 11px); }
+.rm-quiet:empty { display: none; }
+.rm-chip { position: absolute; right: 4px; top: 2px; z-index: 3; margin: 0; padding: 0 9px; border: 1px solid #33405f; border-radius: 9px;
+           background: #0b1122; color: #c9d5e4; font: 600 var(--t-small, 11px)/16px Inter, "Noto Sans KR", sans-serif; cursor: default; }
+.rm-chip:hover, .rm-chip:focus-visible { border-color: #8fa1b9; color: #ffffff; outline: none; }
+.rm-legend { position: absolute; right: 4px; top: 24px; z-index: 3; display: none; padding: 10px 12px; border: 1px solid #33405f; border-radius: 8px;
+             background: #0b1122; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55); pointer-events: none; }
+.rm-chip:hover + .rm-legend, .rm-chip:focus + .rm-legend { display: block; }
+.rm-lg { margin-bottom: 10px; }
+.rm-lg-title { margin-bottom: 3px; line-height: 17px; }
+.rm-lg-name { color: #e6edf6; font-size: var(--t-name, 13px); font-weight: 600; }
+.rm-lg-how { display: block; color: #8fa1b9; font-size: var(--t-sub, 12px); }
+.rm-lg-items { display: grid; grid-template-columns: auto auto; column-gap: 14px; row-gap: 2px; color: #c9d5e4; font-size: var(--t-sub, 12px);
+               line-height: 18px; }
+.rm-lg-item { white-space: nowrap; }
+.rm-sw { display: inline-block; width: 11px; height: 11px; margin-right: 5px; box-sizing: border-box; vertical-align: -1px; }
+.rm-sw-pod { border: 1px solid rgba(230, 237, 246, 0.85); border-radius: 2px; }
+.rm-sw-pod.rm-s0 { background: var(--ok); }
+.rm-sw-pod.rm-s1 { background: var(--info); }
+.rm-sw-pod.rm-s2 { background: var(--warn); }
+.rm-sw-pod.rm-s3 { background: var(--danger); }
+.rm-sw-node { border: 2px solid; border-radius: 2px; }
+.rm-sw-node.rm-s0 { background: #1b2440; border-color: var(--neutral); }
+.rm-sw-node.rm-s1 { background: rgba(var(--info-rgb), 0.22); border-color: var(--info); }
+.rm-sw-node.rm-s2 { background: rgba(var(--warn-rgb), 0.22); border-color: var(--warn); }
+.rm-sw-node.rm-s3 { background: rgba(var(--danger-rgb), 0.22); border-color: var(--danger); }
+.rm-sw.rm-nd { background: transparent; border: 1.5px solid var(--neutral); }
+.rm-n { margin-left: 4px; color: #ffffff; font-weight: 700; }
+.rm-note { color: #8e9bb3; font-size: var(--t-small, 11px); line-height: 15px; white-space: nowrap; }
+.rm-tip { position: absolute; z-index: 2; display: none; padding: 7px 10px; border: 1px solid #33405f; border-radius: 8px; background: #0b1122;
+          color: #e6ecf5; font-size: var(--t-sub, 12px); line-height: 17px; white-space: nowrap; pointer-events: none; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55); }
 .rm-tt { font-weight: 600; color: #ffffff; }
 .rm-tsub { color: #8e9bb3; }
-.rm-ts0 { color: #bcccdd; }
-.rm-ts1 { color: #5794f2; }
-.rm-ts2 { color: #fade2a; }
-.rm-ts3 { color: #f2495c; }
+.rm-ts0 { color: var(--ok); }
+.rm-ts1 { color: var(--info); }
+.rm-ts2 { color: var(--warn); }
+.rm-ts3 { color: var(--danger); }
+.rm-tnd { color: #8fa1b9; }
 .rm-empty { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; }
 .rm-empty span { padding: 10px 20px; border: 1px solid #404d6b; border-radius: 6px; background: #12192e; color: #bcccdd; font-size: 16px; }
 .rm.is-empty .rm-empty { display: flex; }
-.rm.is-empty .rm-svg, .rm.is-empty .rm-legend, .rm.is-empty .rm-head { opacity: 0.15; }
+.rm.is-empty .rm-svg, .rm.is-empty .rm-head, .rm.is-empty .rm-chip { opacity: 0.15; }
