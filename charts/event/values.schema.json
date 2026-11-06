@@ -26,6 +26,19 @@
         }
       }
     },
+    "redis": {
+      "type": "object",
+      "properties": {
+        "metrics": {
+          "type": "object",
+          "required": ["interval"],
+          "properties": {
+            "interval": { "type": "string", "minLength": 1, "pattern": "^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$", "description": "Redis exporter PodMonitor 수집 간격 — CRD 의 Duration 형식(1s · 15s)" },
+            "scrapeTimeout": { "type": "string", "pattern": "^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$", "description": "비우면 interval 과 같다. interval 보다 길면 operator 가 거절" }
+          }
+        }
+      }
+    },
     "plans": {
       "type": "object",
       "additionalProperties": {

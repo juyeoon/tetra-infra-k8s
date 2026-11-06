@@ -57,6 +57,11 @@ redis:
     cpu: "1"
     memory: 2Gi
   maxmemory: 1536mb
+  # Redis exporter 수집(PodMonitor) — 1초(2026-11-06). 15초면 몰림 몇 초의 Redis 순간 CPU · 명령 수가 점 하나에 묻힌다 — 5만 · 10만 시험에서 Redis 단일 코어 한계를 보려고.
+  # 모든 플랜 같음. 되돌릴 땐 envs/dev/plans.yaml 에 redis: {metrics: {interval: 15s}} (차트 게시 없이 — charts/README.md)
+  metrics:
+    interval: 1s
+    scrapeTimeout: "" # 비우면 interval 과 같다(api.metrics 와 같은 방식)
   exporter:
     image: 261806339876.dkr.ecr.ap-northeast-2.amazonaws.com/tetra/mirror/redis-exporter:v1.93.0 # PoC 와 같은 버전 (oliver006/redis_exporter 를 ECR 로 복사 — Docker Hub 제한 회피)
     resources:
