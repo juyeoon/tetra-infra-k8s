@@ -220,41 +220,42 @@ const dotLayer = lf.layer('dots');
 while (podLayer.firstChild) podLayer.removeChild(podLayer.firstChild);
 while (dotLayer.firstChild) dotLayer.removeChild(dotLayer.firstChild);
 while (links.children.length > 1) links.removeChild(links.lastChild); // 첫 path = 사용자 → 대상 그룹(뼈대)
-// 세로(수정 9): Pod 줄 간격 = 남는 높이(머리 줄 아래 ~ 범례 위) ÷ Pod 수, 화면 codeData.pod_row(14 ~ 24px) — Pod 묶음 · 앞 상자 · Valkey · RDS 는
-// 그림 세로 가운데. 14px 로 한 열에 다 안 들어가면(설계 최대 Pod 수를 넘음) 두 열(X.pods2) — 열 위 · 아래에 묶음 선 자리(화면 18px씩)를 남긴다.
-// '+N' 은 쓰지 않는다(두 열로도 14px 가 안 되면 줄 간격을 그만큼 줄인다). 상자 높이 = 줄 간격 − 3px(18px 아래는 − 2px, 24px 까지).
+// Pod 목록 모양(2026-11-06) — codeData.pod_col_max(12)개 이하면 한 열 · Pod 마다 선, 넘으면 묶음 상자 안 두 열 · 행마다 선(아래 boxMode).
+// 묶음 상자는 Pod 상자 두 열이라 넓어 가로 자리를 다시 나눈다(앞 세 구간 그대로, 남는 폭을 서버 → 상자 · 상자 → 끝 상자에 150 : 204)
+const boxMode = names.length > cfg.pod_col_max;
+lf.relayout(boxMode ? lf.PBOX.w : lf.PODW);
+// 세로(수정 9): Pod 줄 간격 = 남는 높이(머리 줄 아래 ~ 범례 위) ÷ Pod 수(묶음 상자면 행 수), 화면 codeData.pod_row(14 ~ 24px) — Pod 목록 · 앞 상자 ·
+// Valkey · RDS 는 그림 세로 가운데. 한 열이 14px 로 다 안 들어가는 좁은 패널이면 두 열(X.pods2) — 열 위 · 아래에 묶음 선 자리(화면 18px씩)를 남긴다.
+// '+N' 은 쓰지 않는다(두 열 · 묶음 상자로도 14px 가 안 되면 줄 간격을 그만큼 줄인다). 상자 높이 = 줄 간격 − 3px(18px 아래는 − 2px, 24px 까지).
 // 막대(Pod 요청량)는 글자 뒤 — 작은 상자(16px 아래)는 막대를 바닥에 붙이고 가늘게(글자 아랫부분 g · q · j 가 막대에 잘리지 않게)
 const u = lf.u;
 const rowPx = cfg.pod_row || [14, 24];
 const minRow = lf.px(rowPx[0]);
 const maxRow = lf.px(rowPx[1]);
 const avail = lf.bottom - lf.top - 2 * lf.px(13); // 수정 10 추가 — 목록 위 단위 'Pod · req/s' 자리(위아래 같게 빼 Pod 묶음은 그대로 가운데)
-const two = names.length * minRow > avail;
+const two = !boxMode && names.length * minRow > avail;
 const lane = two ? lf.px(18) : 0;
 const perCol = two ? Math.ceil(names.length / 2) : names.length;
 const rowH = perCol ? Math.min(maxRow, (avail - 2 * lane) / perCol) : maxRow;
 const boxh = Math.min(rowH - lf.px(rowH >= lf.px(18) ? 3 : 2), lf.px(24));
-const small = boxh < lf.px(16);
 const top = lf.yc - (perCol * rowH) / 2;
 const cols = two ? lf.X.pods2 : [lf.X.pods];
-// Valkey · RDS 상자 자리(수정 14 추가) — Pod 목록 위에서 1/3 · 2/3 높이에 상자 가운데(빨간 묶음은 위로, 보라 묶음은 아래로 따로 퍼지게).
+// Valkey · RDS 상자 자리(수정 14 추가) — Pod 목록(묶음 상자면 그 상자) 위에서 1/3 · 2/3 높이에 상자 가운데(빨간 묶음은 위로, 보라 묶음은 아래로 따로 퍼지게).
 // Pod 가 적어 목록이 짧아도 두 상자 사이 빈 간격은 화면 60px 이상, 상자는 머리 줄 아래 ~ 범례 위 안
-{
-  const blockH = perCol * rowH;
-  let ry = top + blockH / 3;
-  let dy = top + (blockH * 2) / 3;
+function placeEnd(blockTop, blockH) {
+  let ry = blockTop + blockH / 3;
+  let dy = blockTop + (blockH * 2) / 3;
   const sep = lf.boxH + lf.px(61); // 60px 이상(반올림 몫 1px)
   if (dy - ry < sep) {
     ry = lf.yc - sep / 2;
     dy = lf.yc + sep / 2;
   }
-  ry = Math.max(lf.top + lf.boxH / 2, ry);
-  dy = Math.min(lf.bottom - lf.boxH / 2, dy);
-  lf.redisY = ry;
-  lf.rdsY = dy;
-  lf.moveBox(lf.nodes.redis, ry);
-  lf.moveBox(lf.nodes.rds, dy);
+  lf.redisY = Math.max(lf.top + lf.boxH / 2, ry);
+  lf.rdsY = Math.min(lf.bottom - lf.boxH / 2, dy);
+  lf.moveBox(lf.nodes.redis, lf.redisY);
+  lf.moveBox(lf.nodes.rds, lf.rdsY);
 }
+if (!boxMode) placeEnd(top, perCol * rowH);
 const maxRps = Math.max(0.0001, ...names.map((p) => rpsBy[p] || 0));
 const podInfo = {}; // Pod 이름 → 툴팁 내용(수정 10 추가)
 const flows = [];
@@ -303,17 +304,13 @@ const gxp = c1[0] + c1[1] + lf.px(16);
 const gxb = c2[0] - lf.px(10);
 const xr2 = c2[0] + c2[1] + lf.px(6);
 const rad = lf.px(6);
-names.forEach((p, i) => {
-  const c = two && i >= perCol ? 1 : 0;
-  const [x0, wid] = cols[c];
-  const xr = x0 + wid;
-  const y = top + (i - c * perCol) * rowH + (rowH - boxh) / 2;
-  const h = boxh;
-  const yp = y + h / 2;
+// Pod 상자 하나 — 값만(이름은 툴팁) · 테두리 = 상태 · 아랫줄 막대 = 요청량(이 순간 Pod 최대 대비). 한 열 · 묶음 상자 칸 같은 모양. 기동 중이면 true
+function podBox(p, x0, y, wid, h, parent) {
+  const small = h < lf.px(16);
   const starting = readyBy[p] < 1; // 범위 모드는 범위 최대 — 한 번도 Ready 가 아니었던 Pod 만
   const busy = ok(cpuBy[p]) && cpuBy[p] >= cfg.busy;
   const g = lf.el('g', { class: 'lf-pod' + (starting ? ' starting' : busy ? ' busy' : ''), tabindex: 0, 'data-p': p,
-    'aria-label': 'Pod ' + p + ' ' + (starting ? '기동 중' : rate(rpsBy[p]) + ' req/s') }, podLayer);
+    'aria-label': 'Pod ' + p + ' ' + (starting ? '기동 중' : rate(rpsBy[p]) + ' req/s') }, parent);
   lf.el('rect', { x: x0, y: f1(y), width: wid, height: f1(h), rx: 4 }, g);
   // 툴팁 내용(수정 10 추가) — 상태 = 테두리와 같은 규칙(기동 중 · 바쁨 · 정상), 지난 범위면 범위 최대
   podInfo[p] = { rate: starting ? '요청 없음' : rate(rpsBy[p]) + ' req/s' + (live ? '' : ' (범위 최대)'), lv: starting ? 1 : busy ? 2 : 0,
@@ -332,8 +329,16 @@ names.forEach((p, i) => {
     lf.el('line', { x1: x0 + lf.px(7), x2: f1(x0 + lf.px(7) + w), y1: by, y2: by, class: 'lf-bar', 'stroke-width': f1(lf.px(small ? 1.5 : 2)) }, g);
   }
   const ty = f1(y + h / 2 + lf.px(lf.fs.pod) * (small ? 0.2 : 0.25)); // 글자 세로 가운데(위로 조금 — 아래에 막대)
-  lf.text(g, x0 + wid / 2, ty, 'lf-pod-v', 'middle').textContent = starting ? '기동 중' : rate(rpsBy[p]); // 값만(이름은 툴팁)
-  if (starting) return;
+  lf.text(g, x0 + wid / 2, ty, 'lf-pod-v', 'middle').textContent = starting ? '기동 중' : rate(rpsBy[p]); // 값만(11px 굵게)
+  return starting;
+}
+(boxMode ? [] : names).forEach((p, i) => {
+  const c = two && i >= perCol ? 1 : 0;
+  const [x0, wid] = cols[c];
+  const xr = x0 + wid;
+  const y = top + (i - c * perCol) * rowH + (rowH - boxh) / 2;
+  const yp = y + boxh / 2;
+  if (podBox(p, x0, y, wid, boxh, podLayer)) return; // 기동 중 — 선 없음
   const phase = (i * 0.37) % 1; // Pod 마다 점이 겹치지 않게
   const nIn = density(rpsBy[p], 3, 1, 8);
   const nRedis = density(vkNo ? null : ops.v / Math.max(1, names.length), 2, 1, 4);
@@ -354,9 +359,58 @@ names.forEach((p, i) => {
 });
 if (noData) {
   lf.text(podLayer, lf.X.pods[0] + lf.X.pods[1] / 2, lf.yc.toFixed(1), 'lf-legend', 'middle').textContent = 'Pod: 최근 5분 데이터 없음 · ' + lastTxt('ready');
-} else if (names.length) { // 단위 한 번 — Pod 목록(두 열이면 두 열) 위 가운데
+} else if (names.length && !boxMode) { // 단위 한 번 — Pod 목록(두 열이면 두 열) 위 가운데
   const ux = (c1[0] + c2[0] + c2[1]) / 2;
   lf.text(podLayer, f1(ux), f1(top - lane - lf.px(5)), 'lf-unit', 'middle').textContent = 'Pod · req/s';
+}
+if (boxMode) {
+  // 묶음 상자(2026-11-06) — 얇은 테두리(정상색 0.55 · 둥근 8px) · 안쪽 여백 6px 안에 Pod 상자 두 열(열 사이 8px, 칸 = 한 열 Pod 상자와 같은 모양 · 폭 · 높이 규칙).
+  // 이름 순서로 왼쪽 열 위 → 아래, 다음 오른쪽 열(홀수면 마지막 행은 왼쪽 하나). 줄 간격 = 남는 높이 ÷ 행 수(24px 까지 — 32 = 16행도 24px, L 64 = 32행은 13.6px,
+  // 더 많으면 행을 늘리고 간격을 줄인다). 목록 위 'Pod N개 · req/s', 평균 · 범위는 묶음 상자 툴팁. 선은 행마다 하나(들어옴 · Valkey · DB) —
+  // 점 밀도 = 그 행 두 Pod 합(Valkey 는 명령 수 ÷ Pod 수 × 그 행 Pod 수), 그 행이 모두 기동 중이면 선 없음(한 열과 같다)
+  const n = names.length;
+  const rows = Math.ceil(n / 2);
+  const [bx, bw] = lf.X.pods;
+  const pad = lf.PBOX.pad;
+  const pw = lf.PODW;
+  const pitch = Math.min(maxRow, (avail - 2 * pad) / rows);
+  const cellH = Math.min(pitch - lf.px(pitch >= lf.px(18) ? 3 : 2), lf.px(24));
+  const bh = rows * pitch + 2 * pad;
+  const btop = lf.yc - bh / 2;
+  const grp = lf.el('g', { class: 'lf-pbox' }, podLayer);
+  const brect = lf.el('rect', { x: f1(bx), y: f1(btop), width: f1(bw), height: f1(bh), rx: f1(lf.px(8)), class: 'lf-pbox-rect' }, grp);
+  lf.text(grp, f1(bx + bw / 2), f1(btop - lf.px(5)), 'lf-unit', 'middle').textContent = 'Pod ' + n + '개 · req/s';
+  const run = names.filter((p) => readyBy[p] >= 1 && ok(rpsBy[p])).map((p) => rpsBy[p]); // 기동 중 뺀 Pod
+  lf.boxInfo.pbox = { d1: '이 이벤트 Pod ' + n + '개',
+    d2: [[run.length ? '평균 ' + rate(run.reduce((a, b) => a + b, 0) / run.length) + ' · ' + rate(Math.min(...run)) + '~' + rate(Math.max(...run)) + ' req/s' +
+      (live ? '' : ' (범위 최대)') : '요청 없음', '']],
+    long: '이름 순서로 왼쪽 열 → 오른쪽 열 · 칸 = Pod req/s · 테두리 = 상태(정상 · 바쁨 · 기동 중) · 선은 행마다 하나(점 = 그 행 두 Pod 합) — Pod 이름 · 노드는 칸에 마우스' };
+  brect.addEventListener('mouseenter', (ev) => lf.showBox('pbox', ev.clientX, ev.clientY));
+  brect.addEventListener('mousemove', (ev) => lf.showBox('pbox', ev.clientX, ev.clientY));
+  brect.addEventListener('mouseleave', () => lf.hideBox());
+  const rowY = (r) => btop + pad + (r + 0.5) * pitch;
+  names.forEach((p, i) => {
+    const c = i < rows ? 0 : 1;
+    podBox(p, bx + pad + c * (pw + lf.PBOX.gap), rowY(i - c * rows) - cellH / 2, pw, cellH, grp);
+  });
+  placeEnd(btop, bh);
+  for (let r = 0; r < rows; r++) {
+    const ps = [names[r], names[r + rows]].filter((p) => p !== undefined && readyBy[p] >= 1);
+    if (!ps.length) continue;
+    const y = rowY(r);
+    const phase = (r * 0.37) % 1;
+    const sumR = ps.reduce((a, p) => a + (rpsBy[p] || 0), 0);
+    const sumD = ps.reduce((a, p) => a + (dbBy[p] || 0), 0);
+    flow(curve(tgR, yc0, bx, y), '', 'lf-dot', density(sumR, 3, 1, 8), 1500, phase);
+    flow(curve(bx + bw, y, endL, lf.redisY), 'lf-link-redis', 'lf-dot-redis', density(vkNo ? null : (ops.v / Math.max(1, n)) * ps.length, 2, 1, 4), 1800, phase);
+    flow(curve(bx + bw, y, endL, lf.rdsY), 'lf-link-rds', 'lf-dot-rds', density(sumD, 2, 1, 4), 1800, phase);
+  }
+} else {
+  delete lf.boxInfo.pbox;
+}
+if (lf.hoverBox && lf.hoverBox.k === 'pbox') { // 새로고침 — 묶음 상자 툴팁은 새 값으로(묶음 상자가 없어졌으면 닫는다)
+  if (lf.boxInfo.pbox) lf.showBox('pbox', lf.hoverBox.x, lf.hoverBox.y);
+  else lf.hideBox();
 }
 lf.podInfo = podInfo;
 if (lf.hover) { // 새로고침 — 열려 있던 툴팁은 같은 Pod 의 새 값으로(그 Pod 가 없어졌으면 닫는다)

@@ -12,7 +12,7 @@ const layer = (name) => svg.querySelector('.lf-' + name);
 const W = 1600;
 const pw = Math.max(1, htmlGraphics.width || W);
 const ph = Math.max(1, htmlGraphics.height || 480);
-const H = Math.round(Math.max(380, Math.min(1600, (W * ph) / pw))); // 수정 9 — ① h16(Pod 32 한 열) · 좁은 화면에서도 비율 그대로(상한 760 → 1600)
+const H = Math.round(Math.max(380, Math.min(1600, (W * ph) / pw))); // 수정 9 — ① h16(Pod 32 한 열 — 지금은 13개부터 묶음 상자 2열, L 64 = 32행) · 좁은 화면에서도 비율 그대로(상한 760 → 1600)
 svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
 // 글자 = 화면 px 그대로 — 글자 단계는 grafana.TYPE_SCALE → CSS 변수 --t-*(머리 16 · 상자 제목 13 · 설명 11 · 값 18 · 안내 · Pod 11px).
 // viewBox 단위 = px × 1600 ÷ 패널 폭. 선 굵기 · 상자 폭 · 가로 자리는 예전 그대로(u — 0.75 하한 배율)
@@ -108,20 +108,30 @@ BW.end = Math.max(BW.redis, BW.rds);
 // 가로 배치(좌우 여백 40) — 사용자 · [CloudFront · api-gate] · 대상 그룹 · (선) · Pod · (선) · [Valkey · RDS]. [x, 폭] viewBox 단위(1920 · w16 에서 1단위 ≈ 0.74px)
 // 상자 사이 = 앞 세 구간 g 같게, 이 이벤트 서버 → Pod · Pod → 끝 상자 = g + 207 같게(수정 10 추가의 67 · 274 와 같은 비 — 상자가 줄어든 폭은 다섯 구간에 고르게)
 const PODW = 76; // Pod 상자 폭(수정 10 추가 — 값 '29,155' 까지)
-const freeW = W - 80 - (BW.user + BW.cf + BW.gate + BW.tg + PODW + BW.end);
-const gap = Math.max(px(20), (freeW - 414) / 5);
-const gapP = (freeW - 3 * gap) / 2;
-// 수정 15 — 이 이벤트 서버 → Pod 목록 구간은 화면 150px(그보다 좁은 화면은 그대로), 남는 폭은 앞 세 구간에 고르게. Pod 목록 자리 · Pod → 끝 상자 구간은 그대로
-const gapTP = Math.min(gapP, px(150));
-const gapF = gap + (gapP - gapTP) / 3;
-const X = { user: [40, BW.user] };
-X.cf = [X.user[0] + BW.user + gapF, BW.cf];
-X.gate = [X.cf[0] + BW.cf + gapF, BW.gate];
-X.tg = [X.gate[0] + BW.gate + gapF, BW.tg];
-X.pods = [X.tg[0] + BW.tg + gapTP, PODW];
-X.end = [W - 40 - BW.end, BW.end];
-const podC = X.pods[0] + PODW / 2;
-X.pods2 = [[podC - 101, PODW], [podC + 25, PODW]]; // 수정 9 — 설계 최대 Pod 수를 넘으면 두 열(사이 틈 50 = 묶음 선 자리)
+// Pod 묶음 상자(Pod 가 codeData.pod_col_max 개를 넘을 때, 2026-11-06) = Pod 상자 두 열 + 열 사이 8px + 안쪽 여백 6px(양쪽)
+const PBOX = { pad: px(6), gap: px(8) };
+PBOX.w = 2 * PODW + PBOX.gap + 2 * PBOX.pad;
+// Pod 자리 폭 regionW(Pod 상자 PODW · 묶음 상자 PBOX.w)에 따른 가로 자리. 앞 세 구간 · 이 이벤트 서버 → Pod 목록은 Pod 상자 기준 규칙(수정 15):
+// 서버 → Pod · Pod → 끝 상자를 gapP 로 같게 나눈 뒤 서버 → Pod 를 화면 150px 로 줄이고(그보다 좁은 화면은 그대로) 남는 폭을 앞 세 구간에 고르게.
+// 묶음 상자면 앞 세 구간은 그대로, 남는 폭을 서버 → 상자 · 상자 → 끝 상자에 같은 비(150 : gapP — 1920 에서 약 204px)로
+function computeX(regionW) {
+  const free0 = W - 80 - (BW.user + BW.cf + BW.gate + BW.tg + PODW + BW.end);
+  const gap = Math.max(px(20), (free0 - 414) / 5);
+  const gapP = (free0 - 3 * gap) / 2;
+  const gapTP = Math.min(gapP, px(150));
+  const gapF = gap + (gapP - gapTP) / 3;
+  const gapIn = regionW === PODW ? gapTP : ((free0 - (regionW - PODW) - 3 * gapF) * gapTP) / (gapTP + gapP);
+  const x = { user: [40, BW.user] };
+  x.cf = [x.user[0] + BW.user + gapF, BW.cf];
+  x.gate = [x.cf[0] + BW.cf + gapF, BW.gate];
+  x.tg = [x.gate[0] + BW.gate + gapF, BW.tg];
+  x.pods = [x.tg[0] + BW.tg + gapIn, regionW];
+  x.end = [W - 40 - BW.end, BW.end];
+  const podC = x.pods[0] + regionW / 2;
+  x.pods2 = [[podC - 101, PODW], [podC + 25, PODW]]; // 수정 9 — 한 열(12개 이하)로도 줄 간격 하한이 안 되는 좁은 패널이면 두 열(사이 틈 50 = 묶음 선 자리)
+  return x;
+}
+const X = computeX(PODW);
 
 // 상자 = 아이콘 · 제목 · 값(가운데). 마우스 · 포커스 = 툴팁(설명 두 줄 · 긴 설명 — onRender 가 lf.boxInfo 에). cy = 상자 가운데(선이 붙는 자리)
 function box(key, xKey, cy, cls) {
@@ -173,8 +183,9 @@ const gTop = yc - boxHmax / 2 - px(fs.small + 7); // 수정 10 — 묶음 여백
 const gBottom = yc + boxHmax / 2 + px(6);
 const gL = X.cf[0] - 9;
 const gR = X.gate[0] + X.gate[1] + 9;
-el('rect', { x: gL, y: gTop.toFixed(1), width: gR - gL, height: (gBottom - gTop).toFixed(1), rx: 8, class: 'lf-group' }, layer('nodes'));
-text(layer('nodes'), (gL + gR) / 2, (gTop + px(fs.small + 2)).toFixed(1), 'lf-caption', 'middle').textContent = '공용 구간';
+const groupRect = el('rect', { x: gL, y: gTop.toFixed(1), width: gR - gL, height: (gBottom - gTop).toFixed(1), rx: 8, class: 'lf-group' }, layer('nodes'));
+const groupCap = text(layer('nodes'), (gL + gR) / 2, (gTop + px(fs.small + 2)).toFixed(1), 'lf-caption', 'middle');
+groupCap.textContent = '공용 구간';
 const redisY = yc - boxHmax / 2 - px(5);
 const rdsY = yc + boxHmax / 2 + px(5);
 const nodes = {
@@ -185,12 +196,39 @@ const nodes = {
   redis: box('redis', 'end', redisY, 'lf-redis'),
   rds: box('rds', 'end', rdsY, 'lf-rds'),
 };
-el('path', { d: 'M' + (X.user[0] + X.user[1]) + ',' + yc.toFixed(1) + ' L' + X.tg[0] + ',' + yc.toFixed(1), class: 'lf-link' }, layer('links'));
+const mainPath = el('path', { d: 'M' + (X.user[0] + X.user[1]) + ',' + yc.toFixed(1) + ' L' + X.tg[0] + ',' + yc.toFixed(1), class: 'lf-link' }, layer('links'));
+// 가로 자리 다시 나누기 — onRender 가 Pod 수에 따라 Pod 자리 폭(Pod 상자 · 묶음 상자)을 알려 준다. 바뀔 때만 앞 상자 · 공용 구간 묶음 · 첫 선 · 끝 상자를 옮긴다
+let regionNow = PODW;
+function moveX(b, x, w) {
+  b.x = x;
+  b.w = w;
+  b.inner = w - 2 * PADX;
+  b.rect.setAttribute('x', x.toFixed(1));
+  b.rect.setAttribute('width', w.toFixed(1));
+  b.title.setAttribute('x', (x + w / 2).toFixed(1));
+  b.value.setAttribute('x', (x + w / 2).toFixed(1));
+  moveBox(b, b.cy); // 아이콘 자리까지
+}
+function relayout(regionW) {
+  if (regionW === regionNow) return;
+  regionNow = regionW;
+  Object.assign(X, computeX(regionW));
+  for (const k of ['user', 'cf', 'gate', 'tg']) moveX(nodes[k], X[k][0], X[k][1]);
+  moveX(nodes.redis, X.end[0], X.end[1]);
+  moveX(nodes.rds, X.end[0], X.end[1]);
+  const l = X.cf[0] - 9;
+  const r = X.gate[0] + X.gate[1] + 9;
+  groupRect.setAttribute('x', l.toFixed(1));
+  groupRect.setAttribute('width', (r - l).toFixed(1));
+  groupCap.setAttribute('x', ((l + r) / 2).toFixed(1));
+  mainPath.setAttribute('d', 'M' + (X.user[0] + X.user[1]).toFixed(1) + ',' + yc.toFixed(1) + ' L' + X.tg[0].toFixed(1) + ',' + yc.toFixed(1));
+}
 
 htmlNode.lf = {
   t: t, nodes: nodes, el: el, text: text, fit: fit, px: px, fs: fs, layer: layer, setValue: setValue,
   flows: [], live: false, raf: 0, clockAt: 0, u: u, svg: svg, W: W, H: H, headFs: px(fs.head),
   X: X, yc: yc, top: top, bottom: bottom, redisY: redisY, rdsY: rdsY, boxH: boxHmax, moveBox: moveBox,
+  relayout: relayout, PODW: PODW, PBOX: PBOX,
   root: htmlNode.querySelector('.lf'), empty: htmlNode.querySelector('.lf-empty span'),
 };
 

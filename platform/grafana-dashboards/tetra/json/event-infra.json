@@ -304,7 +304,7 @@
       "type": "gapit-htmlgraphics-panel",
       "id": 2,
       "title": "트래픽 라이브 · 이벤트 $event",
-      "description": "요청이 흐르는 길: 접속 중(활성 세션) → 입구 도착(CloudFront) · 입장 검사(api-gate) — 공용 구간이라 이벤트별 지표가 없어 모든 테넌트 합, CloudWatch 1분 합 ÷ 60, 범위 끝까지 끝난 분만 → 이 이벤트 서버(ALB 대상 그룹 → 이 이벤트 Pod 합 요청량 · 5xx 비율, 앱 지표) → Pod(Ready 수만큼 모두 — 줄 간격 = 남는 높이 ÷ Pod 수, 14 ~ 24px, 14px 로 한 열에 안 들어가면 두 열(선은 열마다 묶는다), 상자 = 요청량 값만(단위 'Pod · req/s' 는 목록 위 한 번), 막대 = Pod별 요청량, 테두리 정상 · 바쁨(CPU ≥ 80%) · 점선 기동 중, 마우스 · 포커스 = Pod 이름 · 요청량 · 상태 · 노드 툴팁(노드는 옆 자원 지도가 알려 준다 — 지도의 같은 Pod 육각형도 밝게)) → 대기열 · 재고 저장소(Valkey — 명령/s · CPU) · 발급 기록 DB(RDS 공용 — 연결 · CPU · 이 이벤트 Hikari 연결 수, 보라 점 = Pod별 DB 커넥션 대여/s). 상자 = 제목 · 짧은 설명 두 줄 · 값, 마우스를 올리면 긴 설명. 요청량 = Pod 마다 마지막 수집 간격의 평균(1초 수집이면 초당, 15초 수집이면 15초 평균 — 이 이벤트 서버 설명 둘째 줄), 처음 생긴 시리즈의 첫 값도 센다(rate 1분은 몰림 첫 수집을 놓친다). 범위 끝이 지금이면 움직이는 점과 지금 값(요청량 · 막대 · RDS 점은 최근 10초 최대) — 범위 끝 최근 5분에 이 이벤트 앱 수집이 없으면(계층 상태 카드와 같은 규칙) 이 이벤트 값(요청량 · p95 · Ready · 상태 · 접속 중 · 이 이벤트 서버 · Pod 줄)은 '–' · '마지막 HH:MM' · '판정 없음'(Valkey 상자는 Valkey 수집(redis_up)이 5분 넘게 없을 때 '–' · 마지막 시각), 지난 범위면 멈춘 그림과 범위 최대(괄호 = 그 시각, 한국). 상태 = 위험(5xx ≥ 2% · p95 ≥ 2초) · 주의(5xx ≥ 1% · p95 ≥ 500ms · Pod 최대) · 확장 중(KEDA 목표 > Ready) · 정상 — p95 = 발급 · 번호표 중 높은 쪽, Pod 테두리 CPU 는 기동(처음 Ready + 1분)을 뺀다. 주소에 시간 범위 없이 열거나 이벤트를 바꾸면 이 패널이 시간 범위를 그 이벤트 '이벤트 전체'로 옮긴다(주소의 범위 · 직접 바꾼 범위는 그대로). 패널 플러그인 HTML graphics — JS 는 이 저장소 tetra/htmlgraphics/",
+      "description": "요청이 흐르는 길: 접속 중(활성 세션) → 입구 도착(CloudFront) · 입장 검사(api-gate) — 공용 구간이라 이벤트별 지표가 없어 모든 테넌트 합, CloudWatch 1분 합 ÷ 60, 범위 끝까지 끝난 분만 → 이 이벤트 서버(ALB 대상 그룹 → 이 이벤트 Pod 합 요청량 · 5xx 비율, 앱 지표) → Pod(Ready 수만큼 모두 — 12개 이하면 한 열 · Pod 마다 선, 넘으면 묶음 상자 안 두 열 · 행마다 선(점 = 그 행 두 Pod 합, 목록 위 'Pod N개 · req/s', 평균 · 범위는 묶음 상자에 마우스). 줄 간격 = 남는 높이 ÷ Pod(행) 수, 14 ~ 24px, 상자 = 요청량 값만(단위 'Pod · req/s' 는 목록 위 한 번), 막대 = Pod별 요청량, 테두리 정상 · 바쁨(CPU ≥ 80%) · 점선 기동 중, 마우스 · 포커스 = Pod 이름 · 요청량 · 상태 · 노드 툴팁(노드는 옆 자원 지도가 알려 준다 — 지도의 같은 Pod 육각형도 밝게)) → 대기열 · 재고 저장소(Valkey — 명령/s · CPU) · 발급 기록 DB(RDS 공용 — 연결 · CPU · 이 이벤트 Hikari 연결 수, 보라 점 = Pod별 DB 커넥션 대여/s). 상자 = 제목 · 짧은 설명 두 줄 · 값, 마우스를 올리면 긴 설명. 요청량 = Pod 마다 마지막 수집 간격의 평균(1초 수집이면 초당, 15초 수집이면 15초 평균 — 이 이벤트 서버 설명 둘째 줄), 처음 생긴 시리즈의 첫 값도 센다(rate 1분은 몰림 첫 수집을 놓친다). 범위 끝이 지금이면 움직이는 점과 지금 값(요청량 · 막대 · RDS 점은 최근 10초 최대) — 범위 끝 최근 5분에 이 이벤트 앱 수집이 없으면(계층 상태 카드와 같은 규칙) 이 이벤트 값(요청량 · p95 · Ready · 상태 · 접속 중 · 이 이벤트 서버 · Pod 줄)은 '–' · '마지막 HH:MM' · '판정 없음'(Valkey 상자는 Valkey 수집(redis_up)이 5분 넘게 없을 때 '–' · 마지막 시각), 지난 범위면 멈춘 그림과 범위 최대(괄호 = 그 시각, 한국). 상태 = 위험(5xx ≥ 2% · p95 ≥ 2초) · 주의(5xx ≥ 1% · p95 ≥ 500ms · Pod 최대) · 확장 중(KEDA 목표 > Ready) · 정상 — p95 = 발급 · 번호표 중 높은 쪽, Pod 테두리 CPU 는 기동(처음 Ready + 1분)을 뺀다. 주소에 시간 범위 없이 열거나 이벤트를 바꾸면 이 패널이 시간 범위를 그 이벤트 '이벤트 전체'로 옮긴다(주소의 범위 · 직접 바꾼 범위는 그대로). 패널 플러그인 HTML graphics — JS 는 이 저장소 tetra/htmlgraphics/",
       "gridPos": {
         "h": 16,
         "w": 16,
@@ -666,11 +666,11 @@
       },
       "options": {
         "html": "<div class=\"lf\">\n  <svg class=\"lf-svg\" viewBox=\"0 0 1600 350\" preserveAspectRatio=\"xMidYMid meet\" role=\"img\" aria-label=\"트래픽 라이브\">\n    <g class=\"lf-links\"></g>\n    <g class=\"lf-dots\"></g>\n    <g class=\"lf-nodes\"></g>\n    <g class=\"lf-pods\"></g>\n    <g class=\"lf-headline\"></g>\n  </svg>\n  <div class=\"lf-tip\" role=\"tooltip\"></div>\n  <div class=\"lf-empty\"><span></span></div>\n</div>\n",
-        "css": "/* 상태색 · 글자 단계 — grafana.py PALETTE(팔레트 C) · TYPE_SCALE 에서 만든다 */\n:host { --ok: #2DB3A0; --ok-rgb: 45, 179, 160; --warn: #F0A04B; --warn-rgb: 240, 160, 75; --danger: #E3607A; --danger-rgb: 227, 96, 122; --info: #8291F2; --info-rgb: 130, 145, 242; --neutral: #61708A; --neutral-rgb: 97, 112, 138; --t-big: 18px; --t-head: 16px; --t-name: 13px; --t-sub: 12px; --t-small: 11px; }\n/* Tetra / 이벤트 인프라 · 트래픽 라이브 — 남색 바탕 · 상태색은 팔레트(--ok · --warn · --danger · --info, 맨 앞 변수), 요청 = 정보색 · Valkey = 위험색 ·\n   RDS = 보라. 글자는 onInit 이 글자 단계(--t-*)를 화면 px 로 --fs-* 에 넣는다(머리 16 · 안내 · Pod 11px — 수정 2 · 6, 상자 제목 12 · 값 15px 굵게 —\n   수정 13: Pod 아닌 상자 = 아이콘(선 1.5px #9FB3D9) · 제목 · 값, 설명은 툴팁 — 10px 글자는 더 쓰지 않는다).\n   판정 없음(수정 6 — 지금 모드에서 최근 5분 앱 수집 없음) = 글자 #8FA1B9.\n   선 굵기 --sw = 2.25px(화면) */\n.lf { position: relative; width: 100%; height: 100%; font-family: Inter, \"Noto Sans KR\", sans-serif; }\n.lf-svg { display: block; width: 100%; height: 100%; }\ntext { fill: #e6ecf5; font-size: var(--fs-small, 13px); }\n.lf-time { fill: #bcccdd; font-size: var(--fs-time, 14px); }\n.lf-head { font-size: var(--fs-head, 26px); font-weight: 600; }\n.lf-rps { fill: var(--info); }\n.lf-lv0 { fill: var(--ok); }\n.lf-lv1 { fill: var(--info); }\n.lf-lv2 { fill: var(--warn); }\n.lf-lv3 { fill: var(--danger); }\n.lf-lvnd { fill: #8fa1b9; }\n.lf-white { fill: #ffffff; }\n.lf-group { fill: none; stroke: #404d6b; stroke-dasharray: 5 5; }\n.lf-caption { fill: #8e9bb3; font-size: var(--fs-small, 13px); }\n.lf-box rect { fill: #182036; stroke: #404d6b; stroke-width: 1.5; }\n.lf-shared rect { stroke-dasharray: 7 5; }\n.lf-redis rect { stroke: var(--danger); }\n.lf-rds rect { stroke: #b877d9; stroke-dasharray: 7 5; }\n.lf-btitle { fill: #c9d5e4; font-size: var(--fs-btitle, 13px); font-weight: 700; }\n.lf-value { fill: #e6edf6; font-size: var(--fs-bvalue, 20px); font-weight: 700; }\n.lf-value .lf-vunit { fill: #9aabc2; font-size: var(--fs-small, 13px); font-weight: 400; } /* 수정 14 — 단위 11px 회색 */\n.lf-icon { fill: none; stroke: #9fb3d9; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }\n.lf-box { outline: none; }\n.lf-box:hover rect, .lf-box:focus rect { stroke-width: 2.5; }\n.lf-link { fill: none; stroke: #3d71b8; stroke-width: var(--sw, 2.25px); opacity: 0.8; }\n.lf-link-redis { stroke: var(--danger); }\n.lf-link-rds { stroke: #b877d9; stroke-dasharray: 6 5; }\n.lf-dot { fill: var(--info); }\n.lf-dot-redis { fill: var(--danger); }\n.lf-dot-rds { fill: #b877d9; }\n.lf-pod rect { fill: #12192e; stroke: var(--ok); stroke-width: 1.5; }\n.lf-pod.busy rect { stroke: var(--warn); }\n.lf-pod.starting rect { stroke: var(--info); stroke-dasharray: 5 4; }\n.lf-pod text { font-size: var(--fs-pod, 13px); }\n.lf-pod .lf-pod-name { fill: #bcccdd; }\n/* 수정 10 추가 — Pod 상자 = 값만(11px 굵게), 이름 · 상태 · 노드는 마우스 · 포커스 툴팁(자원 지도 툴팁과 같은 모양), 단위는 목록 위 'Pod · req/s' 한 번 */\n.lf-pod { outline: none; }\n.lf-pod .lf-pod-v { fill: #e6edf6; font-weight: 700; }\n.lf-pod.starting .lf-pod-v { fill: #bcccdd; font-weight: 400; }\n.lf-pod:hover rect, .lf-pod:focus rect { stroke: #ffffff; stroke-width: 2.5; }\n.lf-unit { fill: #9aabc2; font-size: var(--fs-small, 13px); }\n.lf-tip { position: absolute; z-index: 2; display: none; padding: 7px 10px; border: 1px solid #33405f; border-radius: 8px; background: #0b1122;\n          color: #e6ecf5; font-size: var(--t-sub, 12px); line-height: 17px; white-space: nowrap; pointer-events: none; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55); }\n.lf-tt { font-weight: 600; color: #ffffff; }\n.lf-tsub { color: #8e9bb3; }\n.lf-ts0 { color: var(--ok); }\n.lf-ts1 { color: var(--info); }\n.lf-ts2 { color: var(--warn); }\n.lf-tip { max-width: 340px; }\n.lf-tdesc { color: #9aabc2; font-size: var(--t-small, 11px); line-height: 16px; }\n.lf-tdesc .lf-bad { color: var(--danger); }\n.lf-tlong { white-space: normal; }\n.lf-bar { stroke: var(--ok); stroke-linecap: round; }\n.lf-legend { fill: #8e9bb3; font-size: var(--fs-small, 13px); }\n.lf-legend .lf-sw-req { fill: var(--info); }\n.lf-legend .lf-sw-redis { fill: var(--danger); }\n.lf-legend .lf-sw-rds { fill: #b877d9; }\n.lf-legend .lf-sw-ok { fill: var(--ok); }\n.lf-legend .lf-sw-warn { fill: var(--warn); }\n.lf-legend .lf-sw-info { fill: var(--info); }\n.lf-empty { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; }\n.lf-empty span { padding: 10px 20px; border: 1px solid #404d6b; border-radius: 6px; background: #12192e; color: #bcccdd; font-size: 16px; }\n.lf.is-empty .lf-empty { display: flex; }\n.lf.is-empty .lf-svg { opacity: 0.15; }\n",
-        "onInit": "// Tetra / 이벤트 인프라 · 트래픽 라이브 — onInit: 그림 뼈대(SVG)를 패널 크기에 맞춰 만들고 입자 움직임을 돌린다. 값 · Pod · 흐름은 onRender\n// 패널 데이터만 쓴다 — 외부 스크립트 · 네트워크 · 글자 실행 없음(build.py 금지어 검사). 글자는 textContent, 속성은 숫자 · 고정 글자만\n// 크기: viewBox 폭 1600 · 높이 = 패널 비율(onInitOnResize — 패널 크기가 바뀌면 다시 그린다). 좌우 여백 3%. 앞쪽 상자를 넓히고 대상 그룹 → Pod 선(10%) ·\n// Pod → Valkey · RDS 선(14%)을 줄였다(2026-11-04). 글자는 화면 px(2026-11-05 수정 2). 수정 6 — 패널 w14 → w16(약 150px)만큼 앞쪽 상자 · 끝 상자를\n// 넓히고 자리를 비율대로 다시 폈다. 상자 안 여백 위아래 8 · 좌우 10px, 제목 13 · 설명 11(두 줄 고정) · 값 18px, 긴 설명은 상자 title(마우스)\nconst svg = htmlNode.querySelector('svg');\nconst NS = svg.namespaceURI;\nif (htmlNode.lf && htmlNode.lf.raf) cancelAnimationFrame(htmlNode.lf.raf);\nfor (const g of svg.children) while (g.firstChild) g.removeChild(g.firstChild);\nconst layer = (name) => svg.querySelector('.lf-' + name);\n\nconst W = 1600;\nconst pw = Math.max(1, htmlGraphics.width || W);\nconst ph = Math.max(1, htmlGraphics.height || 480);\nconst H = Math.round(Math.max(380, Math.min(1600, (W * ph) / pw))); // 수정 9 — ① h16(Pod 32 한 열) · 좁은 화면에서도 비율 그대로(상한 760 → 1600)\nsvg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);\n// 글자 = 화면 px 그대로 — 글자 단계는 grafana.TYPE_SCALE → CSS 변수 --t-*(머리 16 · 상자 제목 13 · 설명 11 · 값 18 · 안내 · Pod 11px).\n// viewBox 단위 = px × 1600 ÷ 패널 폭. 선 굵기 · 상자 폭 · 가로 자리는 예전 그대로(u — 0.75 하한 배율)\nconst s = Math.min(1, Math.max(0.75, pw / W));\nconst u = (n) => n / s;\nconst px = (n) => (n * W) / pw;\nconst css = getComputedStyle(htmlNode.querySelector('.lf'));\nconst T = (k, d) => parseFloat(css.getPropertyValue('--t-' + k)) || d;\n// 수정 13(2026-11-06 사용자) — Pod 아닌 상자(접속 중 · 입구 도착 · 입장 검사 · 이 이벤트 서버 · Valkey · RDS)는 아이콘(위, 18px · 선 1.5px) · 제목 12 ·\n// 값 15px 세 줄(가운데), 설명은 마우스 · 포커스 툴팁 — 상자 안 설명 줄(10px)을 뺐다(글자 하한 11px 그대로)\nconst fs = { head: T('head', 16), time: T('small', 11), pod: T('small', 11), small: T('small', 11), btitle: T('sub', 12), bvalue: 15 };\nfor (const k of Object.keys(fs)) svg.style.setProperty('--fs-' + k, px(fs[k]).toFixed(1) + 'px');\nsvg.style.setProperty('--sw', u(2.25).toFixed(2) + 'px'); // 선 굵기 2.25px(화면)\n\nfunction el(tag, attrs, parent) {\n  const e = document.createElementNS(NS, tag);\n  for (const k of Object.keys(attrs)) e.setAttribute(k, String(attrs[k]));\n  parent.appendChild(e);\n  return e;\n}\n\nfunction text(parent, x, y, cls, anchor) {\n  return el('text', { x: x, y: y, class: cls, 'text-anchor': anchor || 'start' }, parent);\n}\n\n// 세로: 시각(11px) · 머리 숫자(16px) 두 줄 바로 아래부터 그림, 맨 아래 범례(한 줄 또는 두 줄 — 아래에서 잰다)\nconst top = px(fs.time + fs.head + 22);\n// 상자(수정 13) — 위 여백 7 · 아이콘 18 · 틈 5 · 제목(기준선 = 글자 0.8) · 값(제목 기준선 + 값 글자 + 2) · 아래 여백 6(값 아래 내림 0.2 를 뺀 자리) ≈ 66px\nconst PADX = px(10); // 좌우 여백\nconst ICON = px(18);\nconst boxHmax = px(7 + 18 + 5 + fs.btitle * 0.8 + fs.bvalue + 2 + fs.bvalue * 0.2 + 6);\n\n// 범례 — 색 이름 대신 색 견본(●·▢) + 뜻(상태어). 한 줄에 안 들어가면 두 줄(뒤 조각부터 둘째 줄로)\nconst legendParts = [['● ', 'lf-sw-req'], ['요청 · ', ''], ['● ', 'lf-sw-redis'], ['Valkey 명령 · ', ''], ['● ', 'lf-sw-rds'],\n  ['DB 커넥션 대여(발급 INSERT) · ', ''], ['점선 상자 = 공용 · ', ''], ['Pod 테두리 ', ''], ['▢ ', 'lf-sw-ok'], ['정상 · ', ''], ['▢ ', 'lf-sw-warn'],\n  ['바쁨(CPU ≥ 80%) · ', ''], ['⬚ ', 'lf-sw-info'], ['기동 중', '']];\nconst legend1 = text(layer('nodes'), 48, 0, 'lf-legend');\nconst legend2 = text(layer('nodes'), 48, 0, 'lf-legend');\nconst legendSpans = legendParts.map(([txt, cls]) => {\n  const sp = el('tspan', cls ? { class: cls } : {}, legend1);\n  sp.textContent = txt;\n  return sp;\n});\nfor (let i = legendSpans.length - 1; i > 0 && legend1.getComputedTextLength() > W - 96; i--) legend2.insertBefore(legendSpans[i], legend2.firstChild);\nconst legendLines = legend2.firstChild ? 2 : 1;\nconst lineL = px(fs.small + 4);\nlegend2.setAttribute('y', (H - px(5)).toFixed(1));\nlegend1.setAttribute('y', (H - px(5) - (legendLines - 1) * lineL).toFixed(1));\nconst bottom = H - px(10) - legendLines * lineL; // 범례 위\nconst yc = (top + bottom) / 2;\n\n// 아이콘(수정 13) — 이 파일 안에서 직접 그린 선 그림(24 × 24 칸, 18px 로 줄인다, 선 1.5px · 채움 없음 — CSS .lf-icon). 외부 아이콘 묶음 · 로고는 쓰지 않는다\nconst ICONS = {\n  user: [['circle', { cx: 9, cy: 8, r: 3.2 }], ['path', { d: 'M3 19.5c0-3.4 2.7-5.6 6-5.6s6 2.2 6 5.6' }],\n    ['circle', { cx: 16.6, cy: 9.2, r: 2.6 }], ['path', { d: 'M16.2 14.2c2.9.2 4.8 2.1 4.8 4.9' }]], // 사람 둘\n  cf: [['circle', { cx: 12, cy: 12, r: 9 }], ['ellipse', { cx: 12, cy: 12, rx: 4, ry: 9 }], ['path', { d: 'M3 12h18M4.6 7.5h14.8M4.6 16.5h14.8' }]], // 지구본\n  gate: [['path', { d: 'M12 3l7.5 3v5.4c0 4.4-3.1 8-7.5 9.6-4.4-1.6-7.5-5.2-7.5-9.6V6z' }], ['path', { d: 'M8.6 12.2l2.4 2.4 4.6-4.8' }]], // 방패 + 체크\n  tg: [['circle', { cx: 5, cy: 12, r: 2.2 }], ['circle', { cx: 19, cy: 5, r: 2.2 }], ['circle', { cx: 19, cy: 12, r: 2.2 }], ['circle', { cx: 19, cy: 19, r: 2.2 }],\n    ['path', { d: 'M7.2 12h9.6M7 11l9.9-5.2M7 13l9.9 5.2' }]], // 한 곳에서 여러 곳으로(분배)\n  redis: [['path', { d: 'M12 3.5l9 4.5-9 4.5-9-4.5z' }], ['path', { d: 'M3 12.2l9 4.5 9-4.5' }], ['path', { d: 'M3 16.4l9 4.5 9-4.5' }]], // 겹친 층\n  rds: [['ellipse', { cx: 12, cy: 5.8, rx: 7.5, ry: 2.6 }], ['path', { d: 'M4.5 5.8v12.4c0 1.4 3.4 2.6 7.5 2.6s7.5-1.2 7.5-2.6V5.8' }],\n    ['path', { d: 'M4.5 12c0 1.4 3.4 2.6 7.5 2.6s7.5-1.2 7.5-2.6' }]], // 원통(DB)\n};\nfunction icon(kind, cx, y0, parent) {\n  const sc = ICON / 24;\n  const g = el('g', { class: 'lf-icon', transform: 'translate(' + (cx - 12 * sc).toFixed(1) + ',' + y0.toFixed(1) + ') scale(' + sc.toFixed(3) + ')' }, parent);\n  for (const [tag, attrs] of ICONS[kind]) el(tag, Object.assign({ 'vector-effect': 'non-scaling-stroke' }, attrs), g);\n  return g;\n}\n\n// 상자 폭(수정 13) = 제목과 값 중 긴 쪽 + 좌우 10px — 값은 가장 긴 예상 숫자 + 단위(SAMPLE)로 잰다(새로고침마다 자리가 흔들리지 않게, 넘치면 fit 이 숫자만 줄인다).\n// 수정 14 — 값 줄 = 숫자(15px 굵게) + 한 칸 + 단위(11px #9AABC2) — 단위가 작아진 만큼 상자가 좁아지고 그 폭은 상자 사이 선 구간으로\nconst SAMPLE = { user: ['99,999', '명'], cf: ['99,999', 'req/s'], gate: ['99,999', '/s'], tg: ['99,999', 'req/s'], redis: ['999,999', '/s'],\n  rds: ['9,999', '/ ' + String((codeData && codeData.rds_max) || 630)] };\nconst TITLES = { user: '접속 중', cf: '입구 도착', gate: '입장 검사', tg: '이 이벤트 서버', redis: '대기열 · 재고 저장소', rds: '발급 기록 DB (공용)' };\n// 값 줄 = 숫자 tspan + 단위 tspan(앞에 한 칸) — onRender 도 같은 함수로 넣는다\nfunction setValue(node, num, unit) {\n  while (node.firstChild) node.removeChild(node.firstChild);\n  el('tspan', { class: 'lf-vnum' }, node).textContent = num;\n  if (unit) el('tspan', { class: 'lf-vunit' }, node).textContent = ' ' + unit;\n}\nfunction measure(cls, txt) {\n  const m = text(layer('nodes'), 0, -100, cls);\n  if (Array.isArray(txt)) setValue(m, txt[0], txt[1]);\n  else m.textContent = txt;\n  const w = m.getComputedTextLength();\n  m.parentNode.removeChild(m);\n  return w;\n}\nconst BW = {};\nfor (const k of Object.keys(TITLES)) BW[k] = Math.ceil(Math.max(measure('lf-btitle', TITLES[k]), measure('lf-value', SAMPLE[k])) + 2 * PADX);\nBW.end = Math.max(BW.redis, BW.rds);\n// 가로 배치(좌우 여백 40) — 사용자 · [CloudFront · api-gate] · 대상 그룹 · (선) · Pod · (선) · [Valkey · RDS]. [x, 폭] viewBox 단위(1920 · w16 에서 1단위 ≈ 0.74px)\n// 상자 사이 = 앞 세 구간 g 같게, 이 이벤트 서버 → Pod · Pod → 끝 상자 = g + 207 같게(수정 10 추가의 67 · 274 와 같은 비 — 상자가 줄어든 폭은 다섯 구간에 고르게)\nconst PODW = 76; // Pod 상자 폭(수정 10 추가 — 값 '29,155' 까지)\nconst freeW = W - 80 - (BW.user + BW.cf + BW.gate + BW.tg + PODW + BW.end);\nconst gap = Math.max(px(20), (freeW - 414) / 5);\nconst gapP = (freeW - 3 * gap) / 2;\n// 수정 15 — 이 이벤트 서버 → Pod 목록 구간은 화면 150px(그보다 좁은 화면은 그대로), 남는 폭은 앞 세 구간에 고르게. Pod 목록 자리 · Pod → 끝 상자 구간은 그대로\nconst gapTP = Math.min(gapP, px(150));\nconst gapF = gap + (gapP - gapTP) / 3;\nconst X = { user: [40, BW.user] };\nX.cf = [X.user[0] + BW.user + gapF, BW.cf];\nX.gate = [X.cf[0] + BW.cf + gapF, BW.gate];\nX.tg = [X.gate[0] + BW.gate + gapF, BW.tg];\nX.pods = [X.tg[0] + BW.tg + gapTP, PODW];\nX.end = [W - 40 - BW.end, BW.end];\nconst podC = X.pods[0] + PODW / 2;\nX.pods2 = [[podC - 101, PODW], [podC + 25, PODW]]; // 수정 9 — 설계 최대 Pod 수를 넘으면 두 열(사이 틈 50 = 묶음 선 자리)\n\n// 상자 = 아이콘 · 제목 · 값(가운데). 마우스 · 포커스 = 툴팁(설명 두 줄 · 긴 설명 — onRender 가 lf.boxInfo 에). cy = 상자 가운데(선이 붙는 자리)\nfunction box(key, xKey, cy, cls) {\n  const [x, w] = X[xKey];\n  const g = el('g', { class: 'lf-box ' + cls, tabindex: 0, role: 'img', 'aria-label': TITLES[key], 'data-k': key }, layer('nodes'));\n  const y = cy - boxHmax / 2;\n  const rect = el('rect', { x: x, y: y.toFixed(1), width: w, height: boxHmax.toFixed(1), rx: 6 }, g);\n  const ic = icon(key, x + w / 2, y + px(7), g);\n  const yt = y + px(7 + 18 + 5 + fs.btitle * 0.8);\n  const t = text(g, x + w / 2, yt.toFixed(1), 'lf-btitle', 'middle');\n  t.textContent = TITLES[key];\n  const v = text(g, x + w / 2, (yt + px(fs.bvalue + 2)).toFixed(1), 'lf-value', 'middle');\n  return { key: key, g: g, title: t, name: TITLES[key], x: x, w: w, inner: w - 2 * PADX, rect: rect, cy: cy, value: v, icon: ic };\n}\n// 상자를 세로로 옮긴다(수정 14 추가 — Valkey · RDS 상자는 onRender 가 Pod 목록 높이에 맞춰 1/3 · 2/3 자리로)\nfunction moveBox(b, cy) {\n  const y = cy - boxHmax / 2;\n  b.rect.setAttribute('y', y.toFixed(1));\n  const sc = ICON / 24;\n  b.icon.setAttribute('transform', 'translate(' + (b.x + b.w / 2 - 12 * sc).toFixed(1) + ',' + (y + px(7)).toFixed(1) + ') scale(' + sc.toFixed(3) + ')');\n  const yt = y + px(7 + 18 + 5 + fs.btitle * 0.8);\n  b.title.setAttribute('y', yt.toFixed(1));\n  b.value.setAttribute('y', (yt + px(fs.bvalue + 2)).toFixed(1));\n  b.cy = cy;\n}\n\n// 글자가 상자보다 넓으면(좁은 패널) 그 글자만 줄인다(화면 11px 까지) — onRender 가 값을 넣은 뒤에도 부른다\nfunction fit(node, maxW) {\n  node.style.fontSize = '';\n  const len = node.getComputedTextLength();\n  if (len > maxW) node.style.fontSize = Math.max(px(fs.small), (parseFloat(getComputedStyle(node).fontSize) * maxW) / len).toFixed(1) + 'px';\n}\n\n\n// 머리 줄 — 위: 시각(작은 글자), 아래: 요청량 · 발급 p95 · Ready Pod · 상태(가로 자리는 onRender 가 글자 길이를 재서 정한다)\nconst head = layer('headline');\nconst hy = px(fs.time + fs.head + 10);\nconst t = {\n  time: text(head, 48, px(fs.time + 3).toFixed(1), 'lf-time'),\n  rps: text(head, 48, hy.toFixed(1), 'lf-head lf-rps'),\n  p95: text(head, 400, hy.toFixed(1), 'lf-head'),\n  pods: text(head, 900, hy.toFixed(1), 'lf-head lf-white'),\n  stateDot: el('circle', { cx: 1300, cy: (hy - px(fs.head * 0.35)).toFixed(1), r: px(5).toFixed(1), class: 'lf-state-dot' }, head),\n  state: text(head, 1320, hy.toFixed(1), 'lf-head'),\n};\n\n// 공용 구간 묶음(점선 — 입구 도착 · 입장 검사를 감싼다) · 상자 — Valkey · RDS 상자는 가운데 위아래\nconst gTop = yc - boxHmax / 2 - px(fs.small + 7); // 수정 10 — 묶음 여백도 78%(위 9 → 7 · 아래 8 → 6 · 좌우 12 → 9)\nconst gBottom = yc + boxHmax / 2 + px(6);\nconst gL = X.cf[0] - 9;\nconst gR = X.gate[0] + X.gate[1] + 9;\nel('rect', { x: gL, y: gTop.toFixed(1), width: gR - gL, height: (gBottom - gTop).toFixed(1), rx: 8, class: 'lf-group' }, layer('nodes'));\ntext(layer('nodes'), (gL + gR) / 2, (gTop + px(fs.small + 2)).toFixed(1), 'lf-caption', 'middle').textContent = '공용 구간';\nconst redisY = yc - boxHmax / 2 - px(5);\nconst rdsY = yc + boxHmax / 2 + px(5);\nconst nodes = {\n  user: box('user', 'user', yc, 'lf-front'),\n  cf: box('cf', 'cf', yc, 'lf-front lf-shared'),\n  gate: box('gate', 'gate', yc, 'lf-front lf-shared'),\n  tg: box('tg', 'tg', yc, 'lf-front'),\n  redis: box('redis', 'end', redisY, 'lf-redis'),\n  rds: box('rds', 'end', rdsY, 'lf-rds'),\n};\nel('path', { d: 'M' + (X.user[0] + X.user[1]) + ',' + yc.toFixed(1) + ' L' + X.tg[0] + ',' + yc.toFixed(1), class: 'lf-link' }, layer('links'));\n\nhtmlNode.lf = {\n  t: t, nodes: nodes, el: el, text: text, fit: fit, px: px, fs: fs, layer: layer, setValue: setValue,\n  flows: [], live: false, raf: 0, clockAt: 0, u: u, svg: svg, W: W, H: H, headFs: px(fs.head),\n  X: X, yc: yc, top: top, bottom: bottom, redisY: redisY, rdsY: rdsY, boxH: boxHmax, moveBox: moveBox,\n  root: htmlNode.querySelector('.lf'), empty: htmlNode.querySelector('.lf-empty span'),\n};\n\n// 입자 — 흐름(path)마다 점 n 개가 ms 동안 한 바퀴. 범위 끝이 지금일 때만 움직인다\nlet last = 0;\nfunction frame(ts) {\n  const lf = htmlNode.lf;\n  if (!lf || !svg.isConnected) return;\n  const dt = last ? Math.min(ts - last, 100) : 16;\n  last = ts;\n  if (lf.live) {\n    for (const f of lf.flows) {\n      f.phase = (f.phase + dt / f.ms) % 1;\n      for (let i = 0; i < f.dots.length; i++) {\n        const p = f.path.getPointAtLength(((f.phase + i / f.dots.length) % 1) * f.len);\n        f.dots[i].setAttribute('cx', p.x.toFixed(1));\n        f.dots[i].setAttribute('cy', p.y.toFixed(1));\n      }\n    }\n    if (ts - lf.clockAt > 1000 && lf.clock) {\n      lf.clockAt = ts;\n      lf.clock();\n    }\n  }\n  lf.raf = requestAnimationFrame(frame);\n}\nhtmlNode.lf.raf = requestAnimationFrame(frame);\n// Pod 툴팁(수정 10 추가) — 마우스 · 포커스. 내용 = 이름 · 요청량 · 상태(onRender 가 lf.podInfo 에), 노드 = 자원 지도 패널이 문서 이벤트\n// 'tetra-infra:pods' 로 알려 준 Pod → 노드(자원 지도 쿼리 placement — 이 패널 쿼리는 그대로, 지도가 없으면 노드 줄은 뺀다).\n// 마우스를 올린 Pod 는 'tetra-infra:hover' 로 알려 자원 지도가 같은 Pod 육각형을 밝게 한다. 이벤트는 같은 화면(문서) 안에서만 돈다 — 밖으로 보내지 않는다\nconst tipEl = htmlNode.querySelector('.lf-tip');\nconst rootEl = htmlNode.querySelector('.lf');\nconst lf = htmlNode.lf;\nlf.podInfo = {};\nlf.podNode = (htmlNode.lfPrev && htmlNode.lfPrev.podNode) || {};\nlf.hover = null;\nfunction tipLine(txt, cls) {\n  const d = document.createElement('div');\n  if (cls) d.className = cls;\n  d.textContent = txt;\n  tipEl.appendChild(d);\n}\nfunction place(cx, cy) {\n  tipEl.style.display = 'block';\n  const box = rootEl.getBoundingClientRect();\n  let x = cx - box.left + 14;\n  let y = cy - box.top + 14;\n  if (x + tipEl.offsetWidth > box.width - 4) x = cx - box.left - tipEl.offsetWidth - 14;\n  if (y + tipEl.offsetHeight > box.height - 4) y = box.height - tipEl.offsetHeight - 4;\n  tipEl.style.left = Math.max(4, x) + 'px';\n  tipEl.style.top = Math.max(4, y) + 'px';\n}\n// 상자 툴팁(수정 13) — 1줄 설명 1(12px 굵게) · 2줄 설명 2(값 · 색 조각 그대로) · 3줄 긴 설명(11px #9AABC2). 내용은 onRender 가 lf.boxInfo 에\nlf.boxInfo = {};\nlf.hoverBox = null;\nlf.showBox = (k, cx, cy) => {\n  const info = lf.boxInfo[k];\n  if (!info) return;\n  if (lf.hover) lf.hidePod();\n  while (tipEl.firstChild) tipEl.removeChild(tipEl.firstChild);\n  tipLine(info.d1, 'lf-tt');\n  const line = document.createElement('div');\n  line.className = 'lf-tdesc';\n  for (const [txt, cls] of info.d2) {\n    const sp = document.createElement('span');\n    if (cls) sp.className = cls;\n    sp.textContent = txt;\n    line.appendChild(sp);\n  }\n  tipEl.appendChild(line);\n  tipLine(info.long, 'lf-tdesc lf-tlong');\n  place(cx, cy);\n  lf.hoverBox = { k: k, x: cx, y: cy };\n};\nlf.hideBox = () => {\n  tipEl.style.display = 'none';\n  lf.hoverBox = null;\n};\nfor (const b of Object.values(lf.nodes)) {\n  b.g.addEventListener('mouseenter', (ev) => lf.showBox(b.key, ev.clientX, ev.clientY));\n  b.g.addEventListener('mousemove', (ev) => lf.showBox(b.key, ev.clientX, ev.clientY));\n  b.g.addEventListener('mouseleave', () => lf.hideBox());\n  b.g.addEventListener('focus', () => {\n    const r = b.rect.getBoundingClientRect();\n    lf.showBox(b.key, r.right, r.top + r.height / 2);\n  });\n  b.g.addEventListener('blur', () => lf.hideBox());\n}\nlf.showPod = (p, cx, cy) => {\n  const info = lf.podInfo[p];\n  if (!info) {\n    lf.hidePod();\n    return;\n  }\n  while (tipEl.firstChild) tipEl.removeChild(tipEl.firstChild);\n  tipLine('Pod ' + p, 'lf-tt');\n  const line = document.createElement('div');\n  const a = document.createElement('span');\n  a.textContent = info.rate;\n  const b = document.createElement('span');\n  b.className = 'lf-ts' + info.lv;\n  b.textContent = ' · ' + info.state;\n  line.appendChild(a);\n  line.appendChild(b);\n  tipEl.appendChild(line);\n  if (lf.podNode[p]) tipLine('노드 ' + lf.podNode[p], '');\n  if (info.note) tipLine(info.note, 'lf-tsub');\n  lf.hoverBox = null;\n  place(cx, cy);\n  if (!lf.hover || lf.hover.p !== p) document.dispatchEvent(new CustomEvent('tetra-infra:hover', { detail: { p: p } }));\n  lf.hover = { p: p, x: cx, y: cy };\n};\nlf.hidePod = () => {\n  tipEl.style.display = 'none';\n  if (lf.hover) document.dispatchEvent(new CustomEvent('tetra-infra:hover', { detail: { p: null } }));\n  lf.hover = null;\n};\nconst onPods = (ev) => {\n  lf.podNode = (ev.detail && ev.detail.nodes) || {};\n  if (lf.hover) lf.showPod(lf.hover.p, lf.hover.x, lf.hover.y);\n};\nif (htmlNode.lfPrev) document.removeEventListener('tetra-infra:pods', htmlNode.lfPrev.onPods); // onInitOnResize — 앞 처리기를 뗀다\ndocument.addEventListener('tetra-infra:pods', onPods);\nhtmlNode.lfPrev = { onPods: onPods, get podNode() { return htmlNode.lf ? htmlNode.lf.podNode : {}; } };\ndocument.dispatchEvent(new CustomEvent('tetra-infra:ask')); // 자원 지도가 먼저 그려졌으면 다시 알려 달라\nhtmlNode.onpanelwillunmount = () => {\n  if (htmlNode.lf) cancelAnimationFrame(htmlNode.lf.raf);\n  document.removeEventListener('tetra-infra:pods', onPods);\n  if (htmlNode.lf && htmlNode.lf.hover) document.dispatchEvent(new CustomEvent('tetra-infra:hover', { detail: { p: null } }));\n};\n",
-        "onRender": "// Tetra 이벤트 대시보드 · 기본 범위 — onRender 맨 앞(그림 코드의 return 과 상관없이 돈다). 고른 이벤트의 '이벤트 전체'(위 링크와 같은 계산 —\n// 데이터 구간 앞뒤 5분, 진행 중이면 끝 = now 라 계속 따라간다)로 시간 범위를 옮긴다. 옮기는 때는 둘뿐:\n//   주소에 from · to 없이 열었을 때 — Grafana 가 대시보드 기본 범위를 주소에 적어 두므로 '범위 = 기본값(codeData.range.from · to)'으로 안다\n//   이벤트 변수를 바꿨을 때 — 범위는 그대로인데 이벤트만 바뀜(뒤로 가기 · 링크처럼 범위도 같이 바뀌면 그대로)\n// 주소에 from · to 가 있거나 사람이 범위를 바꾸면 그대로 두고, 옮기기 전에 범위가 바뀌면 취소한다. 이벤트 범위는 이 패널 쿼리\n// (codeData.range.from_ref · to_ref — 값 ms(끝 −1 = 진행 중 → now), 라벨 event_id)에서 읽는다 — event_id 가 지금 변수와 같을 때만(변수를 바꾼 직후 앞 이벤트\n// 결과로 옮기지 않게). 하는 일은 변수 읽기와 주소 바꾸기(replace — 뒤로 가기 기록을 늘리지 않는다)뿐, 밖으로 요청하지 않는다\n(() => {\n  const cfg = codeData.range;\n  const loc = htmlGraphics.locationService;\n  if (!cfg || !loc) return;\n  const event = getTemplateSrv().replace('${event}');\n  if (!event || event.indexOf('$') >= 0) return; // 변수를 아직 못 읽었다\n  const st = htmlNode.eventRange || (htmlNode.eventRange = { event: null, range: null, pending: null, moves: [] });\n  const q = loc.getSearchObject();\n  const range = String(q.from) + '|' + String(q.to);\n  if (st.event === null) {\n    const bare = (q.from === undefined && q.to === undefined) || (q.from === cfg.from && q.to === cfg.to);\n    st.pending = bare ? event : null;\n  } else if (event !== st.event) {\n    st.pending = range === st.range ? event : null;\n  } else if (range !== st.range) {\n    st.pending = null; // 범위가 바뀌었다(사람 · 링크) — 옮기지 않는다\n  }\n  st.event = event;\n  st.range = range;\n  if (st.pending !== event) return;\n\n  const ms = (refId) => {\n    for (const f of data.series || []) {\n      if (f.refId !== refId) continue;\n      const v = f.fields.find((x) => x.type === 'number');\n      if (v && v.labels && v.labels.event_id === event && v.values.length) return Math.round(v.values[v.values.length - 1]);\n    }\n    return null;\n  };\n  const from = ms(cfg.from_ref);\n  const to = ms(cfg.to_ref);\n  if (!(from > 0 && (to === -1 || to > from))) return; // 이 이벤트 결과가 아직 없다 — 다음 그림에서\n  st.pending = null;\n  const now = Date.now();\n  st.moves = st.moves.filter((t) => now - t < 60000);\n  if (st.moves.length >= 3) return; // 되풀이 막기 — 1분에 세 번까지\n  st.moves.push(now);\n  const target = { from: String(from), to: to === -1 ? 'now' : String(to) };\n  st.range = target.from + '|' + target.to;\n  loc.partial(target, true);\n})();\n// Tetra / 이벤트 인프라 · 트래픽 라이브 — onRender: 패널 데이터(data.series)로 값 · Pod 상자 · 흐름을 고친다\n// 범위 끝이 지금(90초 안)이면 '지금 값' + 움직이는 점, 아니면 멈춘 그림 + '범위 최대 (그 시각)'. codeData.keys = refId → 이름\n// 요청량 · Pod 막대 · RDS 점(codeData.recent)은 지금 모드에서 최근 10초(점 간격 5초 × 2) 최대 — 1초 점 최대라 몰림 한 초가 바로 사라지지 않게\n// 데이터 없음(수정 6) — 지금 모드에서 범위 끝 최근 5분 앱 수집(alive_rec = 계층 상태 카드와 같은 규칙)이 없으면 이 이벤트 값(머리 요청량 · p95 · Ready ·\n// 상태, 접속 중, 이 이벤트 서버, Pod 줄)은 '–' · '마지막 HH:MM' · '판정 없음'. 공용(입구 · 입장 · RDS)은 그대로(제 데이터).\n// Valkey 상자(수정 7)는 Valkey 수집(redis_up 1)이 범위 끝에서 5분 넘었으면 '–' · '마지막 HH:MM' — 같은 쿼리의 라벨 k=valkey_last(시각, 초)\nconst lf = htmlNode.lf;\nif (!lf) return;\nconst cfg = codeData;\nconst now = Date.now();\nconst to = data.timeRange ? data.timeRange.to.valueOf() : now;\nconst from = data.timeRange ? data.timeRange.from.valueOf() : now;\nconst live = now - to < 90000;\nlf.live = live;\n\n// 이름별 계열 {t, v, labels}\n// CloudWatch 1분 점(codeData.cw_done — 입구 도착 · 입장 검사)은 범위 끝까지 끝난 분만(점 시각 + 60초 ≤ 범위 끝) — 칸 · 이력의 cw_done 과 같다\nconst cwDone = new Set(cfg.cw_done || []);\nconst series = {};\nfor (const f of data.series || []) {\n  const key = cfg.keys[f.refId];\n  const tf = f.fields.find((x) => x.type === 'time');\n  const vf = f.fields.find((x) => x.type === 'number');\n  if (!key || !tf || !vf) continue;\n  let t = Array.from(tf.values);\n  let v = Array.from(vf.values);\n  if (cwDone.has(key)) {\n    const keep = t.map((x) => x + cfg.cw_period * 1000 <= to);\n    t = t.filter((_, i) => keep[i]);\n    v = v.filter((_, i) => keep[i]);\n  }\n  (series[key] = series[key] || []).push({ t: t, v: v, labels: vf.labels || {} });\n}\nconst ok = (x) => x !== null && x !== undefined && !Number.isNaN(x);\n\n// 지금 = 마지막 값(5분 안 — CloudWatch 는 1~3분 늦다), 최근 최대 키는 마지막 점부터 recent_ms 안 최대. 범위 = 최대와 그 시각\nconst recent = new Set(cfg.recent || []);\nfunction pick(s, key) {\n  let v = null;\n  let at = null;\n  if (live && recent.has(key)) {\n    let last = null;\n    for (let i = s.v.length - 1; i >= 0; i--) {\n      if (!ok(s.v[i])) continue;\n      if (last === null) {\n        if (now - s.t[i] >= 300000) break;\n        last = s.t[i];\n      }\n      if (last - s.t[i] >= cfg.recent_ms) break;\n      if (v === null || s.v[i] > v) {\n        v = s.v[i];\n        at = s.t[i];\n      }\n    }\n  } else if (live) {\n    for (let i = s.v.length - 1; i >= 0; i--) {\n      if (!ok(s.v[i])) continue;\n      if (now - s.t[i] < 300000) {\n        v = s.v[i];\n        at = s.t[i];\n      }\n      break;\n    }\n  } else {\n    for (let i = 0; i < s.v.length; i++) {\n      if (ok(s.v[i]) && (v === null || s.v[i] > v)) {\n        v = s.v[i];\n        at = s.t[i];\n      }\n    }\n  }\n  return { v: v, at: at };\n}\nconst one = (key) => ((series[key] || [])[0] ? pick(series[key][0], key) : { v: null, at: null });\nconst perPod = (key) => {\n  const out = {};\n  for (const s of series[key] || []) if (s.labels.p) out[s.labels.p] = pick(s, key).v;\n  return out;\n};\n\n// 글자\nconst pad = (n) => String(n).padStart(2, '0');\nconst kst = (ms) => {\n  const d = new Date(ms + 9 * 3600000);\n  return pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes());\n};\nconst commas = (s) => s.replace(/\\B(?=(\\d{3})+(?!\\d))/g, ',');\nconst n0 = (x) => (ok(x) ? commas(String(Math.round(x))) : '–');\nconst rate = (x) => (!ok(x) ? '–' : x < 10 ? x.toFixed(1) : n0(x));\nconst at = (r) => (!live && r.at ? ' (' + kst(r.at) + ')' : '');\nconst set = (node, s) => {\n  node.textContent = s;\n};\n\nconst rps = one('rps');\nconst p95 = one('p95');\nconst errR = one('err');\nconst ready = one('ready');\nconst max = one('hpa_max');\nconst desired = one('hpa_desired');\nconst sessions = one('sessions');\nconst empty = !series.ready && !series.rps && !series.sessions;\nconst rec = {}; // 쿼리 alive_rec 라벨 k → 값(app = 최근 5분 앱 up 최대, valkey_last = Valkey 마지막 수집 시각 초)\nfor (const s of series.alive_rec || []) {\n  const v = s.v.filter(ok);\n  if (v.length) rec[s.labels.k || 'app'] = v[v.length - 1];\n}\nconst noData = live && !empty && !(ok(rec.app) && rec.app > 0);\nconst vkNo = live && !empty && !(ok(rec.valkey_last) && to / 1000 - rec.valkey_last < 300);\nconst vkLastTxt = ok(rec.valkey_last) ? '마지막 ' + kst(rec.valkey_last * 1000) : '최근 5분 데이터 없음';\n// 그 계열의 마지막 점 시각 → '마지막 HH:MM'\nconst lastTxt = (key) => {\n  const s0 = (series[key] || [])[0];\n  if (s0) for (let i = s0.v.length - 1; i >= 0; i--) if (ok(s0.v[i])) return '마지막 ' + kst(s0.t[i]);\n  return '최근 5분 데이터 없음';\n};\nlf.root.classList.toggle('is-empty', empty);\nset(lf.empty, empty ? cfg.empty : '');\n\n// 머리 줄\nlf.clock = live\n  ? () => {\n      const d = new Date(Date.now() + 9 * 3600000);\n      set(lf.t.time, '실시간 · ' + pad(d.getUTCHours()) + '시 ' + pad(d.getUTCMinutes()) + '분 ' + pad(d.getUTCSeconds()) + '초 KST');\n    }\n  : null;\nif (live) lf.clock();\nelse set(lf.t.time, '범위 최대 · ' + kst(from) + '–' + kst(to) + ' KST');\nset(lf.t.rps, '요청량 ' + (noData ? '– · ' + lastTxt('rps') : rate(rps.v) + ' req/s' + at(rps)));\nconst p95lv = !ok(p95.v) ? 0 : p95.v >= cfg.p95_danger ? 3 : p95.v >= cfg.p95_warn ? 2 : 0;\nset(lf.t.p95, 'p95 ' + (!noData && ok(p95.v) ? n0(p95.v * 1000) + 'ms' : '–') + ' · 기준 ' + n0(cfg.p95_warn * 1000) + 'ms' + at(p95));\nlf.t.p95.setAttribute('class', 'lf-head lf-lv' + (noData ? 0 : p95lv));\nset(lf.t.pods, 'Ready Pod ' + (noData ? '– / ' + n0(max.v) + ' · ' + lastTxt('ready') : n0(ready.v) + ' / ' + n0(max.v) + at(ready)));\n\n// 상태 — 위험(5xx ≥ 2% · p95 ≥ 2초) > 주의(5xx ≥ 1% · p95 ≥ 500ms · Pod 최대) > 확장 중(KEDA 목표 > Ready) > 정상\nlet lv = 0;\nif ((ok(errR.v) && errR.v >= cfg.err_danger) || p95lv === 3) lv = 3;\nelse if ((ok(errR.v) && errR.v >= cfg.err_warn) || p95lv === 2 || (ok(ready.v) && ok(max.v) && max.v > 0 && ready.v >= max.v)) lv = 2;\nelse if (ok(desired.v) && ok(ready.v) && desired.v > ready.v) lv = 1;\nconst words = ['정상', '확장 중', '주의', '위험'];\nset(lf.t.state, empty ? '–' : noData ? '판정 없음' : words[lv]);\nlf.t.state.setAttribute('class', 'lf-head lf-lv' + (noData ? 'nd' : lv));\nlf.t.stateDot.setAttribute('class', 'lf-state-dot lf-lv' + (noData ? 'nd' : lv));\n// 머리 줄 자리 — 글자 길이를 재서 요청량 · p95 · Ready Pod · 상태를 왼쪽부터 차례로(지난 범위는 '(시각)'이 붙어 길어진다)\n// 좌우 여백 48 안에 들지 않으면(좁은 패널) 큰 글자만 그만큼 줄인다\nconst gap = lf.px(24); // 머리 숫자 사이(화면 24px)\nconst heads = [lf.t.rps, lf.t.p95, lf.t.pods, lf.t.state];\nfunction placeHead() {\n  let hx = 48;\n  for (const node of heads.slice(0, 3)) {\n    node.setAttribute('x', hx.toFixed(1));\n    hx += (node.getComputedTextLength() || 260) + gap;\n  }\n  lf.t.stateDot.setAttribute('cx', (hx + lf.px(5)).toFixed(1));\n  lf.t.state.setAttribute('x', (hx + lf.px(14)).toFixed(1));\n}\nlf.svg.style.setProperty('--fs-head', lf.headFs.toFixed(1) + 'px');\nconst textW = heads.reduce((a, n) => a + (n.getComputedTextLength() || 0), 0);\nconst room = lf.W - 96 - 3 * gap - lf.px(14);\nif (textW > room) lf.svg.style.setProperty('--fs-head', ((lf.headFs * room) / textW).toFixed(1) + 'px');\nplaceHead();\n\n// 상자 값(수정 13 — 아이콘 · 제목 · 값, 설명은 툴팁). 값 줄 앞말(실행 · 명령 · 연결)은 설명이 말하니 뺐다(단위는 남김)\nconst cf = one('cf_req');\nconst gate = one('gate');\nconst scrape = one('scrape');\nconst rcpu = one('redis_cpu');\nconst ops = one('redis_ops');\nconst conn = one('rds_conn');\nconst dcpu = one('rds_cpu');\nconst nPods = Object.values(perPod('pod_ready')).filter(ok).length; // Pod 상자 수와 같다\n// 값 줄(수정 14) = 숫자(15px 굵게) + 한 칸 + 단위(11px 회색) — 데이터 없음 '–' 은 단위 없이(지금 규칙 그대로)\nlf.setValue(lf.nodes.user.value, noData ? '–' : n0(sessions.v), noData ? '' : '명');\nlf.setValue(lf.nodes.cf.value, rate(ok(cf.v) ? cf.v / 60 : null), 'req/s');\nlf.setValue(lf.nodes.gate.value, rate(ok(gate.v) ? gate.v / 60 : null), '/s');\nlf.setValue(lf.nodes.tg.value, noData ? '–' : rate(rps.v), noData ? '' : 'req/s');\nlf.setValue(lf.nodes.redis.value, vkNo ? '–' : n0(ops.v), vkNo ? '' : '/s');\nlf.setValue(lf.nodes.rds.value, n0(conn.v), '/ ' + cfg.rds_max);\n// 이 이벤트 서버 = 5xx(1분, 0 보다 크면 위험색) · 요청량의 수집 간격 평균(1초 수집이면 '1초 평균', 15초면 '15초 평균')\nconst scrapeS = !noData && ok(scrape.v) ? (scrape.v <= 1.5 ? 1 : Math.round(scrape.v)) : null;\nconst errOk = !noData && ok(errR.v);\nconst errTxt = '5xx ' + (errOk ? (errR.v * 100).toFixed(1) + '%' : '–');\nconst pct0 = (x, k) => (ok(x) ? n0(x * k) + '%' : '–');\nconst evConn = one('rds_ev');\nconst evTxt = ok(evConn.v) ? ' · 이 이벤트 ' + n0(evConn.v) : '';\n// 상자 툴팁(수정 13 — 상자 안 설명 줄을 뺐다): 설명 1(굵게) · 설명 2(값 · 색 조각 [글자, class]) · 긴 설명. 예전 설명 줄의 값(5xx · 수집 간격 평균 · Valkey CPU ·\n// RDS CPU · 이 이벤트 연결 · 마지막 시각)은 모두 여기에 — 자리 제약이 없어 수정 10 에서 줄인 문구는 원래대로\nconst descs = {\n  user: ['활성 세션 수', [[noData ? lastTxt('sessions') : 'Valkey 세션 기준', '']],\n    '활성 세션 수 — 이 이벤트 Valkey 세션 기준(tetra_event_sessions_active)'],\n  cf: ['CloudFront 요청', [['공용 · 1분 평균', '']],\n    'CloudFront Requests — 공용 구간이라 모든 테넌트 합, CloudWatch 1분 합 ÷ 60, 범위 끝까지 끝난 분만'],\n  gate: ['api-gate 실행', [['공용 · 1분 평균', '']],\n    'api-gate(CloudFront Function) 실행 수 — 공용, CloudWatch 1분 합 ÷ 60, 범위 끝까지 끝난 분만'], // 'Function' 바로 뒤 여는 괄호는 build.py JS 금지어\n  tg: ['ALB → Pod ' + (noData ? '' : nPods + '개 ') + '합', [[errTxt, errOk && errR.v > 0 ? 'lf-bad' : ''], [scrapeS ? ' · ' + scrapeS + '초 평균' : '', '']],\n    'ALB 대상 그룹 → 이 이벤트 Pod 합 요청량(앱 지표) · 5xx 비율(1분) — 요청량 = Pod 마다 마지막 수집 간격의 평균(1초 수집이면 1초 평균)'],\n  redis: ['Valkey 명령 수', [[vkNo ? 'CPU – · ' + vkLastTxt : 'CPU ' + pct0(rcpu.v, 100), '']],\n    'Valkey 명령 수/s(이 이벤트) · CPU(코어 — 100% = 단일 스레드 상한) — 지금 모드에서 최근 5분 Valkey 수집(redis_up)이 없으면 – · 마지막 시각'],\n  rds: ['RDS 연결 수', [['CPU ' + pct0(dcpu.v, 1) + evTxt, '']],\n    'RDS 연결 수 / 최대 ' + cfg.rds_max + ' · CPU — 공용(CloudWatch 1분), 이 이벤트 = 이 이벤트 Hikari 연결 수'],\n};\nfor (const [k, b] of Object.entries(lf.nodes)) {\n  const [d1, d2, long] = descs[k];\n  lf.boxInfo[k] = { d1: d1, d2: d2, long: long };\n  b.g.setAttribute('aria-label', b.name + ' ' + b.value.textContent + ' — ' + d1 + ' ' + d2.map((x) => x[0]).join(''));\n  lf.fit(b.title, b.inner);\n  lf.fit(b.value, b.inner);\n}\nif (lf.hoverBox) lf.showBox(lf.hoverBox.k, lf.hoverBox.x, lf.hoverBox.y); // 새로고침 — 열려 있던 상자 툴팁은 새 값으로\n\n// Pod 상자 — 지금: 마지막 Ready(1 정상 · 0 기동 중), 범위: 범위 안에 있던 Pod 모두(값은 범위 최대)\nconst readyBy = perPod('pod_ready');\nconst rpsBy = perPod('pod_rps');\nconst cpuBy = perPod('pod_cpu');\nconst dbBy = perPod('rds_pod'); // Pod별 DB 커넥션 대여/s\nconst names = noData ? [] : Object.keys(readyBy).filter((p) => ok(readyBy[p])).sort(); // 데이터 없음이면 Pod 줄 없음(가운데에 안내) — 모두 그린다(수정 9)\nconst podLayer = lf.layer('pods');\nconst links = lf.layer('links');\nconst dotLayer = lf.layer('dots');\nwhile (podLayer.firstChild) podLayer.removeChild(podLayer.firstChild);\nwhile (dotLayer.firstChild) dotLayer.removeChild(dotLayer.firstChild);\nwhile (links.children.length > 1) links.removeChild(links.lastChild); // 첫 path = 사용자 → 대상 그룹(뼈대)\n// 세로(수정 9): Pod 줄 간격 = 남는 높이(머리 줄 아래 ~ 범례 위) ÷ Pod 수, 화면 codeData.pod_row(14 ~ 24px) — Pod 묶음 · 앞 상자 · Valkey · RDS 는\n// 그림 세로 가운데. 14px 로 한 열에 다 안 들어가면(설계 최대 Pod 수를 넘음) 두 열(X.pods2) — 열 위 · 아래에 묶음 선 자리(화면 18px씩)를 남긴다.\n// '+N' 은 쓰지 않는다(두 열로도 14px 가 안 되면 줄 간격을 그만큼 줄인다). 상자 높이 = 줄 간격 − 3px(18px 아래는 − 2px, 24px 까지).\n// 막대(Pod 요청량)는 글자 뒤 — 작은 상자(16px 아래)는 막대를 바닥에 붙이고 가늘게(글자 아랫부분 g · q · j 가 막대에 잘리지 않게)\nconst u = lf.u;\nconst rowPx = cfg.pod_row || [14, 24];\nconst minRow = lf.px(rowPx[0]);\nconst maxRow = lf.px(rowPx[1]);\nconst avail = lf.bottom - lf.top - 2 * lf.px(13); // 수정 10 추가 — 목록 위 단위 'Pod · req/s' 자리(위아래 같게 빼 Pod 묶음은 그대로 가운데)\nconst two = names.length * minRow > avail;\nconst lane = two ? lf.px(18) : 0;\nconst perCol = two ? Math.ceil(names.length / 2) : names.length;\nconst rowH = perCol ? Math.min(maxRow, (avail - 2 * lane) / perCol) : maxRow;\nconst boxh = Math.min(rowH - lf.px(rowH >= lf.px(18) ? 3 : 2), lf.px(24));\nconst small = boxh < lf.px(16);\nconst top = lf.yc - (perCol * rowH) / 2;\nconst cols = two ? lf.X.pods2 : [lf.X.pods];\n// Valkey · RDS 상자 자리(수정 14 추가) — Pod 목록 위에서 1/3 · 2/3 높이에 상자 가운데(빨간 묶음은 위로, 보라 묶음은 아래로 따로 퍼지게).\n// Pod 가 적어 목록이 짧아도 두 상자 사이 빈 간격은 화면 60px 이상, 상자는 머리 줄 아래 ~ 범례 위 안\n{\n  const blockH = perCol * rowH;\n  let ry = top + blockH / 3;\n  let dy = top + (blockH * 2) / 3;\n  const sep = lf.boxH + lf.px(61); // 60px 이상(반올림 몫 1px)\n  if (dy - ry < sep) {\n    ry = lf.yc - sep / 2;\n    dy = lf.yc + sep / 2;\n  }\n  ry = Math.max(lf.top + lf.boxH / 2, ry);\n  dy = Math.min(lf.bottom - lf.boxH / 2, dy);\n  lf.redisY = ry;\n  lf.rdsY = dy;\n  lf.moveBox(lf.nodes.redis, ry);\n  lf.moveBox(lf.nodes.rds, dy);\n}\nconst maxRps = Math.max(0.0001, ...names.map((p) => rpsBy[p] || 0));\nconst podInfo = {}; // Pod 이름 → 툴팁 내용(수정 10 추가)\nconst flows = [];\nfunction flow(d, cls, dotCls, n, ms, phase) {\n  const path = lf.el('path', { d: d, class: 'lf-link ' + cls }, links);\n  if (!live || n <= 0) return;\n  const dots = [];\n  for (let i = 0; i < n; i++) dots.push(lf.el('circle', { r: u(4).toFixed(1), class: dotCls, cx: -10, cy: -10 }, dotLayer));\n  flows.push({ path: path, len: path.getTotalLength(), dots: dots, ms: ms, phase: phase });\n}\nconst density = (x, k, lo, hi) => (ok(x) && x > 0 ? Math.max(lo, Math.min(hi, Math.round(k * Math.log10(x + 1) + lo))) : 0);\nconst f1 = (x) => x.toFixed(1);\n// 꺾은선 → 모서리를 반지름 r 로 둥글린 path 조각(' L … Q …') — 첫 점은 앞 조각의 끝(M 은 부르는 쪽)\nfunction rounded(pts, r) {\n  let d = '';\n  for (let i = 1; i < pts.length; i++) {\n    const [x0, y0] = pts[i - 1];\n    const [x1, y1] = pts[i];\n    if (i === pts.length - 1) {\n      d += ' L' + f1(x1) + ',' + f1(y1);\n      break;\n    }\n    const [x2, y2] = pts[i + 1];\n    const l1 = Math.hypot(x1 - x0, y1 - y0) || 1;\n    const l2 = Math.hypot(x2 - x1, y2 - y1) || 1;\n    const rr = Math.min(r, l1 / 2, l2 / 2);\n    d += ' L' + f1(x1 - ((x1 - x0) / l1) * rr) + ',' + f1(y1 - ((y1 - y0) / l1) * rr) + ' Q' + f1(x1) + ',' + f1(y1) + ' ' +\n      f1(x1 + ((x2 - x1) / l2) * rr) + ',' + f1(y1 + ((y2 - y1) / l2) * rr);\n  }\n  return d;\n}\nconst tgR = lf.X.tg[0] + lf.X.tg[1];\nconst endL = lf.X.end[0];\nconst yc0 = lf.yc;\nconst curve = (x0, y0, x1, y1) => 'M' + f1(x0) + ',' + f1(y0) + ' C' + f1((x0 + x1) / 2) + ',' + f1(y0) + ' ' + f1((x0 + x1) / 2) + ',' + f1(y1) + ' ' +\n  f1(x1) + ',' + f1(y1);\n// 두 열 묶음 선 자리 — 왼쪽 열 → Valkey 는 오른쪽 열 위로(yt), → RDS 는 아래로(yb), 대상 그룹 → 오른쪽 열은 왼쪽 열 위로(ytb, yt 보다 위)\n// 두 열 사이 틈: 왼쪽 열 나가는 선(gxr Valkey · gxp RDS) · 오른쪽 열 들어오는 선(gxb). 교차는 ytb 줄이 gxb 에서 yt 줄을 한 번 넘는 것뿐\nconst c1 = cols[0];\nconst c2 = cols[cols.length - 1];\nconst yt = top - lane * 0.45;\nconst ytb = top - lane * 0.9;\nconst yb = top + perCol * rowH + lane * 0.5;\nconst gxr = c1[0] + c1[1] + lf.px(10);\nconst gxp = c1[0] + c1[1] + lf.px(16);\nconst gxb = c2[0] - lf.px(10);\nconst xr2 = c2[0] + c2[1] + lf.px(6);\nconst rad = lf.px(6);\nnames.forEach((p, i) => {\n  const c = two && i >= perCol ? 1 : 0;\n  const [x0, wid] = cols[c];\n  const xr = x0 + wid;\n  const y = top + (i - c * perCol) * rowH + (rowH - boxh) / 2;\n  const h = boxh;\n  const yp = y + h / 2;\n  const starting = readyBy[p] < 1; // 범위 모드는 범위 최대 — 한 번도 Ready 가 아니었던 Pod 만\n  const busy = ok(cpuBy[p]) && cpuBy[p] >= cfg.busy;\n  const g = lf.el('g', { class: 'lf-pod' + (starting ? ' starting' : busy ? ' busy' : ''), tabindex: 0, 'data-p': p,\n    'aria-label': 'Pod ' + p + ' ' + (starting ? '기동 중' : rate(rpsBy[p]) + ' req/s') }, podLayer);\n  lf.el('rect', { x: x0, y: f1(y), width: wid, height: f1(h), rx: 4 }, g);\n  // 툴팁 내용(수정 10 추가) — 상태 = 테두리와 같은 규칙(기동 중 · 바쁨 · 정상), 지난 범위면 범위 최대\n  podInfo[p] = { rate: starting ? '요청 없음' : rate(rpsBy[p]) + ' req/s' + (live ? '' : ' (범위 최대)'), lv: starting ? 1 : busy ? 2 : 0,\n    state: starting ? '기동 중' : busy ? '바쁨 (CPU ≥ ' + Math.round(cfg.busy * 100) + '%)' : '정상' };\n  g.addEventListener('mouseenter', (ev) => lf.showPod(p, ev.clientX, ev.clientY));\n  g.addEventListener('mousemove', (ev) => lf.showPod(p, ev.clientX, ev.clientY));\n  g.addEventListener('mouseleave', () => lf.hidePod());\n  g.addEventListener('focus', () => {\n    const r = g.getBoundingClientRect();\n    lf.showPod(p, r.right, r.top + r.height / 2);\n  });\n  g.addEventListener('blur', () => lf.hidePod());\n  if (!starting) {\n    const w = ((wid - lf.px(14)) * (rpsBy[p] || 0)) / maxRps;\n    const by = f1(y + h - lf.px(small ? 1.75 : 2.5));\n    lf.el('line', { x1: x0 + lf.px(7), x2: f1(x0 + lf.px(7) + w), y1: by, y2: by, class: 'lf-bar', 'stroke-width': f1(lf.px(small ? 1.5 : 2)) }, g);\n  }\n  const ty = f1(y + h / 2 + lf.px(lf.fs.pod) * (small ? 0.2 : 0.25)); // 글자 세로 가운데(위로 조금 — 아래에 막대)\n  lf.text(g, x0 + wid / 2, ty, 'lf-pod-v', 'middle').textContent = starting ? '기동 중' : rate(rpsBy[p]); // 값만(이름은 툴팁)\n  if (starting) return;\n  const phase = (i * 0.37) % 1; // Pod 마다 점이 겹치지 않게\n  const nIn = density(rpsBy[p], 3, 1, 8);\n  const nRedis = density(vkNo ? null : ops.v / Math.max(1, names.length), 2, 1, 4);\n  const nRds = density(dbBy[p], 2, 1, 4); // 대여가 없으면(0) 선만\n  // 들어오는 선 — 한 열(또는 왼쪽 열) = 대상 그룹에서 Pod 마다 부채꼴, 오른쪽 열 = 왼쪽 열 위로 넘어 틈(gxb)에서 내려온다\n  if (c === 0) flow(curve(tgR, yc0, x0, yp), '', 'lf-dot', nIn, 1500, phase);\n  else flow(curve(tgR, yc0, c1[0], ytb) + rounded([[c1[0], ytb], [gxb, ytb], [gxb, yp], [x0, yp]], rad), '', 'lf-dot', nIn, 1500, phase);\n  // 나가는 선 — 한 열(또는 오른쪽 열) = Pod 마다 Valkey · RDS 로 부채꼴, 왼쪽 열 = 틈에서 묶어 오른쪽 열 위(Valkey) · 아래(RDS)로 돌아간다\n  if (!two || c === 1) {\n    flow(curve(xr, yp, endL, lf.redisY), 'lf-link-redis', 'lf-dot-redis', nRedis, 1800, phase);\n    flow(curve(xr, yp, endL, lf.rdsY), 'lf-link-rds', 'lf-dot-rds', nRds, 1800, phase);\n  } else {\n    flow('M' + f1(xr) + ',' + f1(yp) + rounded([[xr, yp], [gxr, yp], [gxr, yt], [xr2, yt]], rad) + curve(xr2, yt, endL, lf.redisY).replace(/^M[^C]*/, ''),\n      'lf-link-redis', 'lf-dot-redis', nRedis, 1800, phase);\n    flow('M' + f1(xr) + ',' + f1(yp) + rounded([[xr, yp], [gxp, yp], [gxp, yb], [xr2, yb]], rad) + curve(xr2, yb, endL, lf.rdsY).replace(/^M[^C]*/, ''),\n      'lf-link-rds', 'lf-dot-rds', nRds, 1800, phase);\n  }\n});\nif (noData) {\n  lf.text(podLayer, lf.X.pods[0] + lf.X.pods[1] / 2, lf.yc.toFixed(1), 'lf-legend', 'middle').textContent = 'Pod: 최근 5분 데이터 없음 · ' + lastTxt('ready');\n} else if (names.length) { // 단위 한 번 — Pod 목록(두 열이면 두 열) 위 가운데\n  const ux = (c1[0] + c2[0] + c2[1]) / 2;\n  lf.text(podLayer, f1(ux), f1(top - lane - lf.px(5)), 'lf-unit', 'middle').textContent = 'Pod · req/s';\n}\nlf.podInfo = podInfo;\nif (lf.hover) { // 새로고침 — 열려 있던 툴팁은 같은 Pod 의 새 값으로(그 Pod 가 없어졌으면 닫는다)\n  if (podInfo[lf.hover.p]) lf.showPod(lf.hover.p, lf.hover.x, lf.hover.y);\n  else lf.hidePod();\n}\n\n// 사용자 → 대상 그룹 흐름(뼈대의 첫 path)\nconst main = links.firstChild;\nif (live && main) {\n  const n = noData ? 0 : density(rps.v, 6, 3, 30);\n  const dots = [];\n  for (let i = 0; i < n; i++) dots.push(lf.el('circle', { r: u(4.5).toFixed(1), class: 'lf-dot', cx: -10, cy: -10 }, dotLayer));\n  flows.push({ path: main, len: main.getTotalLength(), dots: dots, ms: 2500, phase: 0 });\n}\nlf.flows = flows;\n",
+        "css": "/* 상태색 · 글자 단계 — grafana.py PALETTE(팔레트 C) · TYPE_SCALE 에서 만든다 */\n:host { --ok: #2DB3A0; --ok-rgb: 45, 179, 160; --warn: #F0A04B; --warn-rgb: 240, 160, 75; --danger: #E3607A; --danger-rgb: 227, 96, 122; --info: #8291F2; --info-rgb: 130, 145, 242; --neutral: #61708A; --neutral-rgb: 97, 112, 138; --t-big: 18px; --t-head: 16px; --t-name: 13px; --t-sub: 12px; --t-small: 11px; }\n/* Tetra / 이벤트 인프라 · 트래픽 라이브 — 남색 바탕 · 상태색은 팔레트(--ok · --warn · --danger · --info, 맨 앞 변수), 요청 = 정보색 · Valkey = 위험색 ·\n   RDS = 보라. 글자는 onInit 이 글자 단계(--t-*)를 화면 px 로 --fs-* 에 넣는다(머리 16 · 안내 · Pod 11px — 수정 2 · 6, 상자 제목 12 · 값 15px 굵게 —\n   수정 13: Pod 아닌 상자 = 아이콘(선 1.5px #9FB3D9) · 제목 · 값, 설명은 툴팁 — 10px 글자는 더 쓰지 않는다).\n   판정 없음(수정 6 — 지금 모드에서 최근 5분 앱 수집 없음) = 글자 #8FA1B9.\n   선 굵기 --sw = 2.25px(화면) */\n.lf { position: relative; width: 100%; height: 100%; font-family: Inter, \"Noto Sans KR\", sans-serif; }\n.lf-svg { display: block; width: 100%; height: 100%; }\ntext { fill: #e6ecf5; font-size: var(--fs-small, 13px); }\n.lf-time { fill: #bcccdd; font-size: var(--fs-time, 14px); }\n.lf-head { font-size: var(--fs-head, 26px); font-weight: 600; }\n.lf-rps { fill: var(--info); }\n.lf-lv0 { fill: var(--ok); }\n.lf-lv1 { fill: var(--info); }\n.lf-lv2 { fill: var(--warn); }\n.lf-lv3 { fill: var(--danger); }\n.lf-lvnd { fill: #8fa1b9; }\n.lf-white { fill: #ffffff; }\n.lf-group { fill: none; stroke: #404d6b; stroke-dasharray: 5 5; }\n.lf-caption { fill: #8e9bb3; font-size: var(--fs-small, 13px); }\n.lf-box rect { fill: #182036; stroke: #404d6b; stroke-width: 1.5; }\n.lf-shared rect { stroke-dasharray: 7 5; }\n.lf-redis rect { stroke: var(--danger); }\n.lf-rds rect { stroke: #b877d9; stroke-dasharray: 7 5; }\n.lf-btitle { fill: #c9d5e4; font-size: var(--fs-btitle, 13px); font-weight: 700; }\n.lf-value { fill: #e6edf6; font-size: var(--fs-bvalue, 20px); font-weight: 700; }\n.lf-value .lf-vunit { fill: #9aabc2; font-size: var(--fs-small, 13px); font-weight: 400; } /* 수정 14 — 단위 11px 회색 */\n.lf-icon { fill: none; stroke: #9fb3d9; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }\n.lf-box { outline: none; }\n.lf-box:hover rect, .lf-box:focus rect { stroke-width: 2.5; }\n.lf-link { fill: none; stroke: #3d71b8; stroke-width: var(--sw, 2.25px); opacity: 0.8; }\n.lf-link-redis { stroke: var(--danger); }\n.lf-link-rds { stroke: #b877d9; stroke-dasharray: 6 5; }\n.lf-dot { fill: var(--info); }\n.lf-dot-redis { fill: var(--danger); }\n.lf-dot-rds { fill: #b877d9; }\n.lf-pod rect { fill: #12192e; stroke: var(--ok); stroke-width: 1.5; }\n.lf-pod.busy rect { stroke: var(--warn); }\n.lf-pod.starting rect { stroke: var(--info); stroke-dasharray: 5 4; }\n.lf-pod text { font-size: var(--fs-pod, 13px); }\n.lf-pod .lf-pod-name { fill: #bcccdd; }\n/* 수정 10 추가 — Pod 상자 = 값만(11px 굵게), 이름 · 상태 · 노드는 마우스 · 포커스 툴팁(자원 지도 툴팁과 같은 모양), 단위는 목록 위 'Pod · req/s' 한 번 */\n.lf-pod { outline: none; }\n.lf-pod .lf-pod-v { fill: #e6edf6; font-weight: 700; }\n.lf-pod.starting .lf-pod-v { fill: #bcccdd; font-weight: 400; }\n.lf-pod:hover rect, .lf-pod:focus rect { stroke: #ffffff; stroke-width: 2.5; }\n.lf-unit { fill: #9aabc2; font-size: var(--fs-small, 13px); }\n/* Pod 묶음 상자(Pod 가 codeData.pod_col_max 개를 넘을 때 — 안에 Pod 상자 두 열) */\n.lf-pbox-rect { fill: #10172b; stroke: rgba(var(--ok-rgb), 0.55); stroke-width: 1; }\n.lf-tip { position: absolute; z-index: 2; display: none; padding: 7px 10px; border: 1px solid #33405f; border-radius: 8px; background: #0b1122;\n          color: #e6ecf5; font-size: var(--t-sub, 12px); line-height: 17px; white-space: nowrap; pointer-events: none; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55); }\n.lf-tt { font-weight: 600; color: #ffffff; }\n.lf-tsub { color: #8e9bb3; }\n.lf-ts0 { color: var(--ok); }\n.lf-ts1 { color: var(--info); }\n.lf-ts2 { color: var(--warn); }\n.lf-tip { max-width: 340px; }\n.lf-tdesc { color: #9aabc2; font-size: var(--t-small, 11px); line-height: 16px; }\n.lf-tdesc .lf-bad { color: var(--danger); }\n.lf-tlong { white-space: normal; }\n.lf-bar { stroke: var(--ok); stroke-linecap: round; }\n.lf-legend { fill: #8e9bb3; font-size: var(--fs-small, 13px); }\n.lf-legend .lf-sw-req { fill: var(--info); }\n.lf-legend .lf-sw-redis { fill: var(--danger); }\n.lf-legend .lf-sw-rds { fill: #b877d9; }\n.lf-legend .lf-sw-ok { fill: var(--ok); }\n.lf-legend .lf-sw-warn { fill: var(--warn); }\n.lf-legend .lf-sw-info { fill: var(--info); }\n.lf-empty { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; }\n.lf-empty span { padding: 10px 20px; border: 1px solid #404d6b; border-radius: 6px; background: #12192e; color: #bcccdd; font-size: 16px; }\n.lf.is-empty .lf-empty { display: flex; }\n.lf.is-empty .lf-svg { opacity: 0.15; }\n",
+        "onInit": "// Tetra / 이벤트 인프라 · 트래픽 라이브 — onInit: 그림 뼈대(SVG)를 패널 크기에 맞춰 만들고 입자 움직임을 돌린다. 값 · Pod · 흐름은 onRender\n// 패널 데이터만 쓴다 — 외부 스크립트 · 네트워크 · 글자 실행 없음(build.py 금지어 검사). 글자는 textContent, 속성은 숫자 · 고정 글자만\n// 크기: viewBox 폭 1600 · 높이 = 패널 비율(onInitOnResize — 패널 크기가 바뀌면 다시 그린다). 좌우 여백 3%. 앞쪽 상자를 넓히고 대상 그룹 → Pod 선(10%) ·\n// Pod → Valkey · RDS 선(14%)을 줄였다(2026-11-04). 글자는 화면 px(2026-11-05 수정 2). 수정 6 — 패널 w14 → w16(약 150px)만큼 앞쪽 상자 · 끝 상자를\n// 넓히고 자리를 비율대로 다시 폈다. 상자 안 여백 위아래 8 · 좌우 10px, 제목 13 · 설명 11(두 줄 고정) · 값 18px, 긴 설명은 상자 title(마우스)\nconst svg = htmlNode.querySelector('svg');\nconst NS = svg.namespaceURI;\nif (htmlNode.lf && htmlNode.lf.raf) cancelAnimationFrame(htmlNode.lf.raf);\nfor (const g of svg.children) while (g.firstChild) g.removeChild(g.firstChild);\nconst layer = (name) => svg.querySelector('.lf-' + name);\n\nconst W = 1600;\nconst pw = Math.max(1, htmlGraphics.width || W);\nconst ph = Math.max(1, htmlGraphics.height || 480);\nconst H = Math.round(Math.max(380, Math.min(1600, (W * ph) / pw))); // 수정 9 — ① h16(Pod 32 한 열 — 지금은 13개부터 묶음 상자 2열, L 64 = 32행) · 좁은 화면에서도 비율 그대로(상한 760 → 1600)\nsvg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);\n// 글자 = 화면 px 그대로 — 글자 단계는 grafana.TYPE_SCALE → CSS 변수 --t-*(머리 16 · 상자 제목 13 · 설명 11 · 값 18 · 안내 · Pod 11px).\n// viewBox 단위 = px × 1600 ÷ 패널 폭. 선 굵기 · 상자 폭 · 가로 자리는 예전 그대로(u — 0.75 하한 배율)\nconst s = Math.min(1, Math.max(0.75, pw / W));\nconst u = (n) => n / s;\nconst px = (n) => (n * W) / pw;\nconst css = getComputedStyle(htmlNode.querySelector('.lf'));\nconst T = (k, d) => parseFloat(css.getPropertyValue('--t-' + k)) || d;\n// 수정 13(2026-11-06 사용자) — Pod 아닌 상자(접속 중 · 입구 도착 · 입장 검사 · 이 이벤트 서버 · Valkey · RDS)는 아이콘(위, 18px · 선 1.5px) · 제목 12 ·\n// 값 15px 세 줄(가운데), 설명은 마우스 · 포커스 툴팁 — 상자 안 설명 줄(10px)을 뺐다(글자 하한 11px 그대로)\nconst fs = { head: T('head', 16), time: T('small', 11), pod: T('small', 11), small: T('small', 11), btitle: T('sub', 12), bvalue: 15 };\nfor (const k of Object.keys(fs)) svg.style.setProperty('--fs-' + k, px(fs[k]).toFixed(1) + 'px');\nsvg.style.setProperty('--sw', u(2.25).toFixed(2) + 'px'); // 선 굵기 2.25px(화면)\n\nfunction el(tag, attrs, parent) {\n  const e = document.createElementNS(NS, tag);\n  for (const k of Object.keys(attrs)) e.setAttribute(k, String(attrs[k]));\n  parent.appendChild(e);\n  return e;\n}\n\nfunction text(parent, x, y, cls, anchor) {\n  return el('text', { x: x, y: y, class: cls, 'text-anchor': anchor || 'start' }, parent);\n}\n\n// 세로: 시각(11px) · 머리 숫자(16px) 두 줄 바로 아래부터 그림, 맨 아래 범례(한 줄 또는 두 줄 — 아래에서 잰다)\nconst top = px(fs.time + fs.head + 22);\n// 상자(수정 13) — 위 여백 7 · 아이콘 18 · 틈 5 · 제목(기준선 = 글자 0.8) · 값(제목 기준선 + 값 글자 + 2) · 아래 여백 6(값 아래 내림 0.2 를 뺀 자리) ≈ 66px\nconst PADX = px(10); // 좌우 여백\nconst ICON = px(18);\nconst boxHmax = px(7 + 18 + 5 + fs.btitle * 0.8 + fs.bvalue + 2 + fs.bvalue * 0.2 + 6);\n\n// 범례 — 색 이름 대신 색 견본(●·▢) + 뜻(상태어). 한 줄에 안 들어가면 두 줄(뒤 조각부터 둘째 줄로)\nconst legendParts = [['● ', 'lf-sw-req'], ['요청 · ', ''], ['● ', 'lf-sw-redis'], ['Valkey 명령 · ', ''], ['● ', 'lf-sw-rds'],\n  ['DB 커넥션 대여(발급 INSERT) · ', ''], ['점선 상자 = 공용 · ', ''], ['Pod 테두리 ', ''], ['▢ ', 'lf-sw-ok'], ['정상 · ', ''], ['▢ ', 'lf-sw-warn'],\n  ['바쁨(CPU ≥ 80%) · ', ''], ['⬚ ', 'lf-sw-info'], ['기동 중', '']];\nconst legend1 = text(layer('nodes'), 48, 0, 'lf-legend');\nconst legend2 = text(layer('nodes'), 48, 0, 'lf-legend');\nconst legendSpans = legendParts.map(([txt, cls]) => {\n  const sp = el('tspan', cls ? { class: cls } : {}, legend1);\n  sp.textContent = txt;\n  return sp;\n});\nfor (let i = legendSpans.length - 1; i > 0 && legend1.getComputedTextLength() > W - 96; i--) legend2.insertBefore(legendSpans[i], legend2.firstChild);\nconst legendLines = legend2.firstChild ? 2 : 1;\nconst lineL = px(fs.small + 4);\nlegend2.setAttribute('y', (H - px(5)).toFixed(1));\nlegend1.setAttribute('y', (H - px(5) - (legendLines - 1) * lineL).toFixed(1));\nconst bottom = H - px(10) - legendLines * lineL; // 범례 위\nconst yc = (top + bottom) / 2;\n\n// 아이콘(수정 13) — 이 파일 안에서 직접 그린 선 그림(24 × 24 칸, 18px 로 줄인다, 선 1.5px · 채움 없음 — CSS .lf-icon). 외부 아이콘 묶음 · 로고는 쓰지 않는다\nconst ICONS = {\n  user: [['circle', { cx: 9, cy: 8, r: 3.2 }], ['path', { d: 'M3 19.5c0-3.4 2.7-5.6 6-5.6s6 2.2 6 5.6' }],\n    ['circle', { cx: 16.6, cy: 9.2, r: 2.6 }], ['path', { d: 'M16.2 14.2c2.9.2 4.8 2.1 4.8 4.9' }]], // 사람 둘\n  cf: [['circle', { cx: 12, cy: 12, r: 9 }], ['ellipse', { cx: 12, cy: 12, rx: 4, ry: 9 }], ['path', { d: 'M3 12h18M4.6 7.5h14.8M4.6 16.5h14.8' }]], // 지구본\n  gate: [['path', { d: 'M12 3l7.5 3v5.4c0 4.4-3.1 8-7.5 9.6-4.4-1.6-7.5-5.2-7.5-9.6V6z' }], ['path', { d: 'M8.6 12.2l2.4 2.4 4.6-4.8' }]], // 방패 + 체크\n  tg: [['circle', { cx: 5, cy: 12, r: 2.2 }], ['circle', { cx: 19, cy: 5, r: 2.2 }], ['circle', { cx: 19, cy: 12, r: 2.2 }], ['circle', { cx: 19, cy: 19, r: 2.2 }],\n    ['path', { d: 'M7.2 12h9.6M7 11l9.9-5.2M7 13l9.9 5.2' }]], // 한 곳에서 여러 곳으로(분배)\n  redis: [['path', { d: 'M12 3.5l9 4.5-9 4.5-9-4.5z' }], ['path', { d: 'M3 12.2l9 4.5 9-4.5' }], ['path', { d: 'M3 16.4l9 4.5 9-4.5' }]], // 겹친 층\n  rds: [['ellipse', { cx: 12, cy: 5.8, rx: 7.5, ry: 2.6 }], ['path', { d: 'M4.5 5.8v12.4c0 1.4 3.4 2.6 7.5 2.6s7.5-1.2 7.5-2.6V5.8' }],\n    ['path', { d: 'M4.5 12c0 1.4 3.4 2.6 7.5 2.6s7.5-1.2 7.5-2.6' }]], // 원통(DB)\n};\nfunction icon(kind, cx, y0, parent) {\n  const sc = ICON / 24;\n  const g = el('g', { class: 'lf-icon', transform: 'translate(' + (cx - 12 * sc).toFixed(1) + ',' + y0.toFixed(1) + ') scale(' + sc.toFixed(3) + ')' }, parent);\n  for (const [tag, attrs] of ICONS[kind]) el(tag, Object.assign({ 'vector-effect': 'non-scaling-stroke' }, attrs), g);\n  return g;\n}\n\n// 상자 폭(수정 13) = 제목과 값 중 긴 쪽 + 좌우 10px — 값은 가장 긴 예상 숫자 + 단위(SAMPLE)로 잰다(새로고침마다 자리가 흔들리지 않게, 넘치면 fit 이 숫자만 줄인다).\n// 수정 14 — 값 줄 = 숫자(15px 굵게) + 한 칸 + 단위(11px #9AABC2) — 단위가 작아진 만큼 상자가 좁아지고 그 폭은 상자 사이 선 구간으로\nconst SAMPLE = { user: ['99,999', '명'], cf: ['99,999', 'req/s'], gate: ['99,999', '/s'], tg: ['99,999', 'req/s'], redis: ['999,999', '/s'],\n  rds: ['9,999', '/ ' + String((codeData && codeData.rds_max) || 630)] };\nconst TITLES = { user: '접속 중', cf: '입구 도착', gate: '입장 검사', tg: '이 이벤트 서버', redis: '대기열 · 재고 저장소', rds: '발급 기록 DB (공용)' };\n// 값 줄 = 숫자 tspan + 단위 tspan(앞에 한 칸) — onRender 도 같은 함수로 넣는다\nfunction setValue(node, num, unit) {\n  while (node.firstChild) node.removeChild(node.firstChild);\n  el('tspan', { class: 'lf-vnum' }, node).textContent = num;\n  if (unit) el('tspan', { class: 'lf-vunit' }, node).textContent = ' ' + unit;\n}\nfunction measure(cls, txt) {\n  const m = text(layer('nodes'), 0, -100, cls);\n  if (Array.isArray(txt)) setValue(m, txt[0], txt[1]);\n  else m.textContent = txt;\n  const w = m.getComputedTextLength();\n  m.parentNode.removeChild(m);\n  return w;\n}\nconst BW = {};\nfor (const k of Object.keys(TITLES)) BW[k] = Math.ceil(Math.max(measure('lf-btitle', TITLES[k]), measure('lf-value', SAMPLE[k])) + 2 * PADX);\nBW.end = Math.max(BW.redis, BW.rds);\n// 가로 배치(좌우 여백 40) — 사용자 · [CloudFront · api-gate] · 대상 그룹 · (선) · Pod · (선) · [Valkey · RDS]. [x, 폭] viewBox 단위(1920 · w16 에서 1단위 ≈ 0.74px)\n// 상자 사이 = 앞 세 구간 g 같게, 이 이벤트 서버 → Pod · Pod → 끝 상자 = g + 207 같게(수정 10 추가의 67 · 274 와 같은 비 — 상자가 줄어든 폭은 다섯 구간에 고르게)\nconst PODW = 76; // Pod 상자 폭(수정 10 추가 — 값 '29,155' 까지)\n// Pod 묶음 상자(Pod 가 codeData.pod_col_max 개를 넘을 때, 2026-11-06) = Pod 상자 두 열 + 열 사이 8px + 안쪽 여백 6px(양쪽)\nconst PBOX = { pad: px(6), gap: px(8) };\nPBOX.w = 2 * PODW + PBOX.gap + 2 * PBOX.pad;\n// Pod 자리 폭 regionW(Pod 상자 PODW · 묶음 상자 PBOX.w)에 따른 가로 자리. 앞 세 구간 · 이 이벤트 서버 → Pod 목록은 Pod 상자 기준 규칙(수정 15):\n// 서버 → Pod · Pod → 끝 상자를 gapP 로 같게 나눈 뒤 서버 → Pod 를 화면 150px 로 줄이고(그보다 좁은 화면은 그대로) 남는 폭을 앞 세 구간에 고르게.\n// 묶음 상자면 앞 세 구간은 그대로, 남는 폭을 서버 → 상자 · 상자 → 끝 상자에 같은 비(150 : gapP — 1920 에서 약 204px)로\nfunction computeX(regionW) {\n  const free0 = W - 80 - (BW.user + BW.cf + BW.gate + BW.tg + PODW + BW.end);\n  const gap = Math.max(px(20), (free0 - 414) / 5);\n  const gapP = (free0 - 3 * gap) / 2;\n  const gapTP = Math.min(gapP, px(150));\n  const gapF = gap + (gapP - gapTP) / 3;\n  const gapIn = regionW === PODW ? gapTP : ((free0 - (regionW - PODW) - 3 * gapF) * gapTP) / (gapTP + gapP);\n  const x = { user: [40, BW.user] };\n  x.cf = [x.user[0] + BW.user + gapF, BW.cf];\n  x.gate = [x.cf[0] + BW.cf + gapF, BW.gate];\n  x.tg = [x.gate[0] + BW.gate + gapF, BW.tg];\n  x.pods = [x.tg[0] + BW.tg + gapIn, regionW];\n  x.end = [W - 40 - BW.end, BW.end];\n  const podC = x.pods[0] + regionW / 2;\n  x.pods2 = [[podC - 101, PODW], [podC + 25, PODW]]; // 수정 9 — 한 열(12개 이하)로도 줄 간격 하한이 안 되는 좁은 패널이면 두 열(사이 틈 50 = 묶음 선 자리)\n  return x;\n}\nconst X = computeX(PODW);\n\n// 상자 = 아이콘 · 제목 · 값(가운데). 마우스 · 포커스 = 툴팁(설명 두 줄 · 긴 설명 — onRender 가 lf.boxInfo 에). cy = 상자 가운데(선이 붙는 자리)\nfunction box(key, xKey, cy, cls) {\n  const [x, w] = X[xKey];\n  const g = el('g', { class: 'lf-box ' + cls, tabindex: 0, role: 'img', 'aria-label': TITLES[key], 'data-k': key }, layer('nodes'));\n  const y = cy - boxHmax / 2;\n  const rect = el('rect', { x: x, y: y.toFixed(1), width: w, height: boxHmax.toFixed(1), rx: 6 }, g);\n  const ic = icon(key, x + w / 2, y + px(7), g);\n  const yt = y + px(7 + 18 + 5 + fs.btitle * 0.8);\n  const t = text(g, x + w / 2, yt.toFixed(1), 'lf-btitle', 'middle');\n  t.textContent = TITLES[key];\n  const v = text(g, x + w / 2, (yt + px(fs.bvalue + 2)).toFixed(1), 'lf-value', 'middle');\n  return { key: key, g: g, title: t, name: TITLES[key], x: x, w: w, inner: w - 2 * PADX, rect: rect, cy: cy, value: v, icon: ic };\n}\n// 상자를 세로로 옮긴다(수정 14 추가 — Valkey · RDS 상자는 onRender 가 Pod 목록 높이에 맞춰 1/3 · 2/3 자리로)\nfunction moveBox(b, cy) {\n  const y = cy - boxHmax / 2;\n  b.rect.setAttribute('y', y.toFixed(1));\n  const sc = ICON / 24;\n  b.icon.setAttribute('transform', 'translate(' + (b.x + b.w / 2 - 12 * sc).toFixed(1) + ',' + (y + px(7)).toFixed(1) + ') scale(' + sc.toFixed(3) + ')');\n  const yt = y + px(7 + 18 + 5 + fs.btitle * 0.8);\n  b.title.setAttribute('y', yt.toFixed(1));\n  b.value.setAttribute('y', (yt + px(fs.bvalue + 2)).toFixed(1));\n  b.cy = cy;\n}\n\n// 글자가 상자보다 넓으면(좁은 패널) 그 글자만 줄인다(화면 11px 까지) — onRender 가 값을 넣은 뒤에도 부른다\nfunction fit(node, maxW) {\n  node.style.fontSize = '';\n  const len = node.getComputedTextLength();\n  if (len > maxW) node.style.fontSize = Math.max(px(fs.small), (parseFloat(getComputedStyle(node).fontSize) * maxW) / len).toFixed(1) + 'px';\n}\n\n\n// 머리 줄 — 위: 시각(작은 글자), 아래: 요청량 · 발급 p95 · Ready Pod · 상태(가로 자리는 onRender 가 글자 길이를 재서 정한다)\nconst head = layer('headline');\nconst hy = px(fs.time + fs.head + 10);\nconst t = {\n  time: text(head, 48, px(fs.time + 3).toFixed(1), 'lf-time'),\n  rps: text(head, 48, hy.toFixed(1), 'lf-head lf-rps'),\n  p95: text(head, 400, hy.toFixed(1), 'lf-head'),\n  pods: text(head, 900, hy.toFixed(1), 'lf-head lf-white'),\n  stateDot: el('circle', { cx: 1300, cy: (hy - px(fs.head * 0.35)).toFixed(1), r: px(5).toFixed(1), class: 'lf-state-dot' }, head),\n  state: text(head, 1320, hy.toFixed(1), 'lf-head'),\n};\n\n// 공용 구간 묶음(점선 — 입구 도착 · 입장 검사를 감싼다) · 상자 — Valkey · RDS 상자는 가운데 위아래\nconst gTop = yc - boxHmax / 2 - px(fs.small + 7); // 수정 10 — 묶음 여백도 78%(위 9 → 7 · 아래 8 → 6 · 좌우 12 → 9)\nconst gBottom = yc + boxHmax / 2 + px(6);\nconst gL = X.cf[0] - 9;\nconst gR = X.gate[0] + X.gate[1] + 9;\nconst groupRect = el('rect', { x: gL, y: gTop.toFixed(1), width: gR - gL, height: (gBottom - gTop).toFixed(1), rx: 8, class: 'lf-group' }, layer('nodes'));\nconst groupCap = text(layer('nodes'), (gL + gR) / 2, (gTop + px(fs.small + 2)).toFixed(1), 'lf-caption', 'middle');\ngroupCap.textContent = '공용 구간';\nconst redisY = yc - boxHmax / 2 - px(5);\nconst rdsY = yc + boxHmax / 2 + px(5);\nconst nodes = {\n  user: box('user', 'user', yc, 'lf-front'),\n  cf: box('cf', 'cf', yc, 'lf-front lf-shared'),\n  gate: box('gate', 'gate', yc, 'lf-front lf-shared'),\n  tg: box('tg', 'tg', yc, 'lf-front'),\n  redis: box('redis', 'end', redisY, 'lf-redis'),\n  rds: box('rds', 'end', rdsY, 'lf-rds'),\n};\nconst mainPath = el('path', { d: 'M' + (X.user[0] + X.user[1]) + ',' + yc.toFixed(1) + ' L' + X.tg[0] + ',' + yc.toFixed(1), class: 'lf-link' }, layer('links'));\n// 가로 자리 다시 나누기 — onRender 가 Pod 수에 따라 Pod 자리 폭(Pod 상자 · 묶음 상자)을 알려 준다. 바뀔 때만 앞 상자 · 공용 구간 묶음 · 첫 선 · 끝 상자를 옮긴다\nlet regionNow = PODW;\nfunction moveX(b, x, w) {\n  b.x = x;\n  b.w = w;\n  b.inner = w - 2 * PADX;\n  b.rect.setAttribute('x', x.toFixed(1));\n  b.rect.setAttribute('width', w.toFixed(1));\n  b.title.setAttribute('x', (x + w / 2).toFixed(1));\n  b.value.setAttribute('x', (x + w / 2).toFixed(1));\n  moveBox(b, b.cy); // 아이콘 자리까지\n}\nfunction relayout(regionW) {\n  if (regionW === regionNow) return;\n  regionNow = regionW;\n  Object.assign(X, computeX(regionW));\n  for (const k of ['user', 'cf', 'gate', 'tg']) moveX(nodes[k], X[k][0], X[k][1]);\n  moveX(nodes.redis, X.end[0], X.end[1]);\n  moveX(nodes.rds, X.end[0], X.end[1]);\n  const l = X.cf[0] - 9;\n  const r = X.gate[0] + X.gate[1] + 9;\n  groupRect.setAttribute('x', l.toFixed(1));\n  groupRect.setAttribute('width', (r - l).toFixed(1));\n  groupCap.setAttribute('x', ((l + r) / 2).toFixed(1));\n  mainPath.setAttribute('d', 'M' + (X.user[0] + X.user[1]).toFixed(1) + ',' + yc.toFixed(1) + ' L' + X.tg[0].toFixed(1) + ',' + yc.toFixed(1));\n}\n\nhtmlNode.lf = {\n  t: t, nodes: nodes, el: el, text: text, fit: fit, px: px, fs: fs, layer: layer, setValue: setValue,\n  flows: [], live: false, raf: 0, clockAt: 0, u: u, svg: svg, W: W, H: H, headFs: px(fs.head),\n  X: X, yc: yc, top: top, bottom: bottom, redisY: redisY, rdsY: rdsY, boxH: boxHmax, moveBox: moveBox,\n  relayout: relayout, PODW: PODW, PBOX: PBOX,\n  root: htmlNode.querySelector('.lf'), empty: htmlNode.querySelector('.lf-empty span'),\n};\n\n// 입자 — 흐름(path)마다 점 n 개가 ms 동안 한 바퀴. 범위 끝이 지금일 때만 움직인다\nlet last = 0;\nfunction frame(ts) {\n  const lf = htmlNode.lf;\n  if (!lf || !svg.isConnected) return;\n  const dt = last ? Math.min(ts - last, 100) : 16;\n  last = ts;\n  if (lf.live) {\n    for (const f of lf.flows) {\n      f.phase = (f.phase + dt / f.ms) % 1;\n      for (let i = 0; i < f.dots.length; i++) {\n        const p = f.path.getPointAtLength(((f.phase + i / f.dots.length) % 1) * f.len);\n        f.dots[i].setAttribute('cx', p.x.toFixed(1));\n        f.dots[i].setAttribute('cy', p.y.toFixed(1));\n      }\n    }\n    if (ts - lf.clockAt > 1000 && lf.clock) {\n      lf.clockAt = ts;\n      lf.clock();\n    }\n  }\n  lf.raf = requestAnimationFrame(frame);\n}\nhtmlNode.lf.raf = requestAnimationFrame(frame);\n// Pod 툴팁(수정 10 추가) — 마우스 · 포커스. 내용 = 이름 · 요청량 · 상태(onRender 가 lf.podInfo 에), 노드 = 자원 지도 패널이 문서 이벤트\n// 'tetra-infra:pods' 로 알려 준 Pod → 노드(자원 지도 쿼리 placement — 이 패널 쿼리는 그대로, 지도가 없으면 노드 줄은 뺀다).\n// 마우스를 올린 Pod 는 'tetra-infra:hover' 로 알려 자원 지도가 같은 Pod 육각형을 밝게 한다. 이벤트는 같은 화면(문서) 안에서만 돈다 — 밖으로 보내지 않는다\nconst tipEl = htmlNode.querySelector('.lf-tip');\nconst rootEl = htmlNode.querySelector('.lf');\nconst lf = htmlNode.lf;\nlf.podInfo = {};\nlf.podNode = (htmlNode.lfPrev && htmlNode.lfPrev.podNode) || {};\nlf.hover = null;\nfunction tipLine(txt, cls) {\n  const d = document.createElement('div');\n  if (cls) d.className = cls;\n  d.textContent = txt;\n  tipEl.appendChild(d);\n}\nfunction place(cx, cy) {\n  tipEl.style.display = 'block';\n  const box = rootEl.getBoundingClientRect();\n  let x = cx - box.left + 14;\n  let y = cy - box.top + 14;\n  if (x + tipEl.offsetWidth > box.width - 4) x = cx - box.left - tipEl.offsetWidth - 14;\n  if (y + tipEl.offsetHeight > box.height - 4) y = box.height - tipEl.offsetHeight - 4;\n  tipEl.style.left = Math.max(4, x) + 'px';\n  tipEl.style.top = Math.max(4, y) + 'px';\n}\n// 상자 툴팁(수정 13) — 1줄 설명 1(12px 굵게) · 2줄 설명 2(값 · 색 조각 그대로) · 3줄 긴 설명(11px #9AABC2). 내용은 onRender 가 lf.boxInfo 에\nlf.boxInfo = {};\nlf.hoverBox = null;\nlf.showBox = (k, cx, cy) => {\n  const info = lf.boxInfo[k];\n  if (!info) return;\n  if (lf.hover) lf.hidePod();\n  while (tipEl.firstChild) tipEl.removeChild(tipEl.firstChild);\n  tipLine(info.d1, 'lf-tt');\n  const line = document.createElement('div');\n  line.className = 'lf-tdesc';\n  for (const [txt, cls] of info.d2) {\n    const sp = document.createElement('span');\n    if (cls) sp.className = cls;\n    sp.textContent = txt;\n    line.appendChild(sp);\n  }\n  tipEl.appendChild(line);\n  tipLine(info.long, 'lf-tdesc lf-tlong');\n  place(cx, cy);\n  lf.hoverBox = { k: k, x: cx, y: cy };\n};\nlf.hideBox = () => {\n  tipEl.style.display = 'none';\n  lf.hoverBox = null;\n};\nfor (const b of Object.values(lf.nodes)) {\n  b.g.addEventListener('mouseenter', (ev) => lf.showBox(b.key, ev.clientX, ev.clientY));\n  b.g.addEventListener('mousemove', (ev) => lf.showBox(b.key, ev.clientX, ev.clientY));\n  b.g.addEventListener('mouseleave', () => lf.hideBox());\n  b.g.addEventListener('focus', () => {\n    const r = b.rect.getBoundingClientRect();\n    lf.showBox(b.key, r.right, r.top + r.height / 2);\n  });\n  b.g.addEventListener('blur', () => lf.hideBox());\n}\nlf.showPod = (p, cx, cy) => {\n  const info = lf.podInfo[p];\n  if (!info) {\n    lf.hidePod();\n    return;\n  }\n  while (tipEl.firstChild) tipEl.removeChild(tipEl.firstChild);\n  tipLine('Pod ' + p, 'lf-tt');\n  const line = document.createElement('div');\n  const a = document.createElement('span');\n  a.textContent = info.rate;\n  const b = document.createElement('span');\n  b.className = 'lf-ts' + info.lv;\n  b.textContent = ' · ' + info.state;\n  line.appendChild(a);\n  line.appendChild(b);\n  tipEl.appendChild(line);\n  if (lf.podNode[p]) tipLine('노드 ' + lf.podNode[p], '');\n  if (info.note) tipLine(info.note, 'lf-tsub');\n  lf.hoverBox = null;\n  place(cx, cy);\n  if (!lf.hover || lf.hover.p !== p) document.dispatchEvent(new CustomEvent('tetra-infra:hover', { detail: { p: p } }));\n  lf.hover = { p: p, x: cx, y: cy };\n};\nlf.hidePod = () => {\n  tipEl.style.display = 'none';\n  if (lf.hover) document.dispatchEvent(new CustomEvent('tetra-infra:hover', { detail: { p: null } }));\n  lf.hover = null;\n};\nconst onPods = (ev) => {\n  lf.podNode = (ev.detail && ev.detail.nodes) || {};\n  if (lf.hover) lf.showPod(lf.hover.p, lf.hover.x, lf.hover.y);\n};\nif (htmlNode.lfPrev) document.removeEventListener('tetra-infra:pods', htmlNode.lfPrev.onPods); // onInitOnResize — 앞 처리기를 뗀다\ndocument.addEventListener('tetra-infra:pods', onPods);\nhtmlNode.lfPrev = { onPods: onPods, get podNode() { return htmlNode.lf ? htmlNode.lf.podNode : {}; } };\ndocument.dispatchEvent(new CustomEvent('tetra-infra:ask')); // 자원 지도가 먼저 그려졌으면 다시 알려 달라\nhtmlNode.onpanelwillunmount = () => {\n  if (htmlNode.lf) cancelAnimationFrame(htmlNode.lf.raf);\n  document.removeEventListener('tetra-infra:pods', onPods);\n  if (htmlNode.lf && htmlNode.lf.hover) document.dispatchEvent(new CustomEvent('tetra-infra:hover', { detail: { p: null } }));\n};\n",
+        "onRender": "// Tetra 이벤트 대시보드 · 기본 범위 — onRender 맨 앞(그림 코드의 return 과 상관없이 돈다). 고른 이벤트의 '이벤트 전체'(위 링크와 같은 계산 —\n// 데이터 구간 앞뒤 5분, 진행 중이면 끝 = now 라 계속 따라간다)로 시간 범위를 옮긴다. 옮기는 때는 둘뿐:\n//   주소에 from · to 없이 열었을 때 — Grafana 가 대시보드 기본 범위를 주소에 적어 두므로 '범위 = 기본값(codeData.range.from · to)'으로 안다\n//   이벤트 변수를 바꿨을 때 — 범위는 그대로인데 이벤트만 바뀜(뒤로 가기 · 링크처럼 범위도 같이 바뀌면 그대로)\n// 주소에 from · to 가 있거나 사람이 범위를 바꾸면 그대로 두고, 옮기기 전에 범위가 바뀌면 취소한다. 이벤트 범위는 이 패널 쿼리\n// (codeData.range.from_ref · to_ref — 값 ms(끝 −1 = 진행 중 → now), 라벨 event_id)에서 읽는다 — event_id 가 지금 변수와 같을 때만(변수를 바꾼 직후 앞 이벤트\n// 결과로 옮기지 않게). 하는 일은 변수 읽기와 주소 바꾸기(replace — 뒤로 가기 기록을 늘리지 않는다)뿐, 밖으로 요청하지 않는다\n(() => {\n  const cfg = codeData.range;\n  const loc = htmlGraphics.locationService;\n  if (!cfg || !loc) return;\n  const event = getTemplateSrv().replace('${event}');\n  if (!event || event.indexOf('$') >= 0) return; // 변수를 아직 못 읽었다\n  const st = htmlNode.eventRange || (htmlNode.eventRange = { event: null, range: null, pending: null, moves: [] });\n  const q = loc.getSearchObject();\n  const range = String(q.from) + '|' + String(q.to);\n  if (st.event === null) {\n    const bare = (q.from === undefined && q.to === undefined) || (q.from === cfg.from && q.to === cfg.to);\n    st.pending = bare ? event : null;\n  } else if (event !== st.event) {\n    st.pending = range === st.range ? event : null;\n  } else if (range !== st.range) {\n    st.pending = null; // 범위가 바뀌었다(사람 · 링크) — 옮기지 않는다\n  }\n  st.event = event;\n  st.range = range;\n  if (st.pending !== event) return;\n\n  const ms = (refId) => {\n    for (const f of data.series || []) {\n      if (f.refId !== refId) continue;\n      const v = f.fields.find((x) => x.type === 'number');\n      if (v && v.labels && v.labels.event_id === event && v.values.length) return Math.round(v.values[v.values.length - 1]);\n    }\n    return null;\n  };\n  const from = ms(cfg.from_ref);\n  const to = ms(cfg.to_ref);\n  if (!(from > 0 && (to === -1 || to > from))) return; // 이 이벤트 결과가 아직 없다 — 다음 그림에서\n  st.pending = null;\n  const now = Date.now();\n  st.moves = st.moves.filter((t) => now - t < 60000);\n  if (st.moves.length >= 3) return; // 되풀이 막기 — 1분에 세 번까지\n  st.moves.push(now);\n  const target = { from: String(from), to: to === -1 ? 'now' : String(to) };\n  st.range = target.from + '|' + target.to;\n  loc.partial(target, true);\n})();\n// Tetra / 이벤트 인프라 · 트래픽 라이브 — onRender: 패널 데이터(data.series)로 값 · Pod 상자 · 흐름을 고친다\n// 범위 끝이 지금(90초 안)이면 '지금 값' + 움직이는 점, 아니면 멈춘 그림 + '범위 최대 (그 시각)'. codeData.keys = refId → 이름\n// 요청량 · Pod 막대 · RDS 점(codeData.recent)은 지금 모드에서 최근 10초(점 간격 5초 × 2) 최대 — 1초 점 최대라 몰림 한 초가 바로 사라지지 않게\n// 데이터 없음(수정 6) — 지금 모드에서 범위 끝 최근 5분 앱 수집(alive_rec = 계층 상태 카드와 같은 규칙)이 없으면 이 이벤트 값(머리 요청량 · p95 · Ready ·\n// 상태, 접속 중, 이 이벤트 서버, Pod 줄)은 '–' · '마지막 HH:MM' · '판정 없음'. 공용(입구 · 입장 · RDS)은 그대로(제 데이터).\n// Valkey 상자(수정 7)는 Valkey 수집(redis_up 1)이 범위 끝에서 5분 넘었으면 '–' · '마지막 HH:MM' — 같은 쿼리의 라벨 k=valkey_last(시각, 초)\nconst lf = htmlNode.lf;\nif (!lf) return;\nconst cfg = codeData;\nconst now = Date.now();\nconst to = data.timeRange ? data.timeRange.to.valueOf() : now;\nconst from = data.timeRange ? data.timeRange.from.valueOf() : now;\nconst live = now - to < 90000;\nlf.live = live;\n\n// 이름별 계열 {t, v, labels}\n// CloudWatch 1분 점(codeData.cw_done — 입구 도착 · 입장 검사)은 범위 끝까지 끝난 분만(점 시각 + 60초 ≤ 범위 끝) — 칸 · 이력의 cw_done 과 같다\nconst cwDone = new Set(cfg.cw_done || []);\nconst series = {};\nfor (const f of data.series || []) {\n  const key = cfg.keys[f.refId];\n  const tf = f.fields.find((x) => x.type === 'time');\n  const vf = f.fields.find((x) => x.type === 'number');\n  if (!key || !tf || !vf) continue;\n  let t = Array.from(tf.values);\n  let v = Array.from(vf.values);\n  if (cwDone.has(key)) {\n    const keep = t.map((x) => x + cfg.cw_period * 1000 <= to);\n    t = t.filter((_, i) => keep[i]);\n    v = v.filter((_, i) => keep[i]);\n  }\n  (series[key] = series[key] || []).push({ t: t, v: v, labels: vf.labels || {} });\n}\nconst ok = (x) => x !== null && x !== undefined && !Number.isNaN(x);\n\n// 지금 = 마지막 값(5분 안 — CloudWatch 는 1~3분 늦다), 최근 최대 키는 마지막 점부터 recent_ms 안 최대. 범위 = 최대와 그 시각\nconst recent = new Set(cfg.recent || []);\nfunction pick(s, key) {\n  let v = null;\n  let at = null;\n  if (live && recent.has(key)) {\n    let last = null;\n    for (let i = s.v.length - 1; i >= 0; i--) {\n      if (!ok(s.v[i])) continue;\n      if (last === null) {\n        if (now - s.t[i] >= 300000) break;\n        last = s.t[i];\n      }\n      if (last - s.t[i] >= cfg.recent_ms) break;\n      if (v === null || s.v[i] > v) {\n        v = s.v[i];\n        at = s.t[i];\n      }\n    }\n  } else if (live) {\n    for (let i = s.v.length - 1; i >= 0; i--) {\n      if (!ok(s.v[i])) continue;\n      if (now - s.t[i] < 300000) {\n        v = s.v[i];\n        at = s.t[i];\n      }\n      break;\n    }\n  } else {\n    for (let i = 0; i < s.v.length; i++) {\n      if (ok(s.v[i]) && (v === null || s.v[i] > v)) {\n        v = s.v[i];\n        at = s.t[i];\n      }\n    }\n  }\n  return { v: v, at: at };\n}\nconst one = (key) => ((series[key] || [])[0] ? pick(series[key][0], key) : { v: null, at: null });\nconst perPod = (key) => {\n  const out = {};\n  for (const s of series[key] || []) if (s.labels.p) out[s.labels.p] = pick(s, key).v;\n  return out;\n};\n\n// 글자\nconst pad = (n) => String(n).padStart(2, '0');\nconst kst = (ms) => {\n  const d = new Date(ms + 9 * 3600000);\n  return pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes());\n};\nconst commas = (s) => s.replace(/\\B(?=(\\d{3})+(?!\\d))/g, ',');\nconst n0 = (x) => (ok(x) ? commas(String(Math.round(x))) : '–');\nconst rate = (x) => (!ok(x) ? '–' : x < 10 ? x.toFixed(1) : n0(x));\nconst at = (r) => (!live && r.at ? ' (' + kst(r.at) + ')' : '');\nconst set = (node, s) => {\n  node.textContent = s;\n};\n\nconst rps = one('rps');\nconst p95 = one('p95');\nconst errR = one('err');\nconst ready = one('ready');\nconst max = one('hpa_max');\nconst desired = one('hpa_desired');\nconst sessions = one('sessions');\nconst empty = !series.ready && !series.rps && !series.sessions;\nconst rec = {}; // 쿼리 alive_rec 라벨 k → 값(app = 최근 5분 앱 up 최대, valkey_last = Valkey 마지막 수집 시각 초)\nfor (const s of series.alive_rec || []) {\n  const v = s.v.filter(ok);\n  if (v.length) rec[s.labels.k || 'app'] = v[v.length - 1];\n}\nconst noData = live && !empty && !(ok(rec.app) && rec.app > 0);\nconst vkNo = live && !empty && !(ok(rec.valkey_last) && to / 1000 - rec.valkey_last < 300);\nconst vkLastTxt = ok(rec.valkey_last) ? '마지막 ' + kst(rec.valkey_last * 1000) : '최근 5분 데이터 없음';\n// 그 계열의 마지막 점 시각 → '마지막 HH:MM'\nconst lastTxt = (key) => {\n  const s0 = (series[key] || [])[0];\n  if (s0) for (let i = s0.v.length - 1; i >= 0; i--) if (ok(s0.v[i])) return '마지막 ' + kst(s0.t[i]);\n  return '최근 5분 데이터 없음';\n};\nlf.root.classList.toggle('is-empty', empty);\nset(lf.empty, empty ? cfg.empty : '');\n\n// 머리 줄\nlf.clock = live\n  ? () => {\n      const d = new Date(Date.now() + 9 * 3600000);\n      set(lf.t.time, '실시간 · ' + pad(d.getUTCHours()) + '시 ' + pad(d.getUTCMinutes()) + '분 ' + pad(d.getUTCSeconds()) + '초 KST');\n    }\n  : null;\nif (live) lf.clock();\nelse set(lf.t.time, '범위 최대 · ' + kst(from) + '–' + kst(to) + ' KST');\nset(lf.t.rps, '요청량 ' + (noData ? '– · ' + lastTxt('rps') : rate(rps.v) + ' req/s' + at(rps)));\nconst p95lv = !ok(p95.v) ? 0 : p95.v >= cfg.p95_danger ? 3 : p95.v >= cfg.p95_warn ? 2 : 0;\nset(lf.t.p95, 'p95 ' + (!noData && ok(p95.v) ? n0(p95.v * 1000) + 'ms' : '–') + ' · 기준 ' + n0(cfg.p95_warn * 1000) + 'ms' + at(p95));\nlf.t.p95.setAttribute('class', 'lf-head lf-lv' + (noData ? 0 : p95lv));\nset(lf.t.pods, 'Ready Pod ' + (noData ? '– / ' + n0(max.v) + ' · ' + lastTxt('ready') : n0(ready.v) + ' / ' + n0(max.v) + at(ready)));\n\n// 상태 — 위험(5xx ≥ 2% · p95 ≥ 2초) > 주의(5xx ≥ 1% · p95 ≥ 500ms · Pod 최대) > 확장 중(KEDA 목표 > Ready) > 정상\nlet lv = 0;\nif ((ok(errR.v) && errR.v >= cfg.err_danger) || p95lv === 3) lv = 3;\nelse if ((ok(errR.v) && errR.v >= cfg.err_warn) || p95lv === 2 || (ok(ready.v) && ok(max.v) && max.v > 0 && ready.v >= max.v)) lv = 2;\nelse if (ok(desired.v) && ok(ready.v) && desired.v > ready.v) lv = 1;\nconst words = ['정상', '확장 중', '주의', '위험'];\nset(lf.t.state, empty ? '–' : noData ? '판정 없음' : words[lv]);\nlf.t.state.setAttribute('class', 'lf-head lf-lv' + (noData ? 'nd' : lv));\nlf.t.stateDot.setAttribute('class', 'lf-state-dot lf-lv' + (noData ? 'nd' : lv));\n// 머리 줄 자리 — 글자 길이를 재서 요청량 · p95 · Ready Pod · 상태를 왼쪽부터 차례로(지난 범위는 '(시각)'이 붙어 길어진다)\n// 좌우 여백 48 안에 들지 않으면(좁은 패널) 큰 글자만 그만큼 줄인다\nconst gap = lf.px(24); // 머리 숫자 사이(화면 24px)\nconst heads = [lf.t.rps, lf.t.p95, lf.t.pods, lf.t.state];\nfunction placeHead() {\n  let hx = 48;\n  for (const node of heads.slice(0, 3)) {\n    node.setAttribute('x', hx.toFixed(1));\n    hx += (node.getComputedTextLength() || 260) + gap;\n  }\n  lf.t.stateDot.setAttribute('cx', (hx + lf.px(5)).toFixed(1));\n  lf.t.state.setAttribute('x', (hx + lf.px(14)).toFixed(1));\n}\nlf.svg.style.setProperty('--fs-head', lf.headFs.toFixed(1) + 'px');\nconst textW = heads.reduce((a, n) => a + (n.getComputedTextLength() || 0), 0);\nconst room = lf.W - 96 - 3 * gap - lf.px(14);\nif (textW > room) lf.svg.style.setProperty('--fs-head', ((lf.headFs * room) / textW).toFixed(1) + 'px');\nplaceHead();\n\n// 상자 값(수정 13 — 아이콘 · 제목 · 값, 설명은 툴팁). 값 줄 앞말(실행 · 명령 · 연결)은 설명이 말하니 뺐다(단위는 남김)\nconst cf = one('cf_req');\nconst gate = one('gate');\nconst scrape = one('scrape');\nconst rcpu = one('redis_cpu');\nconst ops = one('redis_ops');\nconst conn = one('rds_conn');\nconst dcpu = one('rds_cpu');\nconst nPods = Object.values(perPod('pod_ready')).filter(ok).length; // Pod 상자 수와 같다\n// 값 줄(수정 14) = 숫자(15px 굵게) + 한 칸 + 단위(11px 회색) — 데이터 없음 '–' 은 단위 없이(지금 규칙 그대로)\nlf.setValue(lf.nodes.user.value, noData ? '–' : n0(sessions.v), noData ? '' : '명');\nlf.setValue(lf.nodes.cf.value, rate(ok(cf.v) ? cf.v / 60 : null), 'req/s');\nlf.setValue(lf.nodes.gate.value, rate(ok(gate.v) ? gate.v / 60 : null), '/s');\nlf.setValue(lf.nodes.tg.value, noData ? '–' : rate(rps.v), noData ? '' : 'req/s');\nlf.setValue(lf.nodes.redis.value, vkNo ? '–' : n0(ops.v), vkNo ? '' : '/s');\nlf.setValue(lf.nodes.rds.value, n0(conn.v), '/ ' + cfg.rds_max);\n// 이 이벤트 서버 = 5xx(1분, 0 보다 크면 위험색) · 요청량의 수집 간격 평균(1초 수집이면 '1초 평균', 15초면 '15초 평균')\nconst scrapeS = !noData && ok(scrape.v) ? (scrape.v <= 1.5 ? 1 : Math.round(scrape.v)) : null;\nconst errOk = !noData && ok(errR.v);\nconst errTxt = '5xx ' + (errOk ? (errR.v * 100).toFixed(1) + '%' : '–');\nconst pct0 = (x, k) => (ok(x) ? n0(x * k) + '%' : '–');\nconst evConn = one('rds_ev');\nconst evTxt = ok(evConn.v) ? ' · 이 이벤트 ' + n0(evConn.v) : '';\n// 상자 툴팁(수정 13 — 상자 안 설명 줄을 뺐다): 설명 1(굵게) · 설명 2(값 · 색 조각 [글자, class]) · 긴 설명. 예전 설명 줄의 값(5xx · 수집 간격 평균 · Valkey CPU ·\n// RDS CPU · 이 이벤트 연결 · 마지막 시각)은 모두 여기에 — 자리 제약이 없어 수정 10 에서 줄인 문구는 원래대로\nconst descs = {\n  user: ['활성 세션 수', [[noData ? lastTxt('sessions') : 'Valkey 세션 기준', '']],\n    '활성 세션 수 — 이 이벤트 Valkey 세션 기준(tetra_event_sessions_active)'],\n  cf: ['CloudFront 요청', [['공용 · 1분 평균', '']],\n    'CloudFront Requests — 공용 구간이라 모든 테넌트 합, CloudWatch 1분 합 ÷ 60, 범위 끝까지 끝난 분만'],\n  gate: ['api-gate 실행', [['공용 · 1분 평균', '']],\n    'api-gate(CloudFront Function) 실행 수 — 공용, CloudWatch 1분 합 ÷ 60, 범위 끝까지 끝난 분만'], // 'Function' 바로 뒤 여는 괄호는 build.py JS 금지어\n  tg: ['ALB → Pod ' + (noData ? '' : nPods + '개 ') + '합', [[errTxt, errOk && errR.v > 0 ? 'lf-bad' : ''], [scrapeS ? ' · ' + scrapeS + '초 평균' : '', '']],\n    'ALB 대상 그룹 → 이 이벤트 Pod 합 요청량(앱 지표) · 5xx 비율(1분) — 요청량 = Pod 마다 마지막 수집 간격의 평균(1초 수집이면 1초 평균)'],\n  redis: ['Valkey 명령 수', [[vkNo ? 'CPU – · ' + vkLastTxt : 'CPU ' + pct0(rcpu.v, 100), '']],\n    'Valkey 명령 수/s(이 이벤트) · CPU(코어 — 100% = 단일 스레드 상한) — 지금 모드에서 최근 5분 Valkey 수집(redis_up)이 없으면 – · 마지막 시각'],\n  rds: ['RDS 연결 수', [['CPU ' + pct0(dcpu.v, 1) + evTxt, '']],\n    'RDS 연결 수 / 최대 ' + cfg.rds_max + ' · CPU — 공용(CloudWatch 1분), 이 이벤트 = 이 이벤트 Hikari 연결 수'],\n};\nfor (const [k, b] of Object.entries(lf.nodes)) {\n  const [d1, d2, long] = descs[k];\n  lf.boxInfo[k] = { d1: d1, d2: d2, long: long };\n  b.g.setAttribute('aria-label', b.name + ' ' + b.value.textContent + ' — ' + d1 + ' ' + d2.map((x) => x[0]).join(''));\n  lf.fit(b.title, b.inner);\n  lf.fit(b.value, b.inner);\n}\nif (lf.hoverBox) lf.showBox(lf.hoverBox.k, lf.hoverBox.x, lf.hoverBox.y); // 새로고침 — 열려 있던 상자 툴팁은 새 값으로\n\n// Pod 상자 — 지금: 마지막 Ready(1 정상 · 0 기동 중), 범위: 범위 안에 있던 Pod 모두(값은 범위 최대)\nconst readyBy = perPod('pod_ready');\nconst rpsBy = perPod('pod_rps');\nconst cpuBy = perPod('pod_cpu');\nconst dbBy = perPod('rds_pod'); // Pod별 DB 커넥션 대여/s\nconst names = noData ? [] : Object.keys(readyBy).filter((p) => ok(readyBy[p])).sort(); // 데이터 없음이면 Pod 줄 없음(가운데에 안내) — 모두 그린다(수정 9)\nconst podLayer = lf.layer('pods');\nconst links = lf.layer('links');\nconst dotLayer = lf.layer('dots');\nwhile (podLayer.firstChild) podLayer.removeChild(podLayer.firstChild);\nwhile (dotLayer.firstChild) dotLayer.removeChild(dotLayer.firstChild);\nwhile (links.children.length > 1) links.removeChild(links.lastChild); // 첫 path = 사용자 → 대상 그룹(뼈대)\n// Pod 목록 모양(2026-11-06) — codeData.pod_col_max(12)개 이하면 한 열 · Pod 마다 선, 넘으면 묶음 상자 안 두 열 · 행마다 선(아래 boxMode).\n// 묶음 상자는 Pod 상자 두 열이라 넓어 가로 자리를 다시 나눈다(앞 세 구간 그대로, 남는 폭을 서버 → 상자 · 상자 → 끝 상자에 150 : 204)\nconst boxMode = names.length > cfg.pod_col_max;\nlf.relayout(boxMode ? lf.PBOX.w : lf.PODW);\n// 세로(수정 9): Pod 줄 간격 = 남는 높이(머리 줄 아래 ~ 범례 위) ÷ Pod 수(묶음 상자면 행 수), 화면 codeData.pod_row(14 ~ 24px) — Pod 목록 · 앞 상자 ·\n// Valkey · RDS 는 그림 세로 가운데. 한 열이 14px 로 다 안 들어가는 좁은 패널이면 두 열(X.pods2) — 열 위 · 아래에 묶음 선 자리(화면 18px씩)를 남긴다.\n// '+N' 은 쓰지 않는다(두 열 · 묶음 상자로도 14px 가 안 되면 줄 간격을 그만큼 줄인다). 상자 높이 = 줄 간격 − 3px(18px 아래는 − 2px, 24px 까지).\n// 막대(Pod 요청량)는 글자 뒤 — 작은 상자(16px 아래)는 막대를 바닥에 붙이고 가늘게(글자 아랫부분 g · q · j 가 막대에 잘리지 않게)\nconst u = lf.u;\nconst rowPx = cfg.pod_row || [14, 24];\nconst minRow = lf.px(rowPx[0]);\nconst maxRow = lf.px(rowPx[1]);\nconst avail = lf.bottom - lf.top - 2 * lf.px(13); // 수정 10 추가 — 목록 위 단위 'Pod · req/s' 자리(위아래 같게 빼 Pod 묶음은 그대로 가운데)\nconst two = !boxMode && names.length * minRow > avail;\nconst lane = two ? lf.px(18) : 0;\nconst perCol = two ? Math.ceil(names.length / 2) : names.length;\nconst rowH = perCol ? Math.min(maxRow, (avail - 2 * lane) / perCol) : maxRow;\nconst boxh = Math.min(rowH - lf.px(rowH >= lf.px(18) ? 3 : 2), lf.px(24));\nconst top = lf.yc - (perCol * rowH) / 2;\nconst cols = two ? lf.X.pods2 : [lf.X.pods];\n// Valkey · RDS 상자 자리(수정 14 추가) — Pod 목록(묶음 상자면 그 상자) 위에서 1/3 · 2/3 높이에 상자 가운데(빨간 묶음은 위로, 보라 묶음은 아래로 따로 퍼지게).\n// Pod 가 적어 목록이 짧아도 두 상자 사이 빈 간격은 화면 60px 이상, 상자는 머리 줄 아래 ~ 범례 위 안\nfunction placeEnd(blockTop, blockH) {\n  let ry = blockTop + blockH / 3;\n  let dy = blockTop + (blockH * 2) / 3;\n  const sep = lf.boxH + lf.px(61); // 60px 이상(반올림 몫 1px)\n  if (dy - ry < sep) {\n    ry = lf.yc - sep / 2;\n    dy = lf.yc + sep / 2;\n  }\n  lf.redisY = Math.max(lf.top + lf.boxH / 2, ry);\n  lf.rdsY = Math.min(lf.bottom - lf.boxH / 2, dy);\n  lf.moveBox(lf.nodes.redis, lf.redisY);\n  lf.moveBox(lf.nodes.rds, lf.rdsY);\n}\nif (!boxMode) placeEnd(top, perCol * rowH);\nconst maxRps = Math.max(0.0001, ...names.map((p) => rpsBy[p] || 0));\nconst podInfo = {}; // Pod 이름 → 툴팁 내용(수정 10 추가)\nconst flows = [];\nfunction flow(d, cls, dotCls, n, ms, phase) {\n  const path = lf.el('path', { d: d, class: 'lf-link ' + cls }, links);\n  if (!live || n <= 0) return;\n  const dots = [];\n  for (let i = 0; i < n; i++) dots.push(lf.el('circle', { r: u(4).toFixed(1), class: dotCls, cx: -10, cy: -10 }, dotLayer));\n  flows.push({ path: path, len: path.getTotalLength(), dots: dots, ms: ms, phase: phase });\n}\nconst density = (x, k, lo, hi) => (ok(x) && x > 0 ? Math.max(lo, Math.min(hi, Math.round(k * Math.log10(x + 1) + lo))) : 0);\nconst f1 = (x) => x.toFixed(1);\n// 꺾은선 → 모서리를 반지름 r 로 둥글린 path 조각(' L … Q …') — 첫 점은 앞 조각의 끝(M 은 부르는 쪽)\nfunction rounded(pts, r) {\n  let d = '';\n  for (let i = 1; i < pts.length; i++) {\n    const [x0, y0] = pts[i - 1];\n    const [x1, y1] = pts[i];\n    if (i === pts.length - 1) {\n      d += ' L' + f1(x1) + ',' + f1(y1);\n      break;\n    }\n    const [x2, y2] = pts[i + 1];\n    const l1 = Math.hypot(x1 - x0, y1 - y0) || 1;\n    const l2 = Math.hypot(x2 - x1, y2 - y1) || 1;\n    const rr = Math.min(r, l1 / 2, l2 / 2);\n    d += ' L' + f1(x1 - ((x1 - x0) / l1) * rr) + ',' + f1(y1 - ((y1 - y0) / l1) * rr) + ' Q' + f1(x1) + ',' + f1(y1) + ' ' +\n      f1(x1 + ((x2 - x1) / l2) * rr) + ',' + f1(y1 + ((y2 - y1) / l2) * rr);\n  }\n  return d;\n}\nconst tgR = lf.X.tg[0] + lf.X.tg[1];\nconst endL = lf.X.end[0];\nconst yc0 = lf.yc;\nconst curve = (x0, y0, x1, y1) => 'M' + f1(x0) + ',' + f1(y0) + ' C' + f1((x0 + x1) / 2) + ',' + f1(y0) + ' ' + f1((x0 + x1) / 2) + ',' + f1(y1) + ' ' +\n  f1(x1) + ',' + f1(y1);\n// 두 열 묶음 선 자리 — 왼쪽 열 → Valkey 는 오른쪽 열 위로(yt), → RDS 는 아래로(yb), 대상 그룹 → 오른쪽 열은 왼쪽 열 위로(ytb, yt 보다 위)\n// 두 열 사이 틈: 왼쪽 열 나가는 선(gxr Valkey · gxp RDS) · 오른쪽 열 들어오는 선(gxb). 교차는 ytb 줄이 gxb 에서 yt 줄을 한 번 넘는 것뿐\nconst c1 = cols[0];\nconst c2 = cols[cols.length - 1];\nconst yt = top - lane * 0.45;\nconst ytb = top - lane * 0.9;\nconst yb = top + perCol * rowH + lane * 0.5;\nconst gxr = c1[0] + c1[1] + lf.px(10);\nconst gxp = c1[0] + c1[1] + lf.px(16);\nconst gxb = c2[0] - lf.px(10);\nconst xr2 = c2[0] + c2[1] + lf.px(6);\nconst rad = lf.px(6);\n// Pod 상자 하나 — 값만(이름은 툴팁) · 테두리 = 상태 · 아랫줄 막대 = 요청량(이 순간 Pod 최대 대비). 한 열 · 묶음 상자 칸 같은 모양. 기동 중이면 true\nfunction podBox(p, x0, y, wid, h, parent) {\n  const small = h < lf.px(16);\n  const starting = readyBy[p] < 1; // 범위 모드는 범위 최대 — 한 번도 Ready 가 아니었던 Pod 만\n  const busy = ok(cpuBy[p]) && cpuBy[p] >= cfg.busy;\n  const g = lf.el('g', { class: 'lf-pod' + (starting ? ' starting' : busy ? ' busy' : ''), tabindex: 0, 'data-p': p,\n    'aria-label': 'Pod ' + p + ' ' + (starting ? '기동 중' : rate(rpsBy[p]) + ' req/s') }, parent);\n  lf.el('rect', { x: x0, y: f1(y), width: wid, height: f1(h), rx: 4 }, g);\n  // 툴팁 내용(수정 10 추가) — 상태 = 테두리와 같은 규칙(기동 중 · 바쁨 · 정상), 지난 범위면 범위 최대\n  podInfo[p] = { rate: starting ? '요청 없음' : rate(rpsBy[p]) + ' req/s' + (live ? '' : ' (범위 최대)'), lv: starting ? 1 : busy ? 2 : 0,\n    state: starting ? '기동 중' : busy ? '바쁨 (CPU ≥ ' + Math.round(cfg.busy * 100) + '%)' : '정상' };\n  g.addEventListener('mouseenter', (ev) => lf.showPod(p, ev.clientX, ev.clientY));\n  g.addEventListener('mousemove', (ev) => lf.showPod(p, ev.clientX, ev.clientY));\n  g.addEventListener('mouseleave', () => lf.hidePod());\n  g.addEventListener('focus', () => {\n    const r = g.getBoundingClientRect();\n    lf.showPod(p, r.right, r.top + r.height / 2);\n  });\n  g.addEventListener('blur', () => lf.hidePod());\n  if (!starting) {\n    const w = ((wid - lf.px(14)) * (rpsBy[p] || 0)) / maxRps;\n    const by = f1(y + h - lf.px(small ? 1.75 : 2.5));\n    lf.el('line', { x1: x0 + lf.px(7), x2: f1(x0 + lf.px(7) + w), y1: by, y2: by, class: 'lf-bar', 'stroke-width': f1(lf.px(small ? 1.5 : 2)) }, g);\n  }\n  const ty = f1(y + h / 2 + lf.px(lf.fs.pod) * (small ? 0.2 : 0.25)); // 글자 세로 가운데(위로 조금 — 아래에 막대)\n  lf.text(g, x0 + wid / 2, ty, 'lf-pod-v', 'middle').textContent = starting ? '기동 중' : rate(rpsBy[p]); // 값만(11px 굵게)\n  return starting;\n}\n(boxMode ? [] : names).forEach((p, i) => {\n  const c = two && i >= perCol ? 1 : 0;\n  const [x0, wid] = cols[c];\n  const xr = x0 + wid;\n  const y = top + (i - c * perCol) * rowH + (rowH - boxh) / 2;\n  const yp = y + boxh / 2;\n  if (podBox(p, x0, y, wid, boxh, podLayer)) return; // 기동 중 — 선 없음\n  const phase = (i * 0.37) % 1; // Pod 마다 점이 겹치지 않게\n  const nIn = density(rpsBy[p], 3, 1, 8);\n  const nRedis = density(vkNo ? null : ops.v / Math.max(1, names.length), 2, 1, 4);\n  const nRds = density(dbBy[p], 2, 1, 4); // 대여가 없으면(0) 선만\n  // 들어오는 선 — 한 열(또는 왼쪽 열) = 대상 그룹에서 Pod 마다 부채꼴, 오른쪽 열 = 왼쪽 열 위로 넘어 틈(gxb)에서 내려온다\n  if (c === 0) flow(curve(tgR, yc0, x0, yp), '', 'lf-dot', nIn, 1500, phase);\n  else flow(curve(tgR, yc0, c1[0], ytb) + rounded([[c1[0], ytb], [gxb, ytb], [gxb, yp], [x0, yp]], rad), '', 'lf-dot', nIn, 1500, phase);\n  // 나가는 선 — 한 열(또는 오른쪽 열) = Pod 마다 Valkey · RDS 로 부채꼴, 왼쪽 열 = 틈에서 묶어 오른쪽 열 위(Valkey) · 아래(RDS)로 돌아간다\n  if (!two || c === 1) {\n    flow(curve(xr, yp, endL, lf.redisY), 'lf-link-redis', 'lf-dot-redis', nRedis, 1800, phase);\n    flow(curve(xr, yp, endL, lf.rdsY), 'lf-link-rds', 'lf-dot-rds', nRds, 1800, phase);\n  } else {\n    flow('M' + f1(xr) + ',' + f1(yp) + rounded([[xr, yp], [gxr, yp], [gxr, yt], [xr2, yt]], rad) + curve(xr2, yt, endL, lf.redisY).replace(/^M[^C]*/, ''),\n      'lf-link-redis', 'lf-dot-redis', nRedis, 1800, phase);\n    flow('M' + f1(xr) + ',' + f1(yp) + rounded([[xr, yp], [gxp, yp], [gxp, yb], [xr2, yb]], rad) + curve(xr2, yb, endL, lf.rdsY).replace(/^M[^C]*/, ''),\n      'lf-link-rds', 'lf-dot-rds', nRds, 1800, phase);\n  }\n});\nif (noData) {\n  lf.text(podLayer, lf.X.pods[0] + lf.X.pods[1] / 2, lf.yc.toFixed(1), 'lf-legend', 'middle').textContent = 'Pod: 최근 5분 데이터 없음 · ' + lastTxt('ready');\n} else if (names.length && !boxMode) { // 단위 한 번 — Pod 목록(두 열이면 두 열) 위 가운데\n  const ux = (c1[0] + c2[0] + c2[1]) / 2;\n  lf.text(podLayer, f1(ux), f1(top - lane - lf.px(5)), 'lf-unit', 'middle').textContent = 'Pod · req/s';\n}\nif (boxMode) {\n  // 묶음 상자(2026-11-06) — 얇은 테두리(정상색 0.55 · 둥근 8px) · 안쪽 여백 6px 안에 Pod 상자 두 열(열 사이 8px, 칸 = 한 열 Pod 상자와 같은 모양 · 폭 · 높이 규칙).\n  // 이름 순서로 왼쪽 열 위 → 아래, 다음 오른쪽 열(홀수면 마지막 행은 왼쪽 하나). 줄 간격 = 남는 높이 ÷ 행 수(24px 까지 — 32 = 16행도 24px, L 64 = 32행은 13.6px,\n  // 더 많으면 행을 늘리고 간격을 줄인다). 목록 위 'Pod N개 · req/s', 평균 · 범위는 묶음 상자 툴팁. 선은 행마다 하나(들어옴 · Valkey · DB) —\n  // 점 밀도 = 그 행 두 Pod 합(Valkey 는 명령 수 ÷ Pod 수 × 그 행 Pod 수), 그 행이 모두 기동 중이면 선 없음(한 열과 같다)\n  const n = names.length;\n  const rows = Math.ceil(n / 2);\n  const [bx, bw] = lf.X.pods;\n  const pad = lf.PBOX.pad;\n  const pw = lf.PODW;\n  const pitch = Math.min(maxRow, (avail - 2 * pad) / rows);\n  const cellH = Math.min(pitch - lf.px(pitch >= lf.px(18) ? 3 : 2), lf.px(24));\n  const bh = rows * pitch + 2 * pad;\n  const btop = lf.yc - bh / 2;\n  const grp = lf.el('g', { class: 'lf-pbox' }, podLayer);\n  const brect = lf.el('rect', { x: f1(bx), y: f1(btop), width: f1(bw), height: f1(bh), rx: f1(lf.px(8)), class: 'lf-pbox-rect' }, grp);\n  lf.text(grp, f1(bx + bw / 2), f1(btop - lf.px(5)), 'lf-unit', 'middle').textContent = 'Pod ' + n + '개 · req/s';\n  const run = names.filter((p) => readyBy[p] >= 1 && ok(rpsBy[p])).map((p) => rpsBy[p]); // 기동 중 뺀 Pod\n  lf.boxInfo.pbox = { d1: '이 이벤트 Pod ' + n + '개',\n    d2: [[run.length ? '평균 ' + rate(run.reduce((a, b) => a + b, 0) / run.length) + ' · ' + rate(Math.min(...run)) + '~' + rate(Math.max(...run)) + ' req/s' +\n      (live ? '' : ' (범위 최대)') : '요청 없음', '']],\n    long: '이름 순서로 왼쪽 열 → 오른쪽 열 · 칸 = Pod req/s · 테두리 = 상태(정상 · 바쁨 · 기동 중) · 선은 행마다 하나(점 = 그 행 두 Pod 합) — Pod 이름 · 노드는 칸에 마우스' };\n  brect.addEventListener('mouseenter', (ev) => lf.showBox('pbox', ev.clientX, ev.clientY));\n  brect.addEventListener('mousemove', (ev) => lf.showBox('pbox', ev.clientX, ev.clientY));\n  brect.addEventListener('mouseleave', () => lf.hideBox());\n  const rowY = (r) => btop + pad + (r + 0.5) * pitch;\n  names.forEach((p, i) => {\n    const c = i < rows ? 0 : 1;\n    podBox(p, bx + pad + c * (pw + lf.PBOX.gap), rowY(i - c * rows) - cellH / 2, pw, cellH, grp);\n  });\n  placeEnd(btop, bh);\n  for (let r = 0; r < rows; r++) {\n    const ps = [names[r], names[r + rows]].filter((p) => p !== undefined && readyBy[p] >= 1);\n    if (!ps.length) continue;\n    const y = rowY(r);\n    const phase = (r * 0.37) % 1;\n    const sumR = ps.reduce((a, p) => a + (rpsBy[p] || 0), 0);\n    const sumD = ps.reduce((a, p) => a + (dbBy[p] || 0), 0);\n    flow(curve(tgR, yc0, bx, y), '', 'lf-dot', density(sumR, 3, 1, 8), 1500, phase);\n    flow(curve(bx + bw, y, endL, lf.redisY), 'lf-link-redis', 'lf-dot-redis', density(vkNo ? null : (ops.v / Math.max(1, n)) * ps.length, 2, 1, 4), 1800, phase);\n    flow(curve(bx + bw, y, endL, lf.rdsY), 'lf-link-rds', 'lf-dot-rds', density(sumD, 2, 1, 4), 1800, phase);\n  }\n} else {\n  delete lf.boxInfo.pbox;\n}\nif (lf.hoverBox && lf.hoverBox.k === 'pbox') { // 새로고침 — 묶음 상자 툴팁은 새 값으로(묶음 상자가 없어졌으면 닫는다)\n  if (lf.boxInfo.pbox) lf.showBox('pbox', lf.hoverBox.x, lf.hoverBox.y);\n  else lf.hideBox();\n}\nlf.podInfo = podInfo;\nif (lf.hover) { // 새로고침 — 열려 있던 툴팁은 같은 Pod 의 새 값으로(그 Pod 가 없어졌으면 닫는다)\n  if (podInfo[lf.hover.p]) lf.showPod(lf.hover.p, lf.hover.x, lf.hover.y);\n  else lf.hidePod();\n}\n\n// 사용자 → 대상 그룹 흐름(뼈대의 첫 path)\nconst main = links.firstChild;\nif (live && main) {\n  const n = noData ? 0 : density(rps.v, 6, 3, 30);\n  const dots = [];\n  for (let i = 0; i < n; i++) dots.push(lf.el('circle', { r: u(4.5).toFixed(1), class: 'lf-dot', cx: -10, cy: -10 }, dotLayer));\n  flows.push({ path: main, len: main.getTotalLength(), dots: dots, ms: 2500, phase: 0 });\n}\nlf.flows = flows;\n",
         "rootCSS": "",
-        "codeData": "{\"busy\": 0.8, \"cw_done\": [\"cf_req\", \"gate\"], \"cw_period\": 60, \"empty\": \"이 구간에 이벤트 데이터 없음\", \"err_danger\": 0.02, \"err_warn\": 0.01, \"keys\": {\"A\": \"sessions\", \"B\": \"rps\", \"C\": \"p95\", \"D\": \"err\", \"E\": \"ready\", \"F\": \"hpa_max\", \"G\": \"hpa_desired\", \"H\": \"pod_rps\", \"I\": \"pod_ready\", \"J\": \"pod_cpu\", \"K\": \"redis_cpu\", \"L\": \"redis_ops\", \"M\": \"scrape\", \"N\": \"rds_pod\", \"O\": \"rds_ev\", \"P\": \"cf_req\", \"Q\": \"gate\", \"R\": \"rds_conn\", \"S\": \"rds_cpu\", \"T\": \"alive_rec\"}, \"p95_danger\": 2.0, \"p95_warn\": 0.5, \"pod_row\": [14, 24], \"range\": {\"from\": \"now-30m\", \"from_ref\": \"U\", \"to\": \"now\", \"to_ref\": \"V\"}, \"rds_max\": 630, \"recent\": [\"rps\", \"pod_rps\", \"rds_pod\"], \"recent_ms\": 10000}",
+        "codeData": "{\"busy\": 0.8, \"cw_done\": [\"cf_req\", \"gate\"], \"cw_period\": 60, \"empty\": \"이 구간에 이벤트 데이터 없음\", \"err_danger\": 0.02, \"err_warn\": 0.01, \"keys\": {\"A\": \"sessions\", \"B\": \"rps\", \"C\": \"p95\", \"D\": \"err\", \"E\": \"ready\", \"F\": \"hpa_max\", \"G\": \"hpa_desired\", \"H\": \"pod_rps\", \"I\": \"pod_ready\", \"J\": \"pod_cpu\", \"K\": \"redis_cpu\", \"L\": \"redis_ops\", \"M\": \"scrape\", \"N\": \"rds_pod\", \"O\": \"rds_ev\", \"P\": \"cf_req\", \"Q\": \"gate\", \"R\": \"rds_conn\", \"S\": \"rds_cpu\", \"T\": \"alive_rec\"}, \"p95_danger\": 2.0, \"p95_warn\": 0.5, \"pod_col_max\": 12, \"pod_row\": [14, 24], \"range\": {\"from\": \"now-30m\", \"from_ref\": \"U\", \"to\": \"now\", \"to_ref\": \"V\"}, \"rds_max\": 630, \"recent\": [\"rps\", \"pod_rps\", \"rds_pod\"], \"recent_ms\": 10000}",
         "add100Percentage": true,
         "centerAlignContent": true,
         "overflow": "hidden",
@@ -699,7 +699,7 @@
       "type": "gapit-htmlgraphics-panel",
       "id": 3,
       "title": "자원 지도",
-      "description": "이 이벤트 발급 Pod(가운데)와 app · valkey · system 풀 노드(둘레 — 공용, 클러스터의 모든 이벤트가 같이 쓴다, 풀끼리 붙는다)를 육각형 하나씩 한 덩어리로. Pod 와 노드는 색 테마로 가른다 — Pod = 상태색 채움, 노드 = 어두운 바탕 · 상태색 테두리(정상은 회색). 맨 윗줄 = 부제 · 개수(Pod · 노드 · 주의 · 위험 · 데이터 없음), 범례 = 오른쪽 위 '범례' 칩에 마우스(묶음마다 상태별 개수). 마우스를 올리면 Pod 는 도는 노드(kube_pod_info), 노드는 이 이벤트 Pod · 그 밖의 Pod 수를 보이고 연결된 육각형을 밝게. 데이터 없음(채움 없음 · 회색 테두리) = 판정이 정상인데 최근 5분 수집이 없는 칸 — Pod 는 그 Pod 의 앱 수집(up — 계층 상태 카드의 '5분 데이터 없음'과 같은 규칙), 노드는 CPU 수집. 판정은 그대로, 정상으로 칠하지만 않는다. 색 = 범위 끝 기준 최근 5분 안 가장 나쁜 값(위 계층 상태 칸과 같은 규칙): Pod = CPU 사용 ÷ requests(1분 rate, requests = limits 1코어 — 주의 ≥ 80%, 라이브 Pod 테두리와 같다 · 위험 ≥ 95%)와 Pod 별 순간 포화(앱 Pod 칸과 같은 점 조건 — CPU 스로틀 ≥ 50% · Tomcat 바쁜 스레드 = 최대(1초 수집이면 원본 샘플) · 풀이 최대 아래였다가 최대에 닿음은 주의, 같은 Pod 가 30초 넘게 이어지면 위험(바쁜 스레드 — 1초 수집은 원본 30초, 15초 수집은 점 3개), 영향 p95 · 5xx 는 칸에만) 중 나쁜 쪽 — 툴팁에 이유와 시각(풀 · 바쁜 스레드는 원본 샘플 시각), 노드 = CPU 실사용(node-exporter 5분 rate, 플랫폼 ② 노드 막대와 같은 식) 주의 ≥ 70% · 위험 ≥ 85%, 그 밖은 정상. 기동 중 · 새(정보색) = 지금 기동 중인 Pod(생성 3분 안 처음 Ready 전) · 생긴 지 10분 안 노드 — 기동(처음 Ready + 1분) · 새 노드 구간의 CPU 는 판정에서 뺀다. 최근 5분 안에 사라진 Pod · 노드는 흐리게. 육각형 글자 = 풀 · 짧은 이름(Pod 이름 끝 조각, 노드 IP 끝 두 자리 — 안 들어가면 풀만), 마우스를 올리면 이름 · 풀 · CPU · Ready / 기동 중 · 도는 노드(Pod) · 생긴 시각 · 이 이벤트 Pod · 그 밖의 Pod 수(노드). 개수가 늘면 육각형이 작아진다(L 플랜 Pod 32 + 노드까지 한 패널). 패널 플러그인 HTML graphics — JS 는 이 저장소 tetra/htmlgraphics/",
+      "description": "이 이벤트 발급 Pod(가운데)와 app · valkey · system 풀 노드(둘레 — 공용, 클러스터의 모든 이벤트가 같이 쓴다, 풀끼리 붙는다)를 육각형 하나씩 한 덩어리로. Pod 와 노드는 색 테마로 가른다 — Pod = 상태색 채움, 노드 = 어두운 바탕 · 상태색 테두리(정상은 회색). 맨 윗줄 = 부제 · 개수(Pod · 노드 · 주의 · 위험 · 데이터 없음), 범례 = 오른쪽 위 '범례' 칩에 마우스(묶음마다 상태별 개수). 마우스를 올리면 Pod 는 도는 노드(kube_pod_info), 노드는 이 이벤트 Pod · 그 밖의 Pod 수를 보이고 연결된 육각형을 밝게. 데이터 없음(채움 없음 · 회색 테두리) = 판정이 정상인데 최근 5분 수집이 없는 칸 — Pod 는 그 Pod 의 앱 수집(up — 계층 상태 카드의 '5분 데이터 없음'과 같은 규칙), 노드는 CPU 수집. 판정은 그대로, 정상으로 칠하지만 않는다. 색 = 범위 끝 기준 최근 5분 안 가장 나쁜 값(위 계층 상태 칸과 같은 규칙): Pod = CPU 사용 ÷ requests(1분 rate, requests = limits 1코어 — 주의 ≥ 80%, 라이브 Pod 테두리와 같다 · 위험 ≥ 95%)와 Pod 별 순간 포화(앱 Pod 칸과 같은 점 조건 — CPU 스로틀 ≥ 50% · Tomcat 바쁜 스레드 = 최대(1초 수집이면 원본 샘플) · 풀이 최대 아래였다가 최대에 닿음은 주의, 같은 Pod 가 30초 넘게 이어지면 위험(바쁜 스레드 — 1초 수집은 원본 30초, 15초 수집은 점 3개), 영향 p95 · 5xx 는 칸에만) 중 나쁜 쪽 — 툴팁에 이유와 시각(풀 · 바쁜 스레드는 원본 샘플 시각), 노드 = CPU 실사용(node-exporter 5분 rate, 플랫폼 ② 노드 막대와 같은 식) 주의 ≥ 70% · 위험 ≥ 85%, 그 밖은 정상. 기동 중 · 새(정보색) = 지금 기동 중인 Pod(생성 3분 안 처음 Ready 전) · 생긴 지 10분 안 노드 — 기동(처음 Ready + 1분) · 새 노드 구간의 CPU 는 판정에서 뺀다. 최근 5분 안에 사라진 Pod · 노드는 흐리게. 육각형 글자 = 풀 · 짧은 이름(Pod 이름 끝 조각, 노드 IP 끝 두 자리 — 안 들어가면 풀만), 마우스를 올리면 이름 · 풀 · CPU · Ready / 기동 중 · 도는 노드(Pod) · 생긴 시각 · 이 이벤트 Pod · 그 밖의 Pod 수(노드). 개수가 늘면 육각형이 작아진다(L 플랜 Pod 64 + 노드 14대까지 한 패널 — 육각형 약 33px 이면 글자는 빠지고 툴팁). 패널 플러그인 HTML graphics — JS 는 이 저장소 tetra/htmlgraphics/",
       "gridPos": {
         "h": 16,
         "w": 8,
@@ -925,7 +925,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(label_replace(label_replace(((max(vector(0) or (label_replace(vector(2), \"c\", \"1\", \"\", \"\") and on() (max_over_time(((min_over_time((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)))[1m:15s]) > 0) and (count_over_time((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)))[1m:15s]) >= 4))[300s:15s]) > 0)) or (label_replace(vector(3), \"c\", \"2\", \"\", \"\") and on() (max_over_time(((count_over_time(((((min(redis_up{event_id=\"$event\"})) == 0) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) == 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0))[1m:15s])) >= 4)[300s:15s]) > 0)))) and on() max(max_over_time(up{job=\"issuance-$event\"}[300s]))) * on() group_left(u) count_values (\"u\", (round(last_over_time((sum(up{job=\"issuance-$event\"}))[300s:15s])) or on() vector(-1))) * on() group_left(r) count_values (\"r\", (round(last_over_time((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))[300s:15s])) or on() vector(-1))) * on() group_left(x) count_values (\"x\", (min_over_time(((min(redis_up{event_id=\"$event\"})) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0))[300s:15s]) or on() vector(-1))), \"u\", \"–\", \"u\", \"-1\"), \"r\", \"–\", \"r\", \"-1\"), \"x\", \"–\", \"x\", \"-1\"), \"sub_src\", \";\", \"u\", \"r\", \"x\"), \"sub\", \"앱 up ${1}/${2} · Valkey up ${3}\", \"sub_src\", \"(.*);(.*);(.*)\"), \"u\", \"\", \"\", \"\"), \"r\", \"\", \"\", \"\"), \"x\", \"\", \"\", \"\"), \"sub_src\", \"\", \"\", \"\") or on() (label_replace(vector(NaN), \"sub\", \"5분 데이터 없음 · 아래 이력\", \"\", \"\") and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) or on() label_replace(vector(NaN), \"sub\", \"이 구간에 이벤트 데이터 없음\", \"\", \"\")",
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(label_replace(label_replace(((max(vector(0) or (label_replace(vector(2), \"c\", \"1\", \"\", \"\") and on() (max_over_time(((min_over_time((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)))[1m:15s]) > 0) and (count_over_time((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)))[1m:15s]) >= 4))[300s:15s]) > 0)) or (label_replace(vector(3), \"c\", \"2\", \"\", \"\") and on() (max_over_time((((((count_over_time(((((min(redis_up{event_id=\"$event\"})) == 0) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) == 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0))[60s:15s]) >= 4) unless on() (max(count_over_time(up{job=~\".*redis.*\",event_id=\"$event\"}[1m])) > 8)) or on() (max_over_time((count_over_time(((((min(redis_up{event_id=\"$event\"})) == 0) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) == 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0))[60s:1s]) >= 60)[15s:1s]) and on() (max(count_over_time(up{job=~\".*redis.*\",event_id=\"$event\"}[1m])) > 8))) * 0 + 1))[300s:15s]) > 0)))) and on() max(max_over_time(up{job=\"issuance-$event\"}[300s]))) * on() group_left(u) count_values (\"u\", (round(last_over_time((sum(up{job=\"issuance-$event\"}))[300s:15s])) or on() vector(-1))) * on() group_left(r) count_values (\"r\", (round(last_over_time((sum(kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}))[300s:15s])) or on() vector(-1))) * on() group_left(x) count_values (\"x\", (min_over_time(((min(redis_up{event_id=\"$event\"})) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0))[300s:15s]) or on() vector(-1))), \"u\", \"–\", \"u\", \"-1\"), \"r\", \"–\", \"r\", \"-1\"), \"x\", \"–\", \"x\", \"-1\"), \"sub_src\", \";\", \"u\", \"r\", \"x\"), \"sub\", \"앱 up ${1}/${2} · Valkey up ${3}\", \"sub_src\", \"(.*);(.*);(.*)\"), \"u\", \"\", \"\", \"\"), \"r\", \"\", \"\", \"\"), \"x\", \"\", \"\", \"\"), \"sub_src\", \"\", \"\", \"\") or on() (label_replace(vector(NaN), \"sub\", \"5분 데이터 없음 · 아래 이력\", \"\", \"\") and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) or on() label_replace(vector(NaN), \"sub\", \"이 구간에 이벤트 데이터 없음\", \"\", \"\")",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -1368,7 +1368,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(label_replace(label_replace(((max(vector(0) or (label_replace(vector(2), \"c\", \"1\", \"\", \"\") and on() (max_over_time((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"}))[300s:15s]) >= 0.8)) or (label_replace(vector(2), \"c\", \"2\", \"\", \"\") and on() (round(sum(increase(kube_pod_container_status_restarts_total{namespace=\"tenant-$tenant\",pod=~\"redis-$event-.*\",container=\"redis\"}[300s]))) >= 1)) or (label_replace(vector(3), \"c\", \"3\", \"\", \"\") and on() (max_over_time(((count_over_time(((((min(redis_up{event_id=\"$event\"})) == 0) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) == 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0))[1m:15s])) >= 4)[300s:15s]) > 0)) or (label_replace(vector(3), \"c\", \"4\", \"\", \"\") and on() (max_over_time((sum(rate(redis_rejected_connections_total{event_id=\"$event\"}[1m])) + (sum(rate(redis_errors_total{event_id=\"$event\",err=~\"OOM.*\"}[1m])) or on() 0 * min(redis_up{event_id=\"$event\"})))[300s:15s]) > 0)) or (label_replace(vector(3), \"c\", \"5\", \"\", \"\") and on() (max_over_time((sum(rate(container_cpu_usage_seconds_total{namespace=\"tenant-$tenant\",pod=~\"redis-$event-.*\",container=\"redis\"}[1m])))[300s:15s]) >= 0.9)))) and on() max(max_over_time(up{job=\"issuance-$event\"}[300s]))) * on() group_left(c) count_values (\"c\", (round(max_over_time((sum(rate(container_cpu_usage_seconds_total{namespace=\"tenant-$tenant\",pod=~\"redis-$event-.*\",container=\"redis\"}[1m])))[300s:15s]) * 100) or on() vector(-1))) * on() group_left(m) count_values (\"m\", (round(max_over_time((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"}))[300s:15s]) * 100) or on() vector(-1))) * on() group_left(n) count_values (\"n\", (round(last_over_time((max(redis_connected_clients{event_id=\"$event\"}))[300s:15s])) or on() vector(-1))), \"c\", \"–\", \"c\", \"-1\"), \"m\", \"–\", \"m\", \"-1\"), \"n\", \"–\", \"n\", \"-1\"), \"sub_src\", \";\", \"c\", \"m\", \"n\"), \"sub\", \"CPU ${1}% · 메모리 ${2}% · 연결 ${3}\", \"sub_src\", \"(.*);(.*);(.*)\"), \"c\", \"\", \"\", \"\"), \"m\", \"\", \"\", \"\"), \"n\", \"\", \"\", \"\"), \"sub_src\", \"\", \"\", \"\") or on() (label_replace(vector(NaN), \"sub\", \"5분 데이터 없음 · 아래 이력\", \"\", \"\") and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) or on() label_replace(vector(NaN), \"sub\", \"이 구간에 이벤트 데이터 없음\", \"\", \"\")",
+          "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_join(label_replace(label_replace(label_replace(((max(vector(0) or (label_replace(vector(2), \"c\", \"1\", \"\", \"\") and on() (max_over_time((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"}))[300s:15s]) >= 0.8)) or (label_replace(vector(2), \"c\", \"2\", \"\", \"\") and on() (round(sum(increase(kube_pod_container_status_restarts_total{namespace=\"tenant-$tenant\",pod=~\"redis-$event-.*\",container=\"redis\"}[300s]))) >= 1)) or (label_replace(vector(3), \"c\", \"3\", \"\", \"\") and on() (max_over_time((((((count_over_time(((((min(redis_up{event_id=\"$event\"})) == 0) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) == 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0))[60s:15s]) >= 4) unless on() (max(count_over_time(up{job=~\".*redis.*\",event_id=\"$event\"}[1m])) > 8)) or on() (max_over_time((count_over_time(((((min(redis_up{event_id=\"$event\"})) == 0) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) == 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0))[60s:1s]) >= 60)[15s:1s]) and on() (max(count_over_time(up{job=~\".*redis.*\",event_id=\"$event\"}[1m])) > 8))) * 0 + 1))[300s:15s]) > 0)) or (label_replace(vector(3), \"c\", \"4\", \"\", \"\") and on() (max_over_time((sum(rate(redis_rejected_connections_total{event_id=\"$event\"}[1m])) + (sum(rate(redis_errors_total{event_id=\"$event\",err=~\"OOM.*\"}[1m])) or on() 0 * min(redis_up{event_id=\"$event\"})))[300s:15s]) > 0)) or (label_replace(vector(3), \"c\", \"5\", \"\", \"\") and on() (max_over_time((sum(rate(container_cpu_usage_seconds_total{namespace=\"tenant-$tenant\",pod=~\"redis-$event-.*\",container=\"redis\"}[1m])))[300s:15s]) >= 0.9)))) and on() max(max_over_time(up{job=\"issuance-$event\"}[300s]))) * on() group_left(c) count_values (\"c\", (round(max_over_time((sum(rate(container_cpu_usage_seconds_total{namespace=\"tenant-$tenant\",pod=~\"redis-$event-.*\",container=\"redis\"}[1m])))[300s:15s]) * 100) or on() vector(-1))) * on() group_left(m) count_values (\"m\", (round(max_over_time((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"}))[300s:15s]) * 100) or on() vector(-1))) * on() group_left(n) count_values (\"n\", (round(last_over_time((max(redis_connected_clients{event_id=\"$event\"}))[300s:15s])) or on() vector(-1))), \"c\", \"–\", \"c\", \"-1\"), \"m\", \"–\", \"m\", \"-1\"), \"n\", \"–\", \"n\", \"-1\"), \"sub_src\", \";\", \"c\", \"m\", \"n\"), \"sub\", \"CPU ${1}% · 메모리 ${2}% · 연결 ${3}\", \"sub_src\", \"(.*);(.*);(.*)\"), \"c\", \"\", \"\", \"\"), \"m\", \"\", \"\", \"\"), \"n\", \"\", \"\", \"\"), \"sub_src\", \"\", \"\", \"\") or on() (label_replace(vector(NaN), \"sub\", \"5분 데이터 없음 · 아래 이력\", \"\", \"\") and on() max(max_over_time(up{job=\"issuance-$event\"}[$__range] @ end()))) or on() label_replace(vector(NaN), \"sub\", \"이 구간에 이벤트 데이터 없음\", \"\", \"\")",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -2490,7 +2490,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "((max(vector(0) or (label_replace(vector(201), \"c\", \"201\", \"\", \"\") and on() (((min_over_time((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)))[1m:15s]) > 0) and on() (count_over_time((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)))[1m:15s]) >= 4)))) or (label_replace(vector(301), \"c\", \"301\", \"\", \"\") and on() ((count_over_time(((((min(redis_up{event_id=\"$event\"})) == 0) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) == 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0))[1m:15s])) >= 4)))) and on() count(up{job=\"issuance-$event\"}))[$hist_w]",
+          "expr": "((max(vector(0) or (label_replace(vector(201), \"c\", \"201\", \"\", \"\") and on() (((min_over_time((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)))[1m:15s]) > 0) and on() (count_over_time((count(((kube_pod_status_ready{namespace=\"tenant-$tenant\",condition=\"true\"} == 1) * on(namespace,pod) group_left() kube_pod_labels{namespace=\"tenant-$tenant\",label_tetra_io_event_id=\"$event\",label_tetra_io_component=\"api\"}) unless on(pod) (up{job=\"issuance-$event\"} == 1)))[1m:15s]) >= 4)))) or (label_replace(vector(301), \"c\", \"301\", \"\", \"\") and on() (((((count_over_time(((((min(redis_up{event_id=\"$event\"})) == 0) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) == 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0))[60s:15s]) >= 4) unless on() (max(count_over_time(up{job=~\".*redis.*\",event_id=\"$event\"}[1m])) > 8)) or on() (max_over_time((count_over_time(((((min(redis_up{event_id=\"$event\"})) == 0) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) == 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0))[60s:1s]) >= 60)[15s:1s]) and on() (max(count_over_time(up{job=~\".*redis.*\",event_id=\"$event\"}[1m])) > 8))) * 0 + 1))))) and on() count(up{job=\"issuance-$event\"}))[$hist_w]",
           "legendFormat": "수집",
           "instant": true,
           "range": false,
@@ -2516,7 +2516,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "((max(vector(0) or (label_replace(vector(201), \"c\", \"201\", \"\", \"\") and on() ((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"})) >= 0.8)) or (label_replace(vector(202), \"c\", \"202\", \"\", \"\") and on() (round(sum(increase(kube_pod_container_status_restarts_total{namespace=\"tenant-$tenant\",pod=~\"redis-$event-.*\",container=\"redis\"}[1m]))) >= 1)) or (label_replace(vector(301), \"c\", \"301\", \"\", \"\") and on() ((count_over_time(((((min(redis_up{event_id=\"$event\"})) == 0) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) == 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0))[1m:15s])) >= 4)) or (label_replace(vector(302), \"c\", \"302\", \"\", \"\") and on() ((sum(rate(redis_rejected_connections_total{event_id=\"$event\"}[1m])) + (sum(rate(redis_errors_total{event_id=\"$event\",err=~\"OOM.*\"}[1m])) or on() 0 * min(redis_up{event_id=\"$event\"}))) > 0)) or (label_replace(vector(303), \"c\", \"303\", \"\", \"\") and on() ((sum(rate(container_cpu_usage_seconds_total{namespace=\"tenant-$tenant\",pod=~\"redis-$event-.*\",container=\"redis\"}[1m]))) >= 0.9)))) and on() count(up{job=\"issuance-$event\"}))[$hist_w]",
+          "expr": "((max(vector(0) or (label_replace(vector(201), \"c\", \"201\", \"\", \"\") and on() ((max(redis_memory_used_bytes{event_id=\"$event\"}) / max(redis_memory_max_bytes{event_id=\"$event\"})) >= 0.8)) or (label_replace(vector(202), \"c\", \"202\", \"\", \"\") and on() (round(sum(increase(kube_pod_container_status_restarts_total{namespace=\"tenant-$tenant\",pod=~\"redis-$event-.*\",container=\"redis\"}[1m]))) >= 1)) or (label_replace(vector(301), \"c\", \"301\", \"\", \"\") and on() (((((count_over_time(((((min(redis_up{event_id=\"$event\"})) == 0) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) == 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0))[60s:15s]) >= 4) unless on() (max(count_over_time(up{job=~\".*redis.*\",event_id=\"$event\"}[1m])) > 8)) or on() (max_over_time((count_over_time(((((min(redis_up{event_id=\"$event\"})) == 0) or on() ((min(up{job=~\".*redis.*\",event_id=\"$event\"})) == 0)) unless on() (kube_deployment_deletion_timestamp{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} or kube_deployment_spec_replicas{namespace=\"tenant-$tenant\",deployment=\"issuance-$event\"} == 0))[60s:1s]) >= 60)[15s:1s]) and on() (max(count_over_time(up{job=~\".*redis.*\",event_id=\"$event\"}[1m])) > 8))) * 0 + 1))) or (label_replace(vector(302), \"c\", \"302\", \"\", \"\") and on() ((sum(rate(redis_rejected_connections_total{event_id=\"$event\"}[1m])) + (sum(rate(redis_errors_total{event_id=\"$event\",err=~\"OOM.*\"}[1m])) or on() 0 * min(redis_up{event_id=\"$event\"}))) > 0)) or (label_replace(vector(303), \"c\", \"303\", \"\", \"\") and on() ((sum(rate(container_cpu_usage_seconds_total{namespace=\"tenant-$tenant\",pod=~\"redis-$event-.*\",container=\"redis\"}[1m]))) >= 0.9)))) and on() count(up{job=\"issuance-$event\"}))[$hist_w]",
           "legendFormat": "Valkey",
           "instant": true,
           "range": false,
@@ -3743,6 +3743,258 @@
                         "text": "40",
                         "color": "#F0A04B",
                         "index": 81
+                      },
+                      "410": {
+                        "text": "41",
+                        "color": "dark-blue",
+                        "index": 82
+                      },
+                      "411": {
+                        "text": "41",
+                        "color": "#F0A04B",
+                        "index": 83
+                      },
+                      "420": {
+                        "text": "42",
+                        "color": "dark-blue",
+                        "index": 84
+                      },
+                      "421": {
+                        "text": "42",
+                        "color": "#F0A04B",
+                        "index": 85
+                      },
+                      "430": {
+                        "text": "43",
+                        "color": "dark-blue",
+                        "index": 86
+                      },
+                      "431": {
+                        "text": "43",
+                        "color": "#F0A04B",
+                        "index": 87
+                      },
+                      "440": {
+                        "text": "44",
+                        "color": "dark-blue",
+                        "index": 88
+                      },
+                      "441": {
+                        "text": "44",
+                        "color": "#F0A04B",
+                        "index": 89
+                      },
+                      "450": {
+                        "text": "45",
+                        "color": "dark-blue",
+                        "index": 90
+                      },
+                      "451": {
+                        "text": "45",
+                        "color": "#F0A04B",
+                        "index": 91
+                      },
+                      "460": {
+                        "text": "46",
+                        "color": "dark-blue",
+                        "index": 92
+                      },
+                      "461": {
+                        "text": "46",
+                        "color": "#F0A04B",
+                        "index": 93
+                      },
+                      "470": {
+                        "text": "47",
+                        "color": "dark-blue",
+                        "index": 94
+                      },
+                      "471": {
+                        "text": "47",
+                        "color": "#F0A04B",
+                        "index": 95
+                      },
+                      "480": {
+                        "text": "48",
+                        "color": "dark-blue",
+                        "index": 96
+                      },
+                      "481": {
+                        "text": "48",
+                        "color": "#F0A04B",
+                        "index": 97
+                      },
+                      "490": {
+                        "text": "49",
+                        "color": "dark-blue",
+                        "index": 98
+                      },
+                      "491": {
+                        "text": "49",
+                        "color": "#F0A04B",
+                        "index": 99
+                      },
+                      "500": {
+                        "text": "50",
+                        "color": "dark-blue",
+                        "index": 100
+                      },
+                      "501": {
+                        "text": "50",
+                        "color": "#F0A04B",
+                        "index": 101
+                      },
+                      "510": {
+                        "text": "51",
+                        "color": "dark-blue",
+                        "index": 102
+                      },
+                      "511": {
+                        "text": "51",
+                        "color": "#F0A04B",
+                        "index": 103
+                      },
+                      "520": {
+                        "text": "52",
+                        "color": "dark-blue",
+                        "index": 104
+                      },
+                      "521": {
+                        "text": "52",
+                        "color": "#F0A04B",
+                        "index": 105
+                      },
+                      "530": {
+                        "text": "53",
+                        "color": "dark-blue",
+                        "index": 106
+                      },
+                      "531": {
+                        "text": "53",
+                        "color": "#F0A04B",
+                        "index": 107
+                      },
+                      "540": {
+                        "text": "54",
+                        "color": "dark-blue",
+                        "index": 108
+                      },
+                      "541": {
+                        "text": "54",
+                        "color": "#F0A04B",
+                        "index": 109
+                      },
+                      "550": {
+                        "text": "55",
+                        "color": "dark-blue",
+                        "index": 110
+                      },
+                      "551": {
+                        "text": "55",
+                        "color": "#F0A04B",
+                        "index": 111
+                      },
+                      "560": {
+                        "text": "56",
+                        "color": "dark-blue",
+                        "index": 112
+                      },
+                      "561": {
+                        "text": "56",
+                        "color": "#F0A04B",
+                        "index": 113
+                      },
+                      "570": {
+                        "text": "57",
+                        "color": "dark-blue",
+                        "index": 114
+                      },
+                      "571": {
+                        "text": "57",
+                        "color": "#F0A04B",
+                        "index": 115
+                      },
+                      "580": {
+                        "text": "58",
+                        "color": "dark-blue",
+                        "index": 116
+                      },
+                      "581": {
+                        "text": "58",
+                        "color": "#F0A04B",
+                        "index": 117
+                      },
+                      "590": {
+                        "text": "59",
+                        "color": "dark-blue",
+                        "index": 118
+                      },
+                      "591": {
+                        "text": "59",
+                        "color": "#F0A04B",
+                        "index": 119
+                      },
+                      "600": {
+                        "text": "60",
+                        "color": "dark-blue",
+                        "index": 120
+                      },
+                      "601": {
+                        "text": "60",
+                        "color": "#F0A04B",
+                        "index": 121
+                      },
+                      "610": {
+                        "text": "61",
+                        "color": "dark-blue",
+                        "index": 122
+                      },
+                      "611": {
+                        "text": "61",
+                        "color": "#F0A04B",
+                        "index": 123
+                      },
+                      "620": {
+                        "text": "62",
+                        "color": "dark-blue",
+                        "index": 124
+                      },
+                      "621": {
+                        "text": "62",
+                        "color": "#F0A04B",
+                        "index": 125
+                      },
+                      "630": {
+                        "text": "63",
+                        "color": "dark-blue",
+                        "index": 126
+                      },
+                      "631": {
+                        "text": "63",
+                        "color": "#F0A04B",
+                        "index": 127
+                      },
+                      "640": {
+                        "text": "64",
+                        "color": "dark-blue",
+                        "index": 128
+                      },
+                      "641": {
+                        "text": "64",
+                        "color": "#F0A04B",
+                        "index": 129
+                      }
+                    }
+                  },
+                  {
+                    "type": "range",
+                    "options": {
+                      "from": 650,
+                      "to": 1000000000,
+                      "result": {
+                        "text": "64+",
+                        "color": "dark-blue",
+                        "index": 0
                       }
                     }
                   }
@@ -4171,6 +4423,258 @@
                         "text": "40",
                         "color": "#F0A04B",
                         "index": 81
+                      },
+                      "410": {
+                        "text": "41",
+                        "color": "#8291F2",
+                        "index": 82
+                      },
+                      "411": {
+                        "text": "41",
+                        "color": "#F0A04B",
+                        "index": 83
+                      },
+                      "420": {
+                        "text": "42",
+                        "color": "#8291F2",
+                        "index": 84
+                      },
+                      "421": {
+                        "text": "42",
+                        "color": "#F0A04B",
+                        "index": 85
+                      },
+                      "430": {
+                        "text": "43",
+                        "color": "#8291F2",
+                        "index": 86
+                      },
+                      "431": {
+                        "text": "43",
+                        "color": "#F0A04B",
+                        "index": 87
+                      },
+                      "440": {
+                        "text": "44",
+                        "color": "#8291F2",
+                        "index": 88
+                      },
+                      "441": {
+                        "text": "44",
+                        "color": "#F0A04B",
+                        "index": 89
+                      },
+                      "450": {
+                        "text": "45",
+                        "color": "#8291F2",
+                        "index": 90
+                      },
+                      "451": {
+                        "text": "45",
+                        "color": "#F0A04B",
+                        "index": 91
+                      },
+                      "460": {
+                        "text": "46",
+                        "color": "#8291F2",
+                        "index": 92
+                      },
+                      "461": {
+                        "text": "46",
+                        "color": "#F0A04B",
+                        "index": 93
+                      },
+                      "470": {
+                        "text": "47",
+                        "color": "#8291F2",
+                        "index": 94
+                      },
+                      "471": {
+                        "text": "47",
+                        "color": "#F0A04B",
+                        "index": 95
+                      },
+                      "480": {
+                        "text": "48",
+                        "color": "#8291F2",
+                        "index": 96
+                      },
+                      "481": {
+                        "text": "48",
+                        "color": "#F0A04B",
+                        "index": 97
+                      },
+                      "490": {
+                        "text": "49",
+                        "color": "#8291F2",
+                        "index": 98
+                      },
+                      "491": {
+                        "text": "49",
+                        "color": "#F0A04B",
+                        "index": 99
+                      },
+                      "500": {
+                        "text": "50",
+                        "color": "#8291F2",
+                        "index": 100
+                      },
+                      "501": {
+                        "text": "50",
+                        "color": "#F0A04B",
+                        "index": 101
+                      },
+                      "510": {
+                        "text": "51",
+                        "color": "#8291F2",
+                        "index": 102
+                      },
+                      "511": {
+                        "text": "51",
+                        "color": "#F0A04B",
+                        "index": 103
+                      },
+                      "520": {
+                        "text": "52",
+                        "color": "#8291F2",
+                        "index": 104
+                      },
+                      "521": {
+                        "text": "52",
+                        "color": "#F0A04B",
+                        "index": 105
+                      },
+                      "530": {
+                        "text": "53",
+                        "color": "#8291F2",
+                        "index": 106
+                      },
+                      "531": {
+                        "text": "53",
+                        "color": "#F0A04B",
+                        "index": 107
+                      },
+                      "540": {
+                        "text": "54",
+                        "color": "#8291F2",
+                        "index": 108
+                      },
+                      "541": {
+                        "text": "54",
+                        "color": "#F0A04B",
+                        "index": 109
+                      },
+                      "550": {
+                        "text": "55",
+                        "color": "#8291F2",
+                        "index": 110
+                      },
+                      "551": {
+                        "text": "55",
+                        "color": "#F0A04B",
+                        "index": 111
+                      },
+                      "560": {
+                        "text": "56",
+                        "color": "#8291F2",
+                        "index": 112
+                      },
+                      "561": {
+                        "text": "56",
+                        "color": "#F0A04B",
+                        "index": 113
+                      },
+                      "570": {
+                        "text": "57",
+                        "color": "#8291F2",
+                        "index": 114
+                      },
+                      "571": {
+                        "text": "57",
+                        "color": "#F0A04B",
+                        "index": 115
+                      },
+                      "580": {
+                        "text": "58",
+                        "color": "#8291F2",
+                        "index": 116
+                      },
+                      "581": {
+                        "text": "58",
+                        "color": "#F0A04B",
+                        "index": 117
+                      },
+                      "590": {
+                        "text": "59",
+                        "color": "#8291F2",
+                        "index": 118
+                      },
+                      "591": {
+                        "text": "59",
+                        "color": "#F0A04B",
+                        "index": 119
+                      },
+                      "600": {
+                        "text": "60",
+                        "color": "#8291F2",
+                        "index": 120
+                      },
+                      "601": {
+                        "text": "60",
+                        "color": "#F0A04B",
+                        "index": 121
+                      },
+                      "610": {
+                        "text": "61",
+                        "color": "#8291F2",
+                        "index": 122
+                      },
+                      "611": {
+                        "text": "61",
+                        "color": "#F0A04B",
+                        "index": 123
+                      },
+                      "620": {
+                        "text": "62",
+                        "color": "#8291F2",
+                        "index": 124
+                      },
+                      "621": {
+                        "text": "62",
+                        "color": "#F0A04B",
+                        "index": 125
+                      },
+                      "630": {
+                        "text": "63",
+                        "color": "#8291F2",
+                        "index": 126
+                      },
+                      "631": {
+                        "text": "63",
+                        "color": "#F0A04B",
+                        "index": 127
+                      },
+                      "640": {
+                        "text": "64",
+                        "color": "#8291F2",
+                        "index": 128
+                      },
+                      "641": {
+                        "text": "64",
+                        "color": "#F0A04B",
+                        "index": 129
+                      }
+                    }
+                  },
+                  {
+                    "type": "range",
+                    "options": {
+                      "from": 650,
+                      "to": 1000000000,
+                      "result": {
+                        "text": "64+",
+                        "color": "#8291F2",
+                        "index": 0
                       }
                     }
                   }
@@ -4394,6 +4898,137 @@
                         "text": "40 기동",
                         "color": "#8291F2",
                         "index": 40
+                      },
+                      "41": {
+                        "text": "41 기동",
+                        "color": "#8291F2",
+                        "index": 41
+                      },
+                      "42": {
+                        "text": "42 기동",
+                        "color": "#8291F2",
+                        "index": 42
+                      },
+                      "43": {
+                        "text": "43 기동",
+                        "color": "#8291F2",
+                        "index": 43
+                      },
+                      "44": {
+                        "text": "44 기동",
+                        "color": "#8291F2",
+                        "index": 44
+                      },
+                      "45": {
+                        "text": "45 기동",
+                        "color": "#8291F2",
+                        "index": 45
+                      },
+                      "46": {
+                        "text": "46 기동",
+                        "color": "#8291F2",
+                        "index": 46
+                      },
+                      "47": {
+                        "text": "47 기동",
+                        "color": "#8291F2",
+                        "index": 47
+                      },
+                      "48": {
+                        "text": "48 기동",
+                        "color": "#8291F2",
+                        "index": 48
+                      },
+                      "49": {
+                        "text": "49 기동",
+                        "color": "#8291F2",
+                        "index": 49
+                      },
+                      "50": {
+                        "text": "50 기동",
+                        "color": "#8291F2",
+                        "index": 50
+                      },
+                      "51": {
+                        "text": "51 기동",
+                        "color": "#8291F2",
+                        "index": 51
+                      },
+                      "52": {
+                        "text": "52 기동",
+                        "color": "#8291F2",
+                        "index": 52
+                      },
+                      "53": {
+                        "text": "53 기동",
+                        "color": "#8291F2",
+                        "index": 53
+                      },
+                      "54": {
+                        "text": "54 기동",
+                        "color": "#8291F2",
+                        "index": 54
+                      },
+                      "55": {
+                        "text": "55 기동",
+                        "color": "#8291F2",
+                        "index": 55
+                      },
+                      "56": {
+                        "text": "56 기동",
+                        "color": "#8291F2",
+                        "index": 56
+                      },
+                      "57": {
+                        "text": "57 기동",
+                        "color": "#8291F2",
+                        "index": 57
+                      },
+                      "58": {
+                        "text": "58 기동",
+                        "color": "#8291F2",
+                        "index": 58
+                      },
+                      "59": {
+                        "text": "59 기동",
+                        "color": "#8291F2",
+                        "index": 59
+                      },
+                      "60": {
+                        "text": "60 기동",
+                        "color": "#8291F2",
+                        "index": 60
+                      },
+                      "61": {
+                        "text": "61 기동",
+                        "color": "#8291F2",
+                        "index": 61
+                      },
+                      "62": {
+                        "text": "62 기동",
+                        "color": "#8291F2",
+                        "index": 62
+                      },
+                      "63": {
+                        "text": "63 기동",
+                        "color": "#8291F2",
+                        "index": 63
+                      },
+                      "64": {
+                        "text": "64 기동",
+                        "color": "#8291F2",
+                        "index": 64
+                      }
+                    }
+                  },
+                  {
+                    "type": "range",
+                    "options": {
+                      "from": 65,
+                      "to": 1000000000,
+                      "result": {
+                        "color": "#8291F2",
+                        "index": 0
                       }
                     }
                   }
@@ -4822,6 +5457,258 @@
                         "text": "40 대기 5분+",
                         "color": "#F0A04B",
                         "index": 81
+                      },
+                      "410": {
+                        "text": "41 대기",
+                        "color": "#61708A",
+                        "index": 82
+                      },
+                      "411": {
+                        "text": "41 대기 5분+",
+                        "color": "#F0A04B",
+                        "index": 83
+                      },
+                      "420": {
+                        "text": "42 대기",
+                        "color": "#61708A",
+                        "index": 84
+                      },
+                      "421": {
+                        "text": "42 대기 5분+",
+                        "color": "#F0A04B",
+                        "index": 85
+                      },
+                      "430": {
+                        "text": "43 대기",
+                        "color": "#61708A",
+                        "index": 86
+                      },
+                      "431": {
+                        "text": "43 대기 5분+",
+                        "color": "#F0A04B",
+                        "index": 87
+                      },
+                      "440": {
+                        "text": "44 대기",
+                        "color": "#61708A",
+                        "index": 88
+                      },
+                      "441": {
+                        "text": "44 대기 5분+",
+                        "color": "#F0A04B",
+                        "index": 89
+                      },
+                      "450": {
+                        "text": "45 대기",
+                        "color": "#61708A",
+                        "index": 90
+                      },
+                      "451": {
+                        "text": "45 대기 5분+",
+                        "color": "#F0A04B",
+                        "index": 91
+                      },
+                      "460": {
+                        "text": "46 대기",
+                        "color": "#61708A",
+                        "index": 92
+                      },
+                      "461": {
+                        "text": "46 대기 5분+",
+                        "color": "#F0A04B",
+                        "index": 93
+                      },
+                      "470": {
+                        "text": "47 대기",
+                        "color": "#61708A",
+                        "index": 94
+                      },
+                      "471": {
+                        "text": "47 대기 5분+",
+                        "color": "#F0A04B",
+                        "index": 95
+                      },
+                      "480": {
+                        "text": "48 대기",
+                        "color": "#61708A",
+                        "index": 96
+                      },
+                      "481": {
+                        "text": "48 대기 5분+",
+                        "color": "#F0A04B",
+                        "index": 97
+                      },
+                      "490": {
+                        "text": "49 대기",
+                        "color": "#61708A",
+                        "index": 98
+                      },
+                      "491": {
+                        "text": "49 대기 5분+",
+                        "color": "#F0A04B",
+                        "index": 99
+                      },
+                      "500": {
+                        "text": "50 대기",
+                        "color": "#61708A",
+                        "index": 100
+                      },
+                      "501": {
+                        "text": "50 대기 5분+",
+                        "color": "#F0A04B",
+                        "index": 101
+                      },
+                      "510": {
+                        "text": "51 대기",
+                        "color": "#61708A",
+                        "index": 102
+                      },
+                      "511": {
+                        "text": "51 대기 5분+",
+                        "color": "#F0A04B",
+                        "index": 103
+                      },
+                      "520": {
+                        "text": "52 대기",
+                        "color": "#61708A",
+                        "index": 104
+                      },
+                      "521": {
+                        "text": "52 대기 5분+",
+                        "color": "#F0A04B",
+                        "index": 105
+                      },
+                      "530": {
+                        "text": "53 대기",
+                        "color": "#61708A",
+                        "index": 106
+                      },
+                      "531": {
+                        "text": "53 대기 5분+",
+                        "color": "#F0A04B",
+                        "index": 107
+                      },
+                      "540": {
+                        "text": "54 대기",
+                        "color": "#61708A",
+                        "index": 108
+                      },
+                      "541": {
+                        "text": "54 대기 5분+",
+                        "color": "#F0A04B",
+                        "index": 109
+                      },
+                      "550": {
+                        "text": "55 대기",
+                        "color": "#61708A",
+                        "index": 110
+                      },
+                      "551": {
+                        "text": "55 대기 5분+",
+                        "color": "#F0A04B",
+                        "index": 111
+                      },
+                      "560": {
+                        "text": "56 대기",
+                        "color": "#61708A",
+                        "index": 112
+                      },
+                      "561": {
+                        "text": "56 대기 5분+",
+                        "color": "#F0A04B",
+                        "index": 113
+                      },
+                      "570": {
+                        "text": "57 대기",
+                        "color": "#61708A",
+                        "index": 114
+                      },
+                      "571": {
+                        "text": "57 대기 5분+",
+                        "color": "#F0A04B",
+                        "index": 115
+                      },
+                      "580": {
+                        "text": "58 대기",
+                        "color": "#61708A",
+                        "index": 116
+                      },
+                      "581": {
+                        "text": "58 대기 5분+",
+                        "color": "#F0A04B",
+                        "index": 117
+                      },
+                      "590": {
+                        "text": "59 대기",
+                        "color": "#61708A",
+                        "index": 118
+                      },
+                      "591": {
+                        "text": "59 대기 5분+",
+                        "color": "#F0A04B",
+                        "index": 119
+                      },
+                      "600": {
+                        "text": "60 대기",
+                        "color": "#61708A",
+                        "index": 120
+                      },
+                      "601": {
+                        "text": "60 대기 5분+",
+                        "color": "#F0A04B",
+                        "index": 121
+                      },
+                      "610": {
+                        "text": "61 대기",
+                        "color": "#61708A",
+                        "index": 122
+                      },
+                      "611": {
+                        "text": "61 대기 5분+",
+                        "color": "#F0A04B",
+                        "index": 123
+                      },
+                      "620": {
+                        "text": "62 대기",
+                        "color": "#61708A",
+                        "index": 124
+                      },
+                      "621": {
+                        "text": "62 대기 5분+",
+                        "color": "#F0A04B",
+                        "index": 125
+                      },
+                      "630": {
+                        "text": "63 대기",
+                        "color": "#61708A",
+                        "index": 126
+                      },
+                      "631": {
+                        "text": "63 대기 5분+",
+                        "color": "#F0A04B",
+                        "index": 127
+                      },
+                      "640": {
+                        "text": "64 대기",
+                        "color": "#61708A",
+                        "index": 128
+                      },
+                      "641": {
+                        "text": "64 대기 5분+",
+                        "color": "#F0A04B",
+                        "index": 129
+                      }
+                    }
+                  },
+                  {
+                    "type": "range",
+                    "options": {
+                      "from": 650,
+                      "to": 1000000000,
+                      "result": {
+                        "text": "64+ 대기",
+                        "color": "#61708A",
+                        "index": 0
                       }
                     }
                   }

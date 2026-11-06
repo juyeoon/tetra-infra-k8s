@@ -8,10 +8,10 @@
 from event_common import (ALIVE, API_GATE, API_PENDING, API_POD, API_READY, APP_NODES, CF, CLAIM, CLAIM_P95, EMPTY, EV, EXCL, HPA,
                           HPA_DESIRED, ISSUANCE_ALB, JOB, KEDA_ERRORS, NOT_COLLECTED, NS, OOM_SEL, P95, RDS, REDIS_EXPORTER_UP, REDIS_MEM,
                           REDIS_POD, REDIS_UP, REQ, RESTARTS_SEL, SESSIONS, THROTTLE, THROTTLE_RUN, TOMCAT_THREADS, VARIABLES, WAITING, admitted_per_sec,
-                          api_name, claim_heatmap, cursor_per_sec, error_ratio, event_list, in_event, pods, present, quantile, redis_errors,
+                          api_name, claim_heatmap, cursor_per_sec, error_ratio, event_list, in_event, pods, present, quantile, redis_down_level, redis_errors,
                           req_peak, short_pod, startup_dist, tg_search)
 from grafana import (ANY_YELLOW, AT_LEAST_ONE, BLUE, CW_USE1, GRAY, GREEN, ORANGE, PURPLE, RED, REQUEST_FLOOR, YELLOW, by_name, cw,
-                     cw_expr, cw_zero_line, dashboard, drop_empty_series, line, link, of_max, peak_label, prom, ref_line, row, series, stack,
+                     cw_expr, cw_zero_line, dashboard, drop_empty_series, gray_empty, line, link, of_max, peak_label, prom, ref_line, row, series, stack,
                      stat_tile, steps, strip, text_labels, text_panel, tile_target, timeseries, value_map)
 
 UID = "tetra-event-graph"
@@ -319,14 +319,17 @@ def redis():
                        count=True, no_value=EMPTY, overrides=[
                            series("연결", PURPLE), series("OOM · 거부", RED, right=True, fill=0, count=True)])
     redis_restarts = f'kube_pod_container_status_restarts_total{{{NS},{REDIS_POD},container="redis"}}'
-    redis_strip = strip("범위 안 Valkey 재시작(1 이상 주황) · Valkey up(지표 redis_up — 범위 안 가장 낮은 값, 0 이면 빨강 — Console '위험'과 같은 상황). "
+    # Valkey up 칸 = 범위 안 Valkey 끊김 단계(이벤트 인프라 · 장애 대응과 같은 규칙 — event_common.redis_down_level, 2026-11-06)
+    valkey_map = [gray_empty(EMPTY)] + value_map((-1, NOT_COLLECTED, GRAY), (0, "끊김 1분+", RED), (0.5, "끊김 15초+", YELLOW))
+    redis_strip = strip("범위 안 Valkey 재시작(1 이상 주황) · Valkey up = 범위 안 Valkey 끊김(Valkey up(지표 redis_up) · exporter up 0)이 1분 이어졌으면 "
+                        "빨강 '끊김 1분+', 15초 이어졌으면 노랑 '끊김 15초+', 아니면 1(이벤트 인프라 계층 상태 카드 · 장애 대응 수집 칸과 같은 규칙 — "
+                        "15초 수집 이벤트는 15초 점 4개 · 1개, 1초 수집은 1분 · 15초 이어진 끊김, 이벤트 정리 중(시작 전 발급 0 포함) 제외). "
                         "이벤트는 있는데 exporter(redis-exporter)가 없으면 Valkey up 칸이 '수집 없음'", 6, [
                             prom(f"round(sum(increase({redis_restarts}[$__range]))) or on() {present(over_range=True)}", "재시작",
                                  instant=True),
-                            prom(f"min(min_over_time(redis_up{{{EV}}}[$__range])) or on() ({ALIVE} * 0 - 1)", "Valkey up",
-                                 instant=True)],
+                            prom(f"({redis_down_level('$__range')}) or on() ({ALIVE} * 0 - 1)", "Valkey up", instant=True)],
                         thresholds=ANY_YELLOW, empty=EMPTY, mappings=value_map((-1, NOT_COLLECTED, GRAY)),
-                        overrides=[by_name("Valkey up", ("thresholds", AT_LEAST_ONE))])
+                        overrides=[by_name("Valkey up", ("thresholds", AT_LEAST_ONE), ("mappings", valkey_map))])
     return row("⑦ Valkey", [
         line(10, cpu, ops, mem, stack(6, (8, conns), (2, redis_strip)))])
 

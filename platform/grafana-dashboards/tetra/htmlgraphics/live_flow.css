@@ -44,6 +44,8 @@ text { fill: #e6ecf5; font-size: var(--fs-small, 13px); }
 .lf-pod.starting .lf-pod-v { fill: #bcccdd; font-weight: 400; }
 .lf-pod:hover rect, .lf-pod:focus rect { stroke: #ffffff; stroke-width: 2.5; }
 .lf-unit { fill: #9aabc2; font-size: var(--fs-small, 13px); }
+/* Pod 묶음 상자(Pod 가 codeData.pod_col_max 개를 넘을 때 — 안에 Pod 상자 두 열) */
+.lf-pbox-rect { fill: #10172b; stroke: rgba(var(--ok-rgb), 0.55); stroke-width: 1; }
 .lf-tip { position: absolute; z-index: 2; display: none; padding: 7px 10px; border: 1px solid #33405f; border-radius: 8px; background: #0b1122;
           color: #e6ecf5; font-size: var(--t-sub, 12px); line-height: 17px; white-space: nowrap; pointer-events: none; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55); }
 .lf-tt { font-weight: 600; color: #ffffff; }
